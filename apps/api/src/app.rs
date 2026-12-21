@@ -12,10 +12,16 @@ use utoipa::OpenApi;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
+use crate::core::auth::GUEST_ID_HEADER;
 use crate::core::error::{
     AppError, ErrorBody, ErrorEnvelope, REQUEST_ID_HEADER, enrich_error_request_id,
 };
+use crate::core::models::UserRole;
 use crate::core::state::AppState;
+use crate::modules::auth::dto::{
+    MeResponse, TelegramMiniAppAuthRequest, TelegramMiniAppAuthResponse, WsTicketResponse,
+};
+use crate::modules::auth::handlers as auth_handlers;
 use crate::routes::health::{DependencyStatus, HealthResponse, HealthStatus};
 use crate::routes::{health, static_files};
 
@@ -34,15 +40,26 @@ const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self' 'wa
         HealthResponse,
         HealthStatus,
         DependencyStatus,
+        UserRole,
+        MeResponse,
+        WsTicketResponse,
+        TelegramMiniAppAuthRequest,
+        TelegramMiniAppAuthResponse,
     )),
     tags(
-        (name = "system", description = "Platform health and operational endpoints")
+        (name = "system", description = "Platform health and operational endpoints"),
+        (name = "auth", description = "Authentication, Telegram Mini App exchange, WebSocket tickets, and user profile")
     )
 )]
 struct ApiDoc;
 
 fn api_openapi_router() -> OpenApiRouter<AppState> {
-    OpenApiRouter::with_openapi(ApiDoc::openapi()).routes(routes!(health::health_check))
+    OpenApiRouter::with_openapi(ApiDoc::openapi())
+        .routes(routes!(health::health_check))
+        .routes(routes!(auth_handlers::telegram_miniapp_auth))
+        .routes(routes!(auth_handlers::create_ws_ticket))
+        .routes(routes!(auth_handlers::get_me))
+        .routes(routes!(auth_handlers::patch_me_profile))
 }
 
 /// Builds the complete `OpenAPI` 3.1 specification without connecting to `PostgreSQL`, `Valkey`,
@@ -112,6 +129,7 @@ fn build_cors_layer(public_origin: &str, request_id_header: &HeaderName) -> Cors
             CONTENT_TYPE,
             ACCEPT,
             request_id_header.clone(),
+            HeaderName::from_static(GUEST_ID_HEADER),
         ])
         .expose_headers([request_id_header.clone()])
         .allow_credentials(true)

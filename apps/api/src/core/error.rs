@@ -86,8 +86,16 @@ impl AppError {
         Self::new(StatusCode::FORBIDDEN, "forbidden", message)
     }
 
+    pub fn user_banned(message: impl Into<String>) -> Self {
+        Self::new(StatusCode::FORBIDDEN, "user_banned", message)
+    }
+
     pub fn not_found(message: impl Into<String>) -> Self {
         Self::new(StatusCode::NOT_FOUND, "not_found", message)
+    }
+
+    pub fn payload_too_large(message: impl Into<String>) -> Self {
+        Self::new(StatusCode::PAYLOAD_TOO_LARGE, "payload_too_large", message)
     }
 
     pub fn validation_failed(message: impl Into<String>) -> Self {
