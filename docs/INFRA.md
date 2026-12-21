@@ -37,12 +37,14 @@ Internet -> Cloudflare Edge (Immutable /assets/* + s-maxage GET cache)
 
 ---
 
-## 3. Production `compose.yaml` (шаблон для Komodo)
+## 3. Production `deploy/compose.prod.yml` (шаблон Stack для Komodo)
+
+Файл `deploy/compose.prod.yml` хранится прямо в репозитории, чтобы **Komodo** мог подключить его как Git-linked Stack:
 
 ```yaml
 services:
   gamehub:
-    image: ghcr.io/nvclab/gamehub-v2:latest
+    image: ghcr.io/nvclab/gamehub-v2:main
     container_name: gamehub-v2
     restart: unless-stopped
     env_file:
@@ -128,6 +130,27 @@ networks:
 > **Почему `--maxmemory-policy volatile-lru` и `--save ""` для Valkey 9:**
 > - Лидерборды (`lb:*` без TTL) не вытесняются при давлении памяти (вытесняются только кэши/эфемерные ключи с TTL).
 > - После рестарта контейнера Valkey 9 `apps/api` автоматически прогревает все `ZSET` из PostgreSQL 18.
+
+### 3.1 Автоматический деплой в Komodo (Zero-Touch CD)
+
+Каждый зелёный мердж в `main` автоматически доставляется на homelab без ручных действий:
+
+```text
+PR merge -> main
+  -> GitHub Actions (.github/workflows/release.yml)
+     1. Прогон полного ci.yml (Rust + WASM + Web + check-project + Gitleaks)
+     2. Docker Buildx -> push ghcr.io/nvclab/gamehub-v2:main + :sha-<sha> (SBOM + SLSA)
+     3. HTTP POST на Komodo Stack Deploy Webhook (KOMODO_DEPLOY_WEBHOOK_URL + KOMODO_WEBHOOK_SECRET)
+        -> Komodo синхронизирует deploy/compose.prod.yml, делает docker compose pull && up -d
+        -> apps/api при старте применяет sqlx::migrate!() и прогревает Valkey 9 ZSET
+     4. Post-deploy smoke-проверка GET https://gamehub.nvclab.com/api/v1/health (retry 10×5s)
+```
+
+- **Настройка Stack в Komodo (один раз):**
+  - Git Repo: `NvcLab/gamehub-v2`, branch `main`, file path `deploy/compose.prod.yml`.
+  - Включить `auto_pull = true` и **Deploy Webhook**; URL и secret сохранить в GitHub Actions Secrets (`KOMODO_DEPLOY_WEBHOOK_URL`, `KOMODO_WEBHOOK_SECRET`).
+  - Включить `webhook_enabled` в Komodo также для автоматического подхватывания правок в `deploy/compose.prod.yml` и инъекции секретов из Infisical.
+  - Откат в 1 клик: переключение тега на предыдущий `ghcr.io/nvclab/gamehub-v2:sha-<prev>` в Komodo.
 
 ---
 
