@@ -2,3 +2,8 @@ packages:
   - "apps/*"
   - "packages/*"
   - "games/*"
+allowBuilds:
+  "@swc/core": false
+  esbuild: true
+minimumReleaseAgeExclude:
+  - "@idwick/sdk@0.6.0"

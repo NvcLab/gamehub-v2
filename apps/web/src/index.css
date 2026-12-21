@@ -1,0 +1,176 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root,
+.dark {
+  /* Modern Arcade / Clean-Contrast — Dark (default) */
+  --bg-canvas: #09090b;
+  --bg-surface: #111115;
+  --bg-elevated: #18181f;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --text-primary: #fafafa;
+  --text-muted: #a1a1aa;
+
+  /* Platform & Status Accents */
+  --platform-accent: #6366f1;
+  --platform-accent-foreground: #ffffff;
+  --status-success: #10b981;
+  --status-warning: #f59e0b;
+  --status-danger: #f43f5e;
+
+  /* 8 WCAG-AA Game Accent Palettes */
+  --accent-emerald: #10b981;
+  --accent-amber: #f59e0b;
+  --accent-violet: #8b5cf6;
+  --accent-indigo: #6366f1;
+  --accent-rose: #f43f5e;
+  --accent-cyan: #06b6d4;
+  --accent-orange: #f97316;
+  --accent-sky: #0ea5e9;
+  --game-accent: var(--platform-accent);
+
+  /* Telegram Mini App Safe Area Defaults */
+  --tg-safe-top: 0px;
+  --tg-content-safe-top: 0px;
+
+  /* shadcn/ui Semantic Tokens */
+  --background: var(--bg-canvas);
+  --foreground: var(--text-primary);
+  --card: var(--bg-surface);
+  --card-foreground: var(--text-primary);
+  --popover: var(--bg-elevated);
+  --popover-foreground: var(--text-primary);
+  --primary: var(--platform-accent);
+  --primary-foreground: var(--platform-accent-foreground);
+  --secondary: var(--bg-elevated);
+  --secondary-foreground: var(--text-primary);
+  --muted: var(--bg-elevated);
+  --muted-foreground: var(--text-muted);
+  --accent: var(--bg-elevated);
+  --accent-foreground: var(--text-primary);
+  --destructive: var(--status-danger);
+  --destructive-foreground: #ffffff;
+  --border: var(--border-subtle);
+  --input: rgba(255, 255, 255, 0.14);
+  --ring: var(--platform-accent);
+  --radius: 0.75rem;
+}
+
+.light {
+  /* Modern Arcade / Clean-Contrast — Light */
+  --bg-canvas: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f1f5f9;
+  --border-subtle: rgba(15, 23, 42, 0.09);
+  --text-primary: #09090b;
+  --text-muted: #52525b;
+
+  --platform-accent: #4f46e5;
+  --platform-accent-foreground: #ffffff;
+  --status-success: #059669;
+  --status-warning: #d97706;
+  --status-danger: #e11d48;
+
+  --accent-emerald: #059669;
+  --accent-amber: #d97706;
+  --accent-violet: #7c3aed;
+  --accent-indigo: #4f46e5;
+  --accent-rose: #e11d48;
+  --accent-cyan: #0891b2;
+  --accent-orange: #ea580c;
+  --accent-sky: #0284c7;
+
+  --input: rgba(15, 23, 42, 0.16);
+}
+
+[data-game-accent="emerald"] {
+  --game-accent: var(--accent-emerald);
+}
+[data-game-accent="amber"] {
+  --game-accent: var(--accent-amber);
+}
+[data-game-accent="violet"] {
+  --game-accent: var(--accent-violet);
+}
+[data-game-accent="indigo"] {
+  --game-accent: var(--accent-indigo);
+}
+[data-game-accent="rose"] {
+  --game-accent: var(--accent-rose);
+}
+[data-game-accent="cyan"] {
+  --game-accent: var(--accent-cyan);
+}
+[data-game-accent="orange"] {
+  --game-accent: var(--accent-orange);
+}
+[data-game-accent="sky"] {
+  --game-accent: var(--accent-sky);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
+  --color-game-accent: var(--game-accent);
+  --font-sans:
+    "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    border-color: var(--border);
+  }
+
+  html,
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+    scroll-behavior: auto;
+  }
+}

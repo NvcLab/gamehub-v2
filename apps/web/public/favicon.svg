@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <title>GameHub v2</title>
+  <rect width="64" height="64" rx="16" fill="#0B0F1A"/>
+  <rect x="13" y="21" width="38" height="22" rx="10" fill="#18181F" stroke="#818CF8" stroke-width="2.5"/>
+  <path d="M23 28V36M19 32H27" stroke="#FAFAFA" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="39" cy="30" r="2.2" fill="#10B981"/>
+  <circle cx="44" cy="34" r="2.2" fill="#F59E0B"/>
+</svg>
