@@ -1,0 +1,29 @@
+# Orca workspace configuration for GameHub v2
+scripts:
+  setup: |
+    set -euo pipefail
+    if [ -d backend ] && command -v uv >/dev/null 2>&1; then
+      (cd backend && uv sync --frozen || uv sync)
+    fi
+    if [ -d frontend ] && command -v npm >/dev/null 2>&1; then
+      if [ -f frontend/package-lock.json ]; then
+        npm --prefix frontend ci --prefer-offline --no-audit
+      else
+        npm --prefix frontend install --no-audit
+      fi
+    fi
+    echo "GameHub v2 worktree ready."
+  archive: |
+    echo "Archiving GameHub v2 worktree."
+
+setupAgentStartupPolicy: start-immediately
+
+defaultTabs:
+  - title: Agent
+  - title: Git
+    command: git status --short
+
+worktree:
+  sharedDirectories:
+    - .ruff_cache
+    - .pytest_cache
