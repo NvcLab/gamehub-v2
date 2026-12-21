@@ -342,9 +342,11 @@ packages/game-sdk/src/
 ├── generated/           # Автогенерируемые ts-rs типы (WS-события, ReplayLog, Outcome)
 ├── audio/               # Нативный Web Audio движок (synth beep + .ogg/.mp3 cache + iOS unlock)
 ├── input/               # Абстрактные Actions + авто-ремап KeyboardEvent.code + защита KeyF
-├── saves/               # SaveManager (IndexedDB + 30s debounce cloud sync + 409 Conflict hook)
+├── saves/               # SaveManager (IndexedDB + 30s debounce cloud sync + 409 Conflict + server elapsedSec)
+├── wasm/                # loadGameWasm (singleton cache) + createEngineWorker (typed Web Worker RPC)
+├── replay/              # ReplayRecorder ((delta_tick, action_bits) -> Uint8Array с лимитом шагов)
 ├── hooks/               # useGameLoop (fixed timestep + автопауза при hidden), useSdkAction
-└── components/          # <HiDpiCanvas />, <TouchDPad />, <ArcadeButtons />
+└── components/          # <HiDpiCanvas />, <TouchDPad />, <ArcadeButtons />, <RoomShell /> (лобби, чат, эмодзи, таймер, рематч)
 ```
 
 Каждая игра экспортирует `default function Game({ sdk }: GameComponentProps)` и опционально `ReplayView` (воспроизведение `replay_blob` в изолированном Web Worker с таймаутом). API разделено на чистые namespaces:
@@ -374,8 +376,13 @@ export interface GameSDK {
     promptSignIn: (reason?: string) => void;
   };
 
-  /** Локализация игры (100% EN/RU паритет) */
+  /** Локализация и форматирование (100% EN/RU паритет) */
   t: (key: string, params?: Record<string, string | number>) => string;
+  readonly format: {
+    time: (ms: number) => string;           // "01:23.45"
+    number: (n: number) => string;          // "12 450" / "12,450"
+    compact: (n: number) => string;         // "12.4K", "3.8M" (для Tycoon/Idle)
+  };
 
   /** Тонкий HUD, жизненный цикл и системные оверлеи Паузы / Game Over */
   readonly hud: {
@@ -401,15 +408,20 @@ export interface GameSDK {
     url: (relativePath: string) => string;
   };
 
-  /** Соло-заезды и античит (для гостей — 100% локально с рандомным seed, 0 запросов) */
+  /** Соло-заезды, запись реплея и античит (для гостей — 100% локально с рандомным seed, 0 запросов) */
   readonly runs: {
     start: (modeId?: string) => Promise<{ runToken: string | null; seed: string }>;
     finish: (payload: RunFinishPayload) => Promise<RunResult | null>;
   };
+  readonly replay: {
+    reset: () => void;
+    record: (tick: number, actionBits: number) => void;
+    encode: () => Uint8Array;
+  };
 
-  /** Умный SaveManager (IndexedDB мгновенно + ~30с debounce в облако + системный UI на 409 Conflict) */
+  /** Умный SaveManager (IndexedDB мгновенно + ~30с debounce в облако + 409 Conflict UI + server elapsedSec для Idle/Tycoon) */
   readonly saves: {
-    load: <T>(schemaVersion: number) => Promise<T | null>;
+    load: <T>(schemaVersion: number) => Promise<{ data: T; elapsedSec: number } | null>;
     save: <T>(data: T, schemaVersion: number) => void;
     flushNow: () => Promise<void>;
     reset: () => Promise<void>;
