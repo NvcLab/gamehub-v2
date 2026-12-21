@@ -3,6 +3,8 @@ import { createDisabledAdsAdapter } from '../ads.js';
 import { type AudioContextLike, WebAudioManager } from '../audio.js';
 import { HapticsManager } from '../haptics.js';
 import { createGameLoop, type VisibilityDocumentLike } from '../loop.js';
+import { createGameSdkRuntime } from '../runtime.js';
+import type { GameAction } from '../types.js';
 
 function createMockAudioContext() {
   let state: AudioContextState = 'suspended';
@@ -235,5 +237,103 @@ describe('createGameLoop', () => {
     loop.dispose();
     expect(loop.isRunning()).toBe(false);
     expect(listeners.size).toBe(0);
+  });
+});
+
+describe('createGameSdkRuntime', () => {
+  it('assembles all GameSDK v2 namespaces, rejects KeyF remap, and disposes audio/loops/listeners', async () => {
+    const { ctx } = createMockAudioContext();
+    const listeners = new Map<string, Set<EventListenerOrEventListenerObject>>();
+    const eventTarget = {
+      addEventListener: vi.fn((type: string, listener: EventListenerOrEventListenerObject) => {
+        const set = listeners.get(type) ?? new Set();
+        set.add(listener);
+        listeners.set(type, set);
+      }),
+      removeEventListener: vi.fn((type: string, listener: EventListenerOrEventListenerObject) => {
+        listeners.get(type)?.delete(listener);
+      }),
+    };
+
+    const onScoreChange = vi.fn();
+    const onSettingsUpdate = vi.fn();
+    const runtime = createGameSdkRuntime({
+      slug: 'tetris',
+      modeId: 'marathon',
+      env: { locale: 'en', platform: 'web' },
+      translations: { greeting: 'Hi {{name}}' },
+      hud: { onScoreChange },
+      defaultSettings: { ghostPiece: true },
+      onSettingsUpdate,
+      audio: { createContext: () => ctx },
+      eventTarget,
+    });
+
+    const { sdk } = runtime;
+    expect(sdk.slug).toBe('tetris');
+    expect(sdk.modeId).toBe('marathon');
+    expect(sdk.auth.isGuest).toBe(true);
+    expect(sdk.t('greeting', { name: 'Alex' })).toBe('Hi Alex');
+    expect(sdk.format.time(83_450)).toBe('01:23.45');
+    expect(sdk.assets.url('/sfx/drop.ogg')).toBe('/assets/games/tetris/sfx/drop.ogg');
+    expect(sdk.ads.isRewardedAvailable('continue')).toBe(false);
+
+    sdk.hud.setScore(1500, '1,500');
+    expect(onScoreChange).toHaveBeenCalledWith(1500, '1,500');
+
+    sdk.settings.update({ ghostPiece: false });
+    expect(sdk.settings.get<{ ghostPiece: boolean }>()).toEqual({ ghostPiece: false });
+    expect(onSettingsUpdate).toHaveBeenCalledWith({ ghostPiece: false });
+
+    const run = await sdk.runs.start();
+    expect(run.runToken).toBeNull();
+    expect(run.seed.length).toBeGreaterThan(0);
+
+    // Key remapping via sdk.input rejects KeyF
+    expect(() => sdk.input.setBindings({ hold: ['KeyF'] })).toThrow(/KeyF/);
+    sdk.input.setBindings({ hold: ['KeyH'] });
+    expect(sdk.input.getBindings().hold).toEqual(['KeyH']);
+
+    const actions: Array<{ action: GameAction; pressed: boolean }> = [];
+    sdk.input.onAction((action, pressed) => actions.push({ action, pressed }));
+    for (const listener of listeners.get('keydown') ?? []) {
+      if (typeof listener === 'function') {
+        listener({ code: 'KeyH', preventDefault: vi.fn() } as unknown as Event);
+      }
+    }
+    expect(actions).toEqual([{ action: 'hold', pressed: true }]);
+
+    sdk.input.resetBindings();
+    expect(sdk.input.getBindings().hold).toEqual(['KeyC']);
+
+    // Register a loop and unlock audio, then verify dispose cleans up everything.
+    await runtime.audio.unlock();
+    const loop = createGameLoop({
+      onUpdate: vi.fn(),
+      requestFrame: () => 1,
+      cancelFrame: vi.fn(),
+      visibilityDocument: null,
+    });
+    loop.start();
+    runtime.registerLoop(loop);
+
+    const pauseSpy = vi.fn();
+    sdk.hud.onPauseChange(pauseSpy);
+    runtime.emitPauseChange(true);
+    expect(pauseSpy).toHaveBeenCalledWith(true);
+
+    expect(listeners.get('keydown')?.size).toBe(2); // input + audio gesture unlock (or 1 after unlock)
+
+    await runtime.dispose();
+    expect(runtime.isDisposed()).toBe(true);
+    expect(loop.isRunning()).toBe(false);
+    expect(ctx.close).toHaveBeenCalledTimes(1);
+    expect(listeners.get('keydown')?.size ?? 0).toBe(0);
+    expect(listeners.get('keyup')?.size ?? 0).toBe(0);
+    expect(listeners.get('blur')?.size ?? 0).toBe(0);
+
+    // Post-dispose events are no-ops
+    runtime.emitPauseChange(false);
+    expect(pauseSpy).toHaveBeenCalledTimes(1);
   });
 });
