@@ -53,6 +53,7 @@ describe('@gamehub/api-client', () => {
       },
       banner: null,
       ads_config: { provider: 'disabled', rewarded_enabled: false },
+      oidc: { issuer: 'https://id.nvclab.com', client_id: 'gamehub-dev' },
       current_season_id: 1,
       ws_protocol_version: 1,
     };

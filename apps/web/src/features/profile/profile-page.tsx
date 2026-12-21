@@ -1,3 +1,4 @@
+import type { MeResponse } from '@gamehub/api-client';
 import { Link } from '@tanstack/react-router';
 import {
   Award,
@@ -51,6 +52,44 @@ const DEFAULT_PROGRESSION: ProfileProgressionSummary = {
   streakFreezes: 1,
 };
 
+function xpForLevel(level: number): number {
+  const safeLevel = Math.max(1, Math.floor(level));
+  return Math.round((100 * safeLevel * (safeLevel + 1)) / 2);
+}
+
+function buildProgressionSummary(
+  serverProfile: MeResponse | null,
+  currentSeasonId?: number,
+): ProfileProgressionSummary {
+  const seasonNumber =
+    typeof currentSeasonId === 'number' && currentSeasonId >= 1
+      ? currentSeasonId
+      : DEFAULT_PROGRESSION.seasonNumber;
+
+  if (!serverProfile) {
+    return {
+      ...DEFAULT_PROGRESSION,
+      seasonNumber,
+    };
+  }
+
+  const eternalLevel = Math.max(1, serverProfile.level);
+  const eternalXp = Math.max(0, serverProfile.xp);
+  const eternalNextXp = Math.max(xpForLevel(eternalLevel + 1), eternalXp + 1);
+
+  return {
+    eternalLevel,
+    eternalXp,
+    eternalNextXp,
+    seasonNumber,
+    seasonalLevel: DEFAULT_PROGRESSION.seasonalLevel,
+    seasonalXp: DEFAULT_PROGRESSION.seasonalXp,
+    seasonalNextXp: DEFAULT_PROGRESSION.seasonalNextXp,
+    dailyStreak: Math.max(0, serverProfile.daily_streak),
+    streakFreezes: Math.max(0, serverProfile.streak_freezes_left),
+  };
+}
+
 function getInitials(displayName: string): string {
   const parts = displayName.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) {
@@ -77,6 +116,8 @@ export function ProfilePage() {
   const { t } = useI18n();
   const mode = useAuthStore((state) => state.mode);
   const user = useAuthStore((state) => state.user);
+  const serverProfile = useAuthStore((state) => state.serverProfile);
+  const bootstrap = useAuthStore((state) => state.bootstrap);
   const guest = useAuthStore((state) => state.guest);
   const login = useAuthStore((state) => state.login);
   const logout = useAuthStore((state) => state.logout);
@@ -174,10 +215,17 @@ export function ProfilePage() {
   }
 
   const accountManagementUrl = getAccountManagementUrl();
-  const progression = DEFAULT_PROGRESSION;
-  const eternalPercent = Math.round((progression.eternalXp / progression.eternalNextXp) * 100);
-  const seasonalPercent = Math.round((progression.seasonalXp / progression.seasonalNextXp) * 100);
-  const showRoleBadge = user.role === 'admin' || user.role === 'moderator';
+  const progression = buildProgressionSummary(serverProfile, bootstrap?.current_season_id);
+  const eternalPercent = Math.min(
+    100,
+    Math.max(0, Math.round((progression.eternalXp / progression.eternalNextXp) * 100)),
+  );
+  const seasonalPercent = Math.min(
+    100,
+    Math.max(0, Math.round((progression.seasonalXp / progression.seasonalNextXp) * 100)),
+  );
+  const effectiveRole = serverProfile?.role ?? user.role;
+  const showRoleBadge = effectiveRole === 'admin' || effectiveRole === 'moderator';
 
   return (
     <div className="space-y-6" data-testid="profile-authenticated-view">
@@ -225,12 +273,12 @@ export function ProfilePage() {
 
                   {showRoleBadge ? (
                     <Badge
-                      variant={user.role === 'admin' ? 'destructive' : 'warning'}
+                      variant={effectiveRole === 'admin' ? 'destructive' : 'warning'}
                       data-testid="profile-role-badge"
                     >
                       <Shield className="size-3" aria-hidden="true" />
                       <span>
-                        {user.role === 'admin'
+                        {effectiveRole === 'admin'
                           ? t('profile.role.admin')
                           : t('profile.role.moderator')}
                       </span>

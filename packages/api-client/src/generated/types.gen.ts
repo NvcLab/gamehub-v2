@@ -13,6 +13,7 @@ export type BootstrapResponse = {
     current_season_id: number;
     feature_flags: FeatureFlags;
     maintenance_mode: MaintenanceModeStatus;
+    oidc: PublicOidcConfig;
     ws_protocol_version: number;
 };
 
@@ -191,6 +192,18 @@ export type PublicAdsConfig = {
     } | null;
     provider: string;
     rewarded_enabled: boolean;
+};
+
+/**
+ * Public OIDC metadata returned by `GET /api/v1/bootstrap` so immutable frontend bundles
+ * can discover the active `idwick` issuer and public `client_id` at runtime.
+ *
+ * Only non-secret public metadata is included; server-only secrets (`idwick_internal_api_key`,
+ * `seat_token_secret`) are never exposed.
+ */
+export type PublicOidcConfig = {
+    client_id: string;
+    issuer: string;
 };
 
 /**

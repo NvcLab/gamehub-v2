@@ -10,6 +10,7 @@ use fred::types::config::Config as ValkeyConfig;
 use http::header::CACHE_CONTROL;
 use http::{Method, Request, StatusCode};
 use http_body_util::BodyExt;
+use idwick_sdk::SecretString;
 use serde_json::{Value, json};
 use sqlx::postgres::PgPoolOptions;
 use tempfile::TempDir;
@@ -281,7 +282,55 @@ async fn get_bootstrap_returns_cache_header_and_sanitized_ads_config() -> Result
     assert_eq!(payload.ads_config.provider, "yandex");
     assert!(payload.ads_config.rewarded_enabled);
     assert_eq!(payload.ads_config.client_id.as_deref(), Some("pub-12345"));
+    assert_eq!(payload.oidc.issuer, "https://id.nvclab.com");
+    assert_eq!(payload.oidc.client_id, "gamehub-dev");
     assert!(payload.banner.is_some());
+    Ok(())
+}
+
+#[tokio::test]
+async fn get_bootstrap_exposes_runtime_oidc_config_without_leaking_server_secrets()
+-> Result<(), Box<dyn Error>> {
+    let tmp = TempDir::new()?;
+    let mut config = AppConfig::for_test(tmp.path().to_path_buf());
+    config.idwick_issuer = "https://id.prod.example".to_owned();
+    config.idwick_client_id = Some("gamehub-prod-client".to_owned());
+    config.idwick_internal_api_key = Some(SecretString::from("super-secret-internal-key-999"));
+    config.seat_token_secret = SecretString::from("super-secret-seat-token-signing-key-999999");
+
+    let pg = PgPoolOptions::new().connect_lazy(&config.database_url)?;
+    let valkey = ValkeyClient::new(
+        ValkeyConfig::from_url(&config.fred_valkey_url())?,
+        None,
+        None,
+        None,
+    );
+    let idwick = config.build_idwick_client()?;
+    let repo: Arc<dyn CatalogRepository> =
+        Arc::new(InMemoryCatalogRepo::new(Vec::new(), HashMap::new()));
+    let state = AppState::new(config, pg, valkey, idwick).with_catalog_repo(repo);
+    let app = build_router(state);
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/api/v1/bootstrap")
+                .body(Body::empty())?,
+        )
+        .await?;
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = response.into_body().collect().await?.to_bytes();
+    let raw_text = std::str::from_utf8(&bytes)?;
+    assert!(!raw_text.contains("super-secret-internal-key-999"));
+    assert!(!raw_text.contains("super-secret-seat-token-signing-key-999999"));
+    assert!(!raw_text.contains("internal_api_key"));
+    assert!(!raw_text.contains("seat_token_secret"));
+
+    let payload: BootstrapResponse = serde_json::from_slice(&bytes)?;
+    assert_eq!(payload.oidc.issuer, "https://id.prod.example");
+    assert_eq!(payload.oidc.client_id, "gamehub-prod-client");
     Ok(())
 }
 

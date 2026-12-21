@@ -9,6 +9,8 @@ import { createAppRouter } from '@/app/router';
 import * as apiModule from '@/lib/api';
 import {
   createAuthAdapter,
+  DEFAULT_IDWICK_CLIENT_ID,
+  DEFAULT_IDWICK_ISSUER,
   GUEST_ID_STORAGE_KEY,
   GUEST_NAME_STORAGE_KEY,
 } from '@/lib/auth-adapter';
@@ -396,6 +398,91 @@ describe('Unified AuthAdapter & AuthStore (Guest / Telegram Mini App / OIDC PKCE
       expect(useAuthStore.getState().mode).toBe('oidc');
       expect(useAuthStore.getState().user?.username).toBe('callback_user');
       expect(screen.getByTestId('user-profile-chip')).toHaveTextContent('Callback User');
+    });
+
+    it('overrides DEFAULT_IDWICK_CLIENT_ID and issuer from runtime GET /api/v1/bootstrap', async () => {
+      const fetchBootstrapSpy = vi.spyOn(apiModule, 'fetchBootstrap').mockResolvedValue({
+        maintenance_mode: { enabled: false, message_en: '', message_ru: '' },
+        feature_flags: {
+          daily_enabled: true,
+          pvp_enabled: true,
+          guest_play_enabled: true,
+          social_enabled: true,
+        },
+        banner: null,
+        ads_config: { provider: 'disabled', rewarded_enabled: false },
+        oidc: {
+          issuer: 'https://id.runtime.example',
+          client_id: 'gamehub-prod-runtime',
+        },
+        current_season_id: 3,
+        ws_protocol_version: 1,
+      });
+
+      useAuthStore.getState().resetForTesting();
+      expect(useAuthStore.getState().getAdapterForTesting().issuer).toBe(DEFAULT_IDWICK_ISSUER);
+      expect(useAuthStore.getState().getAdapterForTesting().clientId).toBe(
+        DEFAULT_IDWICK_CLIENT_ID,
+      );
+
+      await useAuthStore.getState().initialize();
+
+      await waitFor(() => {
+        expect(fetchBootstrapSpy).toHaveBeenCalledTimes(1);
+        expect(useAuthStore.getState().getAdapterForTesting().clientId).toBe(
+          'gamehub-prod-runtime',
+        );
+      });
+
+      expect(useAuthStore.getState().getAdapterForTesting().issuer).toBe(
+        'https://id.runtime.example',
+      );
+      expect(useAuthStore.getState().getAccountManagementUrl()).toBe(
+        'https://id.runtime.example/account',
+      );
+      expect(useAuthStore.getState().bootstrap?.current_season_id).toBe(3);
+    });
+
+    it('syncs live GET /api/v1/me progression and role for authenticated users', async () => {
+      const fetchMeSpy = vi.spyOn(apiModule, 'fetchMe').mockResolvedValue({
+        id: 'usr-live-1',
+        username: 'live_ace',
+        display_name: 'Live Ace',
+        avatar_url: null,
+        role: 'moderator',
+        xp: 420,
+        level: 4,
+        daily_streak: 7,
+        streak_freezes_left: 2,
+        profile_json: {},
+        chat_muted_until: null,
+        leaderboard_banned: false,
+        unread_notifications: 1,
+        unlocks: [],
+      });
+
+      const adapter = createAuthAdapter({ getTelegramWebApp: () => null });
+      useAuthStore.getState().resetForTesting(adapter);
+      useAuthStore.setState({
+        mode: 'oidc',
+        status: 'authenticated',
+        accessToken: 'live-bearer-token',
+        user: {
+          id: 'usr-live-1',
+          username: 'live_ace',
+          displayName: 'Live Ace',
+          role: 'user',
+        },
+        initialized: true,
+      });
+
+      const me = await useAuthStore.getState().syncServerProfile();
+      expect(fetchMeSpy).toHaveBeenCalledTimes(1);
+      expect(me?.level).toBe(4);
+      expect(useAuthStore.getState().serverProfile?.xp).toBe(420);
+      expect(useAuthStore.getState().serverProfile?.daily_streak).toBe(7);
+      expect(useAuthStore.getState().serverProfile?.streak_freezes_left).toBe(2);
+      expect(useAuthStore.getState().user?.role).toBe('moderator');
     });
   });
 });

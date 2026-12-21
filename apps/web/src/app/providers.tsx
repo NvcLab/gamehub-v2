@@ -54,10 +54,19 @@ export interface AuthProviderProps {
 
 export function AuthProvider({ children, adapter }: AuthProviderProps) {
   const initialize = useAuthStore((state) => state.initialize);
+  const mode = useAuthStore((state) => state.mode);
+  const accessToken = useAuthStore((state) => state.accessToken);
+  const syncServerProfile = useAuthStore((state) => state.syncServerProfile);
 
   useEffect(() => {
     void initialize(adapter);
   }, [adapter, initialize]);
+
+  useEffect(() => {
+    if ((mode === 'oidc' || mode === 'telegram_miniapp') && accessToken) {
+      void syncServerProfile();
+    }
+  }, [accessToken, mode, syncServerProfile]);
 
   return <>{children}</>;
 }

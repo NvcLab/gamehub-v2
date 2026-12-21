@@ -24,7 +24,7 @@ use crate::modules::auth::dto::{
 use crate::modules::auth::handlers as auth_handlers;
 use crate::modules::catalog::dto::{
     BootstrapResponse, FeatureFlags, GameCatalogDetail, GameCatalogItem, GameModeDto,
-    GamesListResponse, MaintenanceModeStatus, PublicAdsConfig,
+    GamesListResponse, MaintenanceModeStatus, PublicAdsConfig, PublicOidcConfig,
 };
 use crate::modules::catalog::handlers as catalog_handlers;
 use crate::modules::catalog::manifest::ModeSortOrder;
@@ -55,6 +55,7 @@ const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self' 'wa
         MaintenanceModeStatus,
         FeatureFlags,
         PublicAdsConfig,
+        PublicOidcConfig,
         GamesListResponse,
         GameCatalogItem,
         GameCatalogDetail,

@@ -1,6 +1,9 @@
+import type { GameCatalogItem as ApiGameCatalogItem } from '@gamehub/api-client';
 import {
   type GameAccent,
+  GameAccentSchema,
   type GameCategory,
+  GameCategorySchema,
   type GameLocale,
   type GameManifest,
   type LocalizedPair,
@@ -323,6 +326,102 @@ export function mergeCatalogWithRemoteOverrides(
       accent: remote.accent ?? item.accent,
       category: remote.category ?? item.category,
     };
+  });
+}
+
+function parseRemoteAccent(raw: string, fallback: GameAccent): GameAccent {
+  const parsed = GameAccentSchema.safeParse(raw);
+  return parsed.success ? parsed.data : fallback;
+}
+
+function parseRemoteCategory(raw: string, fallback: GameCategory): GameCategory {
+  const parsed = GameCategorySchema.safeParse(raw);
+  return parsed.success ? parsed.data : fallback;
+}
+
+function apiGameToCatalogItem(
+  remote: ApiGameCatalogItem,
+  existing?: CatalogGameItem,
+): CatalogGameItem {
+  const fallbackTitle = formatSlugTitle(remote.slug);
+  const dailyEligible = remote.modes.some((mode) => mode.daily_eligible);
+  const accent = parseRemoteAccent(remote.accent, existing?.accent ?? 'indigo');
+  const category = parseRemoteCategory(remote.category, existing?.category ?? 'arcade');
+
+  if (existing) {
+    return {
+      ...existing,
+      accent,
+      category,
+      icon: remote.icon || existing.icon,
+      sortOrder: remote.sort_order,
+      enabled: true,
+      featured: remote.is_featured,
+      tags: remote.tags.length > 0 ? remote.tags : existing.tags,
+      capabilities: {
+        ...existing.capabilities,
+        pvp: remote.multiplayer_enabled,
+        saves: remote.saves_enabled,
+        daily: remote.modes.length > 0 ? dailyEligible : existing.capabilities.daily,
+      },
+      modeCount: remote.modes.length > 0 ? remote.modes.length : existing.modeCount,
+    };
+  }
+
+  return {
+    slug: remote.slug,
+    accent,
+    category,
+    icon: remote.icon || 'Gamepad2',
+    sortOrder: remote.sort_order,
+    enabled: true,
+    featured: remote.is_featured,
+    status: 'ready',
+    localized: {
+      en: {
+        title: fallbackTitle,
+        description: fallbackTitle,
+      },
+      ru: {
+        title: fallbackTitle,
+        description: fallbackTitle,
+      },
+    },
+    tags: remote.tags,
+    capabilities: {
+      solo: !remote.multiplayer_enabled,
+      pvp: remote.multiplayer_enabled,
+      daily: dailyEligible,
+      saves: remote.saves_enabled,
+    },
+    modeCount: remote.modes.length,
+  };
+}
+
+/**
+ * Merges live `GET /api/v1/games` items into the local auto-discovered/Wave 1 catalog.
+ * When the remote catalog is empty or unavailable, returns `localItems` unchanged.
+ */
+export function mergeCatalogWithRemote(
+  localItems: readonly CatalogGameItem[],
+  remoteGames?: readonly ApiGameCatalogItem[] | null,
+): readonly CatalogGameItem[] {
+  if (!remoteGames || remoteGames.length === 0) {
+    return localItems;
+  }
+
+  const bySlug = new Map<string, CatalogGameItem>(localItems.map((item) => [item.slug, item]));
+
+  for (const remote of remoteGames) {
+    const existing = bySlug.get(remote.slug);
+    bySlug.set(remote.slug, apiGameToCatalogItem(remote, existing));
+  }
+
+  return Array.from(bySlug.values()).sort((a, b) => {
+    if (a.sortOrder !== b.sortOrder) {
+      return a.sortOrder - b.sortOrder;
+    }
+    return a.slug.localeCompare(b.slug);
   });
 }
 
