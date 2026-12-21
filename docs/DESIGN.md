@@ -75,12 +75,12 @@
 6. **Друзья и инвайты (`/friends`):** список друзей с live-presence (`Онлайн`, `В лобби`, `Играет в Tetris`), входящие/исходящие заявки, 1-клик приглашение в игру.
 7. **Профиль игрока (`/u/$username` и `/profile`):** аватар и имя из `idwick` (ссылка на настройки аккаунта/Passkeys/2FA в `id.nvclab.com`), уровень и XP, витрина ачивок, ELO по играм, история матчей (`GameRun`) с Match ID.
 8. **Модульная админ-панель (`/admin`):** защищена RBAC через `idwick` claims (`gamehub:admin` и `gamehub:moderator`), разбита на 7 компактных вкладок:
-   - **`Overview` (Dashboard & Ops):** онлайн сейчас, активные комнаты, матчи/24ч, DAU/WAU, счётчики открытых жалоб/флагов, статус PG/Valkey, глобальный баннер техработ (Maintenance Mode), сервисные кнопки (пересборка Valkey `ZSET` из PG, тест Telegram-бота).
+   - **`Overview` (Dashboard & Ops):** онлайн сейчас, активные комнаты, матчи/24ч, DAU/WAU, счётчики открытых жалоб/флагов, топ причин срабатывания античита, статус PG/Valkey и ошибки доставки Web Push / Telegram-бота, глобальный баннер техработ (Maintenance Mode), **Feature Flags** без редеплоя (чат, гостевой PvP, Quick Match, Push/Telegram, запись рекордов) и рубильник **Rewarded Ads** (`ads_config`, по умолчанию выключен), сервисные кнопки (пересборка Valkey `ZSET` из PG, сброс кэша OG-карточек, пересинхронизация `game.json`, тест Telegram-бота).
    - **`Games & Seasons` (Admin):** вкл/выкл игр и отдельных режимов, фичеринг, порядок сортировки, старт нового `season_id` с архивацией прошлого сезона.
-   - **`Daily & Events` (Admin):** расписание/сиды Daily Challenge, выбор игр дня, принудительная перегенерация, ручная выдача кастомных титулов, ачивок или XP (для ивентов/компенсаций).
+   - **`Daily & Events` (Admin):** расписание/сиды Daily Challenge, выбор игр дня, принудительная перегенерация, **Анонсы** (EN/RU баннеры с расписанием + рассылка в «Колокольчик»), временные **«×2 XP» ивенты** с таймером, **Промокоды (`Redeem Codes`)** на титулы/рамки/заморозки стрика (с лимитом активаций и сроком действия), ручная выдача кастомных титулов, ачивок или XP.
    - **`Anti-Cheat` (Admin/Mod):** очередь `flagged`-заездов со встроенным **WASM Replay Viewer**, подтверждение или аннулирование рекорда с автоматическим пересчётом Valkey `ZSET`.
    - **`Reports & Rooms` (Admin/Mod):** очередь жалоб (`user_reports`), монитор активных PvP-комнат в реальном времени (участники, статус, принудительное закрытие), редактор стоп-слов чата без редеплоя.
-   - **`Users` (Admin/Mod):** поиск и гранулярные санкции с обязательной причиной — мут чата (`chat_muted_until`), бан в лидербордах (`leaderboard_banned`), полный бан (`is_banned` / `banned_until`).
+   - **`Users` (Admin/Mod):** поиск и гранулярные санкции с обязательной причиной (мут чата `chat_muted_until`, бан в лидербордах `leaderboard_banned`, полный бан `is_banned` / `banned_until`), плюс **инструменты поддержки (Admin):** `Purge user scores` в 1 клик с пересчётом Valkey `ZSET`, просмотр/экспорт/сброс сломанного `game_saves`, восстановление `daily_streak` / заморозок, принудительный kick из `/ws` и **анонимизация аккаунта** («Deleted Player»).
    - **`Audit Log` (Admin):** полный неизменяемый журнал `moderation_logs` всех действий админов и модераторов.
 
 ### 2.4 Пользовательские функции и продуктовые сценарии
@@ -160,7 +160,7 @@
   - `fred` (async **Valkey 8** клиент с авто-реконнектом, Pub/Sub и Lua-скриптами).
   - `utoipa` + `utoipa-axum` (генерация OpenAPI 3.1 для REST через `apps/api --export-openapi` без подключения к БД) + **`ts-rs`** (автогенерация TS-типов для WS и WASM через отдельный шаг `just codegen`, не из параллельного `nextest`).
   - `postcard` + `zstd` (бинарная сериализация реплеев и состояния комнат в Valkey; жёсткий `max_decoded_size = 128 КБ` против decompression bomb).
-  - `idwick` **Rust SDK** (валидация OIDC JWT/JWKS `id.nvclab.com` без самописного auth-кода).
+  - `idwick-sdk` **0.5.1** (`features = ["axum"]` на crates.io — валидация OIDC JWT/JWKS `id.nvclab.com` + Axum-экстрактор без самописного auth-кода).
   - `resvg` + встроенные кириллические шрифты в Docker-образе (генерация PNG OG-карточек + серверная инъекция `<meta property="og:*">` в `index.html` для `/join/:code`, `/games/:slug`, `/u/:username`).
   - `reqwest` (Telegram Bot Webhook с `X-Telegram-Bot-Api-Secret-Token`) + `web-push` (VAPID с SSRF allowlist) + `aho-corasick` (безопасный фильтр стоп-слов без ReDoS).
   - `serde`, `serde_json`, `thiserror`, `anyhow`, `tracing`, `tracing-subscriber`, `sentry` (телеметрия в GlitchTip).
@@ -242,7 +242,7 @@ gamehub-v2/
 - **Никаких локальных паролей, OAuth-провайдеров, сброса паролей или кастомного 2FA.**
 - **Frontend:** `@idwick/sdk` (OIDC Authorization Code + PKCE). Управление профилем, Passkeys и 2FA полностью делегировано на `id.nvclab.com`.
 - **Backend (`apps/api/src/core/auth.rs`):**
-  - Валидация Bearer JWT через **`idwick` Rust SDK** (`id.nvclab.com`).
+  - Валидация Bearer JWT через **`idwick-sdk` (`0.5.1`, `features = ["axum"]`)** (`id.nvclab.com`).
   - Локальная проекция `users`: при первом валидном токене upsert по `idwick_sub` (`username`, `display_name`, `avatar_url`).
   - Права доступа (RBAC): SSOT — claims `idwick` (`gamehub:admin` → `Admin`, `gamehub:moderator` → `Moderator`) с опциональным fallback `ADMIN_SUBS` из Infisical; синхронизируются в `users.role` при каждом обновлении сессии.
   - Профиль и настройки: `PATCH /api/v1/me/profile` обновляет `profile_json` (витрина, приватность, управление, избранные игры).
@@ -276,7 +276,10 @@ gamehub-v2/
 - `notifications`: `id` (UUID), `user_id`, `kind` (`invite` | `friend_request` | `achievement` | `challenge`), `payload_json`, `read_at`, `created_at`.
 - `notification_channels`: `user_id` PK, `web_push_subscriptions` (JSONB array, макс. 5 подписок, endpoint проверен по SSRF allowlist), `telegram_chat_id` (`bigint` `UNIQUE` nullable), `preferences_json` (вкл/выкл каналов и типов событий).
 - `user_reports`: `id` (UUID), `reporter_id`, `target_type` (`user` | `chat_message` | `game_run`), `target_id`, `reason`, `details`, `evidence_snapshot_json` (immutable-снимок текста сообщения/метаданных на момент жалобы), `status` (`open` | `resolved` | `dismissed`), `created_at`.
-- `platform_settings`: `key` (PK — `maintenance_mode`, `chat_stopwords`, etc.), `value_json` (JSONB), `updated_by`, `updated_at`.
+- `platform_settings`: `key` (PK — `maintenance_mode`, `feature_flags`, `chat_stopwords`, `ads_config`, `xp_event_config`, etc.), `value_json` (JSONB), `updated_by`, `updated_at`.
+- `announcements`: `id` (UUID), `locales_json` (`en`/`ru` title + body + link), `kind` (`banner` | `inbox` | `both`), `starts_at`, `ends_at`, `created_by`, `created_at`.
+- `redeem_codes`: `id` (UUID), `code` (`text` `UNIQUE`, case-insensitive), `reward_json` (титул / рамка / заморозки стрика / косметический XP), `max_uses` (`int`), `used_count` (`int`, атомарный инкремент), `expires_at`, `created_by`, `created_at`.
+- `redeem_code_claims`: `(code_id, user_id)` PK, `claimed_at`.
 - `moderation_logs`: `id`, `admin_id`, `action`, `target_type`, `target_id`, `reason`, `created_at`.
 
 ### 6.2 Valkey 8 (Realtime, Room Engine, Rank Index, Presence, Queues)
@@ -455,6 +458,16 @@ export interface GameSDK {
   readonly input: {
     onAction: (cb: (action: GameAction, pressed: boolean) => void) => () => void;
   };
+
+  /** Опциональные Rewarded Ads (абстракция над AdProvider: disabled | google_h5 | yandex | house; в MVP — disabled по умолчанию) */
+  readonly ads: {
+    isRewardedAvailable: (placement: string) => boolean;
+    showRewarded: (placement: string) => Promise<{
+      rewarded: boolean;
+      claimToken?: string;
+      reason?: 'disabled' | 'adblock' | 'dismissed' | 'cooldown';
+    }>;
+  };
 }
 ```
 
@@ -494,6 +507,14 @@ export interface GameSDK {
 - Детерминированный `seed = HMAC-SHA256(DAILY_SECRET, "{date}:{slug}:{mode}")`, неограниченные попытки в течение UTC-суток, в дневной топ идёт лучший верифицированный результат.
 - В зачёт серии (`daily_streak`) идёт минимум 1 завершённый Daily в день; 2 бесплатные **«Заморозки стрика»** в месяц (`streak_freezes_left`, сброс 1-го числа UTC) автоматически спасают серию при пропуске 1 дня. Прошлые дни доступны в архиве для тренировки без рейтинга.
 
+### 8.4 Опциональные Rewarded Ads (абстракция в v2.0, провайдеры в v2.1)
+- **Архитектура:** в `GameSDK v2` заложен `sdk.ads`, а на платформе — адаптер `AdProvider` (`disabled` | `google_h5` | `yandex` | `house`) с рубильником `platform_settings.ads_config` в `/admin` (по умолчанию выключен). Скрипты сетей грузятся строго lazy и мягко деградируют при AdBlock (кнопка скрывается, игра никогда не блокируется).
+- **Строгие правила баланса (0 pay-to-win / watch-to-win):**
+  - **Запрещено:** любые возрождения, бусты и бонусы в рейтинговых аркадах, Daily-рекордах и Ranked PvP / Glicko-2.
+  - **Допустимо в Casual-симуляторах** (`flower-shop`, `alchemy`, `tower-defense`): подсказка рецепта, временный буст дохода (`×2` на 15 мин), бесплатный reroll.
+  - **Допустимо в мете платформы:** дополнительная «Заморозка стрика» Daily (если 2 бесплатные за месяц кончились) или косметический XP-буст / билеты на рамки и титулы.
+- **Защита от накрутки:** жёсткий дневной лимит и кулдаун на выдачу наград в Valkey (напр., 3–5/день) + SSV (Server-Side Verification) для провайдеров, которые его поддерживают.
+
 ---
 
 ## 9. Разгрузка сервера (Client-First Compute + Cloudflare Edge)
@@ -531,7 +552,7 @@ export interface GameSDK {
 - **Локализация:** 100% паритет ключей и `{{placeholder}}` между `en.json` и `ru.json` для хаба и каждой игры.
 - **Доступность и ввод:** `KeyboardEvent.code`, `KeyF` зарезервирован за Fullscreen, нативные свайпы/тач-контролы, проверка контраста в Dark/Light.
 - **Безопасность периметра, чата и уведомлений:**
-  - HTTP-заголовки: строгий `Content-Security-Policy` (`script-src 'self' 'wasm-unsafe-eval'`), `frame-ancestors 'none'`, `Referrer-Policy: no-referrer` (защита `ticket`/`code`/`challenge`), строгий CORS.
+  - HTTP-заголовки: строгий `Content-Security-Policy` (`script-src 'self' 'wasm-unsafe-eval'`; домены рекламных сетей разрешаются только при активном `ads_config`), `frame-ancestors 'none'`, `Referrer-Policy: no-referrer` (защита `ticket`/`code`/`challenge`), строгий CORS.
   - WS-защита: проверка `Origin`, `max_message_size`, bounded send-queue на каждого клиента, доверенный `CF-Connecting-IP`, запрет подписки на приватную комнату без прав/при кике/чёрном списке.
   - Мини-чат: Unicode NFC + удаление BiDi/zero-width символов, запрет URL/HTML, `aho-corasick` (без regex/ReDoS) для `chat_stopwords`, проверка `chat_muted_until` и чёрного списка на сервере, immutable `evidence_snapshot_json` в `user_reports`.
   - Web Push & Telegram: SSRF allowlist HTTPS-хостов push-провайдеров (запрет приватных IP), 128-бит CSPRNG deep-link токен с шагом подтверждения ника в Telegram-боте, webhook с constant-time проверкой `X-Telegram-Bot-Api-Secret-Token`, чужой текст чата не попадает в пуши/Telegram.
@@ -543,3 +564,19 @@ export interface GameSDK {
   2. Сборка WASM (`wasm-pack` + `wasm-opt -Oz`) + `pnpm typecheck` + `biome check` + `pnpm test` + `pnpm build`.
   3. `scripts/check-project` (валидация `game.json`, EN/RU паритет, OpenAPI и `ts-rs` drift).
   4. Multi-stage Docker build (`cargo-chef` + pre-compression `.br`/`.gz`) и публикация в GHCR на `main` → деплой в Komodo.
+
+---
+
+## 11. Roadmap v2.1+ (после запуска MVP v2.0)
+
+Все фичи ниже ложатся поверх ядра v2.0 без переделки архитектуры:
+
+1. **Турниры по сетке с умным посевом (`modules/tournaments`):**
+   - **Smart Seeding:** сортировка участников по Glicko-2 (PvP) или сезонному лучшему результату (соло) с классическим посевом (`1 vs 16`, `8 vs 9`, `4 vs 13`, `5 vs 12`...) — `#1` и `#2` гарантированно не встречаются раньше финала; автоматические `BYE` для топ-посева при неполной сетке.
+   - **Форматы:** `Single Elimination`, `Double Elimination` и `Swiss + Top-8 Playoff` (для 16+ участников), серии Bo1 / Bo3.
+   - **Универсальность:** для PvP-игр сервер сам создаёт комнаты и шлёт уведомление (тост + Web Push + Telegram-бот с кнопкой входа); для соло-аркад (`snake`, `2048`, `tetris`) оба соперника в паре играют на одном турнирном `seed` с дедлайном, победителя автоматически определяет WASM/Native `deterministic_replay`.
+   - **Защита живой сетки:** Check-in за 10–15 мин до старта, No-Show таймер (3–5 мин → техвин), памятные кубки/титулы в витрине профиля и управление сеткой в `/admin`.
+2. **Еженедельные квесты (Weekly Quests):** 3 ротируемых задания на неделю поверх декларативного движка ачивок за бонусный сезонный XP.
+3. **Клубы / Сквады (`[TAG]`):** мини-команды друзей с общим сезонным зачётом XP и закрытым лидербордом клуба.
+4. **Реальные провайдеры Rewarded Ads** (Google H5 / РСЯ / House Ads) поверх уже заложенного `sdk.ads` и `platform_settings.ads_config`.
+5. **Волна 2 игр + расширенные Steam-фичи:** перенос `alchemy`, `tower-defense`, `flower-shop`, новые **Морской бой (Fog of War)** и **Party-игры (Шпион / Trivia)**, плюс лента активности друзей, оценки игр и `Shift+Tab` Overlay.
