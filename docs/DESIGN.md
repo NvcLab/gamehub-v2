@@ -157,8 +157,8 @@
 ### 4.1 Стек
 - **Backend & Shared Engines (Rust Workspace, Edition 2024):**
   - `axum` 0.8 + `tokio` + `tower-http` (HTTP API, WebSockets, раздача pre-compressed `.br`/`.gz` SPA статики с SPA fallback).
-  - `sqlx` (async PostgreSQL 17, compile-time checked queries + **offline mode `.sqlx/`** для сборки Docker/CI без БД, встроенные миграции `sqlx::migrate!`).
-  - `fred` (async **Valkey 8** клиент с авто-реконнектом, Pub/Sub и Lua-скриптами).
+  - `sqlx` (async **PostgreSQL 18** с нативным `uuidv7()`, compile-time checked queries + **offline mode `.sqlx/`** для сборки Docker/CI без БД, встроенные миграции `sqlx::migrate!`).
+  - `fred` (async **Valkey 9** клиент с авто-реконнектом, Pub/Sub, `HEXPIRE` и Lua-скриптами).
   - `utoipa` + `utoipa-axum` (генерация OpenAPI 3.1 для REST через `apps/api --export-openapi` без подключения к БД) + **`ts-rs`** (автогенерация TS-типов для WS и WASM через отдельный шаг `just codegen`, не из параллельного `nextest`).
   - `postcard` + `zstd` (бинарная сериализация реплеев и состояния комнат в Valkey; жёсткий `max_decoded_size = 128 КБ` против decompression bomb).
   - `idwick-sdk` **0.5.1** (`features = ["axum"]` на crates.io — валидация OIDC JWT/JWKS `id.nvclab.com` + Axum-экстрактор без самописного auth-кода).
@@ -177,7 +177,7 @@
   - TS/React: `tsc --noEmit`, `biome check`, `vitest`, Playwright (базовый smoke E2E).
 - **Инфраструктура и деплой:**
   - **1 multi-stage Docker-образ** (`cargo-chef` + `wasm-pack` + `pnpm build` → финальный `debian:bookworm-slim` образ ~40–60 МБ с одним бинарником `gamehub-api` и папкой `static/`).
-  - **Compose (prod):** `gamehub` (из GHCR) + `postgres:17` + `valkey:8`. Без собственных прокси/туннелей — трафик приходит из единого `infra-ingress` (Cloudflare Tunnel + Caddy).
+  - **Compose (prod):** `gamehub` (из GHCR) + `postgres:18` + `valkey:9`. Без собственных прокси/туннелей — трафик приходит из единого `infra-ingress` (Cloudflare Tunnel + Caddy).
   - **Деплой:** Komodo (GitHub Actions собирает образ и пушит в GHCR).
   - **Секреты:** Infisical (репо уже привязано через `.infisical.json`).
   - **Мониторинг ошибок:** GlitchTip (`sentry` Rust crate + `@sentry/react`).
@@ -190,7 +190,7 @@ gamehub-v2/
 ├── pnpm-workspace.yaml               # JS/TS workspace (apps/web + packages/* + games/*)
 ├── apps/
 │   ├── api/                          # Axum backend + embedded SQLx migrations + OpenAPI exporter
-│   │   ├── migrations/               # SQLx migrations (PostgreSQL 17)
+│   │   ├── migrations/               # SQLx migrations (PostgreSQL 18)
 │   │   └── src/
 │   │       ├── core/                 # config, db, valkey, auth (idwick SDK), tracing, sentry, error
 │   │       ├── modules/
@@ -233,7 +233,7 @@ gamehub-v2/
 │   └── MVP_PLAN.md
 ├── justfile                          # just dev | wasm | codegen | sqlx-prepare | new-game | check | test
 ├── Dockerfile                        # Multi-stage (cargo-chef + wasm-pack + pnpm + debian-slim)
-└── compose.yaml                      # Dev / prod-шаблон (app + postgres:17 + valkey:8)
+└── compose.yaml                      # Dev / prod-шаблон (app + postgres:18 + valkey:9)
 ```
 
 ---
@@ -268,7 +268,7 @@ gamehub-v2/
 
 ## 6. Архитектура данных (PostgreSQL + Valkey)
 
-### 6.1 PostgreSQL 17 (ключевые таблицы)
+### 6.1 PostgreSQL 18 (ключевые таблицы, `uuidv7()` для time-ordered PK)
 - `users`: `id` (UUID), `idwick_sub` (unique), `username` (unique), `display_name`, `avatar_url`, `role` (`user` | `moderator` | `admin`), `is_banned`, `banned_until`, `chat_muted_until`, `leaderboard_banned`, `xp` (int), `level` (int), `profile_json` (JSONB: закреплённые ачивки, титул/рамка, приватность, избранные игры, настройки управления/доступности), `daily_streak`, `streak_freezes_left` (`smallint`, default 2), `streak_freeze_reset_at` (сброс до 2 заморозок 1-го числа каждого месяца UTC), `created_at`, `last_seen_at`.
 - `games`: `slug` (PK), `version`, `engine_version` (`smallint`), `current_season_id` (`int`), `category`, `accent`, `config_json` (из `game.json`, включая `modes[].sort_order`: `asc` | `desc`), `is_enabled` (admin override), `is_featured`, `sort_order`.
 - `game_runs`: `id` (UUID, публичный Match ID), `user_id`, `game_slug`, `mode_id`, `engine_version` (`smallint`), `season_id` (`int`), `device_type` (`desktop` | `mobile`), `score`, `duration_ms`, `is_daily`, `daily_date`, `seed`, `metadata_json`, `replay_sha256` (`BYTEA` nullable, защита от дубликатов), `replay_blob` (`BYTEA` nullable — `postcard` + `zstd`, хранится выборочно только для личных рекордов, топ-100, Daily и `flagged`-заездов), `anticheat_status` (`verified` | `flagged` | `rejected`), `anticheat_reason`, `match_id` (UUID nullable FK → `pvp_matches`), `created_at`. Покрывающий индекс `(game_slug, mode_id, season_id, device_type, created_at DESC, score)` для быстрого прогрева `weekly`/`daily` Valkey `ZSET`.
@@ -295,7 +295,7 @@ gamehub-v2/
 - `redeem_code_claims`: `(code_id, user_id)` PK, `claimed_at`.
 - `moderation_logs`: `id`, `admin_id`, `action`, `target_type`, `target_id`, `reason`, `created_at`.
 
-### 6.2 Valkey 8 (Realtime, Room Engine, Rank Index, Presence, Queues)
+### 6.2 Valkey 9 (Realtime, Room Engine, Rank Index, Presence, Queues)
 Никакого состояния комнат исключительно в RAM процесса:
 - **Единый мультиплексированный WebSocket (`/ws`):**
   - Один сокет на клиента (авторизованный через 15с `ws_ticket` в `ws_ticket:{id}` или гость только на время комнаты).
