@@ -5,6 +5,29 @@
 .infisical.json
 .infisical.yaml
 
+# Rust & Cargo
+/target/
+target/
+**/*.rs.bk
+*.pdb
+# Note: Cargo.lock is tracked for reproducible builds; .sqlx/ is tracked for SQLX_OFFLINE builds.
+
+# WASM build artifacts (wasm-pack output)
+**/pkg/
+*.wasm
+
+# Node / pnpm / Frontend
+node_modules/
+dist/
+build/
+.vite/
+*.tsbuildinfo
+.pnpm-store/
+.turbo/
+playwright-report/
+test-results/
+coverage/
+
 # Python
 __pycache__/
 *.py[cod]
@@ -14,14 +37,10 @@ __pycache__/
 .mypy_cache/
 .coverage
 
-# Node / Frontend
-node_modules/
-dist/
-.vite/
-*.tsbuildinfo
-
 # OS / Editors
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
+*.swp
+*.swo
