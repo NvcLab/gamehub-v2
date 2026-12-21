@@ -1,0 +1,165 @@
+import { Link, Outlet } from '@tanstack/react-router';
+import {
+  Flame,
+  Gamepad2,
+  Languages,
+  Monitor,
+  Moon,
+  Settings,
+  Sun,
+  Swords,
+  Trophy,
+  User,
+  Users,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { type LocaleKey, useI18n } from '@/stores/locale-store';
+import { type ThemePreference, useThemeStore } from '@/stores/theme-store';
+
+interface NavItem {
+  readonly to: '/' | '/daily' | '/lobby' | '/leaderboards' | '/friends';
+  readonly labelKey: LocaleKey;
+  readonly icon: typeof Gamepad2;
+}
+
+const PRIMARY_NAV_ITEMS: readonly NavItem[] = [
+  { to: '/', labelKey: 'nav.games', icon: Gamepad2 },
+  { to: '/daily', labelKey: 'nav.daily', icon: Flame },
+  { to: '/lobby', labelKey: 'nav.lobby', icon: Swords },
+  { to: '/leaderboards', labelKey: 'nav.leaderboards', icon: Trophy },
+  { to: '/friends', labelKey: 'nav.friends', icon: Users },
+];
+
+function ThemeIcon({ theme }: { readonly theme: ThemePreference }) {
+  if (theme === 'light') {
+    return <Sun className="size-4" aria-hidden="true" />;
+  }
+  if (theme === 'system') {
+    return <Monitor className="size-4" aria-hidden="true" />;
+  }
+  return <Moon className="size-4" aria-hidden="true" />;
+}
+
+export function AppShell() {
+  const { locale, toggleLocale, t } = useI18n();
+  const theme = useThemeStore((state) => state.theme);
+  const cycleTheme = useThemeStore((state) => state.cycleTheme);
+
+  const themeLabelKey: LocaleKey =
+    theme === 'light'
+      ? 'controls.theme.light'
+      : theme === 'system'
+        ? 'controls.theme.system'
+        : 'controls.theme.dark';
+  const themeLabel = t(themeLabelKey);
+
+  return (
+    <div className="min-h-dvh bg-canvas text-foreground flex flex-col">
+      <header className="sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur-md">
+        <div className="mx-auto flex h-12 md:h-14 w-full max-w-7xl items-center justify-between gap-3 px-4 md:px-6">
+          <div className="flex items-center gap-6 min-w-0">
+            <Link
+              to="/"
+              className="flex items-center gap-2.5 font-semibold tracking-tight text-foreground hover:opacity-90 transition-opacity shrink-0"
+            >
+              <span className="flex size-8 items-center justify-center rounded-lg bg-primary/15 text-primary border border-primary/30">
+                <Gamepad2 className="size-4" aria-hidden="true" />
+              </span>
+              <span className="text-base font-bold tracking-tight">{t('brand.name')}</span>
+              <span className="rounded bg-elevated px-1.5 py-0.5 font-mono text-[11px] font-semibold text-muted-foreground border border-border">
+                {t('brand.version')}
+              </span>
+            </Link>
+
+            <nav aria-label="Primary" className="hidden md:flex items-center gap-1">
+              {PRIMARY_NAV_ITEMS.map(({ to, labelKey, icon: Icon }) => (
+                <Link
+                  key={to}
+                  to={to}
+                  activeOptions={{ exact: to === '/' }}
+                  activeProps={{
+                    className: 'bg-elevated text-foreground font-medium',
+                  }}
+                  inactiveProps={{
+                    className: 'text-muted-foreground hover:text-foreground hover:bg-elevated/60',
+                  }}
+                  className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm transition-colors"
+                >
+                  <Icon className="size-4" aria-hidden="true" />
+                  <span>{t(labelKey)}</span>
+                </Link>
+              ))}
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={toggleLocale}
+              aria-label={t('controls.locale.switchAria', { locale: locale.toUpperCase() })}
+              data-testid="locale-toggle"
+              className="h-9 px-2.5 font-mono text-xs uppercase"
+            >
+              <Languages className="size-3.5" aria-hidden="true" />
+              <span>{locale.toUpperCase()}</span>
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={cycleTheme}
+              aria-label={t('controls.theme.switchAria', { theme: themeLabel })}
+              data-testid="theme-toggle"
+              className="h-9 px-2.5 text-xs"
+            >
+              <ThemeIcon theme={theme} />
+              <span className="hidden sm:inline">{themeLabel}</span>
+            </Button>
+
+            <Button variant="ghost" size="icon" asChild className="hidden sm:inline-flex">
+              <Link to="/profile" aria-label={t('nav.profile')}>
+                <User className="size-4" aria-hidden="true" />
+              </Link>
+            </Button>
+
+            <Button variant="ghost" size="icon" asChild className="hidden sm:inline-flex">
+              <Link to="/settings" aria-label={t('nav.settings')}>
+                <Settings className="size-4" aria-hidden="true" />
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-24 md:px-6 md:py-8 md:pb-10">
+        <Outlet />
+      </main>
+
+      <nav
+        aria-label="Mobile"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 backdrop-blur-md md:hidden pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="grid h-[60px] grid-cols-5 items-center px-1">
+          {PRIMARY_NAV_ITEMS.map(({ to, labelKey, icon: Icon }) => (
+            <Link
+              key={to}
+              to={to}
+              activeOptions={{ exact: to === '/' }}
+              activeProps={{
+                className: 'text-primary',
+              }}
+              inactiveProps={{
+                className: 'text-muted-foreground',
+              }}
+              className="flex min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-medium transition-colors"
+            >
+              <Icon className="size-5" aria-hidden="true" />
+              <span className="truncate">{t(labelKey)}</span>
+            </Link>
+          ))}
+        </div>
+      </nav>
+    </div>
+  );
+}
