@@ -22,7 +22,7 @@
   - Иконки: только `lucide-react` + компоненты `shadcn/ui`.
   - Ввод в играх: только `KeyboardEvent.code` / `sdk.input` (никогда `e.key`), `KeyF` зарезервирован за Fullscreen, ноль `overflow-x`.
   - 100% паритет ключей и `{{placeholder}}` между `en.json` и `ru.json` (хаб и каждая игра).
-  - Никаких самописных велосипедов для auth/OAuth — только `idwick-sdk 0.5.1` и `@idwick/sdk`.
+  - Никаких самописных велосипедов для auth/OAuth — только `idwick-sdk 0.6.0` и `@idwick/sdk 0.6.0`.
 - **Self-Contained Games:** 1 папка `games/<slug>/` содержит всю игру (`game.json`, `locales/`, `engine/`, `ui/`) с zero-touch auto-discovery.
 - **Безопасность:** атомарный `GETDEL` для `ws_ticket` и `run_token`, строгий `project_state(viewer_seat)` для Fog of War, `zstd` `max_decoded_size = 128 КБ`, SSRF allowlist для Web Push, секреты только через Infisical.
 

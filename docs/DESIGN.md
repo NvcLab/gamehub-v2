@@ -161,13 +161,13 @@
   - `fred` (async **Valkey 9** клиент с авто-реконнектом, Pub/Sub, `HEXPIRE` и Lua-скриптами).
   - `utoipa` + `utoipa-axum` (генерация OpenAPI 3.1 для REST через `apps/api --export-openapi` без подключения к БД) + **`ts-rs`** (автогенерация TS-типов для WS и WASM через отдельный шаг `just codegen`, не из параллельного `nextest`).
   - `postcard` + `zstd` (бинарная сериализация реплеев и состояния комнат в Valkey; жёсткий `max_decoded_size = 128 КБ` против decompression bomb).
-  - `idwick-sdk` **0.5.1** (`features = ["axum"]` на crates.io — валидация OIDC JWT/JWKS `id.nvclab.com` + Axum-экстрактор без самописного auth-кода).
+  - `idwick-sdk` **0.6.0** (`features = ["axum"]` на crates.io — валидация OIDC JWT/JWKS `id.nvclab.com`, per-client RBAC roles, Telegram Mini App exchange и Axum-экстрактор без самописного auth-кода).
   - `resvg` + встроенные кириллические шрифты в Docker-образе (генерация PNG OG-карточек + серверная инъекция `<meta property="og:*">` в `index.html` для `/join/:code`, `/games/:slug`, `/u/:username`).
   - `reqwest` (Telegram Bot Webhook с `X-Telegram-Bot-Api-Secret-Token`) + `web-push` (VAPID с SSRF allowlist) + `aho-corasick` (безопасный фильтр стоп-слов без ReDoS).
   - `serde`, `serde_json`, `thiserror`, `anyhow`, `tracing`, `tracing-subscriber`, `sentry` (телеметрия в GlitchTip).
   - `wasm-bindgen` + `wasm-pack` + `wasm-opt -Oz` + `rand_chacha` + `getrandom` (`wasm_js`): профиль **`[profile.wasm-release]`** (`lto = true`, `opt-level = "z"`, `panic = "abort"`) применяется **только к WASM-крейтам** (нативный `apps/api` собирается с `panic = "unwind"`). Отдельный lazy-loaded `.wasm` на каждую игру (~25–60 КБ).
 - **Frontend (`pnpm` workspaces):**
-  - React 19, TypeScript 5, Vite (+ `vite-plugin-wasm` / `vite-plugin-top-level-await`), TanStack Router, TanStack Query, `shadcn/ui` + Tailwind CSS v4, `lucide-react`, `zustand`, `zod`, `@idwick/sdk`, PWA-манифест.
+  - React 19, TypeScript 5, Vite (+ `vite-plugin-wasm` / `vite-plugin-top-level-await`), TanStack Router, TanStack Query, `shadcn/ui` + Tailwind CSS v4, `lucide-react`, `zustand`, `zod`, `@idwick/sdk` (`0.6.0`), PWA-манифест.
   - **`Biome`** (единый быстрый линтер и форматтер для всего JS/TS вместо ESLint + Prettier).
 - **Контракт API и DX:**
   - `apps/api --export-openapi` → `@hey-api/openapi-ts` в `packages/api-client`; `ts-rs` → `packages/game-sdk/src/generated/` (WS + WASM типы).
@@ -254,9 +254,9 @@ gamehub-v2/
   - При старте в Telegram `apps/web` читает `initDataUnsafe.start_param` и через `TanStack Router` сразу открывает нужный экран.
   - **Умный шаринг:** в браузере кнопка «Поделиться» выдаёт веб-ссылку с OG-карточкой (+ опциональную кнопку «Открыть в Telegram» на страницах комнат/игр); внутри TMA и в уведомлениях Telegram-бота отправляется `t.me/<bot>/<app>?startapp=...`, открывающаяся нативно внутри Telegram без выхода в браузер.
 - **Backend (`apps/api/src/core/auth.rs`):**
-  - Валидация Bearer JWT (и сессии после `exchange_telegram_miniapp`) через **`idwick-sdk` (`0.5.1`, `features = ["axum"]`)** (`id.nvclab.com`).
+  - Валидация Bearer JWT (и сессии после `exchange_telegram_miniapp`) через **`idwick-sdk` (`0.6.0`, `features = ["axum"]`)** (`id.nvclab.com`).
   - Локальная проекция `users`: при первом валидном токене upsert по `idwick_sub` (`username`, `display_name`, `avatar_url`).
-  - Права доступа (RBAC): SSOT — claims `idwick` (`gamehub:admin` → `Admin`, `gamehub:moderator` → `Moderator`) с опциональным fallback `ADMIN_SUBS` из Infisical; синхронизируются в `users.role` при каждом обновлении сессии.
+  - Права доступа (RBAC): SSOT — per-client RBAC roles `idwick v0.6.0` (`user_client_roles`: `admin` → `Admin`, `moderator` → `Moderator`) с опциональным fallback `ADMIN_SUBS` из Infisical; синхронизируются в `users.role` при каждом обновлении сессии. Опциональный приём OIDC Back-Channel Logout / webhook от `idwick` мгновенно разрывает активные `/ws` сессии.
   - Профиль и настройки: `PATCH /api/v1/me/profile` обновляет `profile_json` (витрина, приватность, управление, избранные игры).
 - **Безопасная авторизация WebSocket (`/ws`):**
   - Клиент вызывает `POST /api/v1/ws/ticket` с Bearer JWT → получает одноразовый `ws_ticket` (TTL 15 сек в Valkey, потребляется атомарно через **`GETDEL`**) → подключается к `/ws?ticket=...`.
