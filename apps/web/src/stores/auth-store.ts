@@ -21,6 +21,7 @@ export interface AuthState {
   readonly error: string | null;
   readonly initialized: boolean;
   initialize: (adapterOverride?: AuthAdapter) => Promise<void>;
+  login: (returnTo?: string) => Promise<string>;
   loginWithOidc: (returnTo?: string) => Promise<string>;
   handleOidcCallback: (search: string) => Promise<string>;
   refreshSession: () => Promise<string | null>;
@@ -121,6 +122,8 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       initialized: true,
     });
   },
+
+  login: (returnTo) => get().loginWithOidc(returnTo),
 
   loginWithOidc: async (returnTo) => {
     const adapter = resolveAdapter();

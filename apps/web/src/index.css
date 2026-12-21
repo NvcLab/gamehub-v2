@@ -166,6 +166,37 @@
   font-variant-numeric: tabular-nums;
 }
 
+.game-accent-bar {
+  background-color: var(--game-accent);
+}
+
+.game-accent-text {
+  color: var(--game-accent);
+}
+
+.game-accent-surface {
+  color: var(--game-accent);
+  border-color: color-mix(in srgb, var(--game-accent) 35%, transparent);
+  background-color: color-mix(in srgb, var(--game-accent) 12%, transparent);
+}
+
+.game-accent-border {
+  border-color: color-mix(in srgb, var(--game-accent) 35%, transparent);
+}
+
+.game-accent-card {
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+
+.game-accent-card:hover,
+.game-accent-card:focus-within {
+  border-color: color-mix(in srgb, var(--game-accent) 60%, transparent);
+  box-shadow: 0 8px 24px -14px color-mix(in srgb, var(--game-accent) 55%, transparent);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -175,4 +206,16 @@
     transition-duration: 0.01ms;
     scroll-behavior: auto;
   }
+}
+
+.reduced-motion *,
+.reduced-motion *::before,
+.reduced-motion *::after,
+[data-reduced-motion="true"] *,
+[data-reduced-motion="true"] *::before,
+[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms;
+  animation-iteration-count: 1;
+  transition-duration: 0.01ms;
+  scroll-behavior: auto;
 }
