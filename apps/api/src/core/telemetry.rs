@@ -14,7 +14,7 @@ pub struct TelemetryGuard {
 }
 
 /// Initializes structured `tracing` logging (pretty in development, JSON in production)
-/// and optional `GlitchTip` error reporting via `sentry` when `GLITCHTIP_DSN` is set.
+/// and optional `GlitchTip` error reporting via `sentry` when `GLITCHTIP_DSN_V2` or `GLITCHTIP_DSN` is set.
 pub fn init_telemetry(config: &AppConfig) -> TelemetryGuard {
     let sentry_guard = config.glitchtip_dsn.as_deref().map(|dsn| {
         let mut options = sentry::ClientOptions::default();

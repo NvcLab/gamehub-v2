@@ -22,6 +22,12 @@ use crate::modules::auth::dto::{
     MeResponse, TelegramMiniAppAuthRequest, TelegramMiniAppAuthResponse, WsTicketResponse,
 };
 use crate::modules::auth::handlers as auth_handlers;
+use crate::modules::catalog::dto::{
+    BootstrapResponse, FeatureFlags, GameCatalogDetail, GameCatalogItem, GameModeDto,
+    GamesListResponse, MaintenanceModeStatus, PublicAdsConfig,
+};
+use crate::modules::catalog::handlers as catalog_handlers;
+use crate::modules::catalog::manifest::ModeSortOrder;
 use crate::routes::health::{DependencyStatus, HealthResponse, HealthStatus};
 use crate::routes::{health, static_files};
 
@@ -45,10 +51,20 @@ const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self' 'wa
         WsTicketResponse,
         TelegramMiniAppAuthRequest,
         TelegramMiniAppAuthResponse,
+        BootstrapResponse,
+        MaintenanceModeStatus,
+        FeatureFlags,
+        PublicAdsConfig,
+        GamesListResponse,
+        GameCatalogItem,
+        GameCatalogDetail,
+        GameModeDto,
+        ModeSortOrder,
     )),
     tags(
         (name = "system", description = "Platform health and operational endpoints"),
-        (name = "auth", description = "Authentication, Telegram Mini App exchange, WebSocket tickets, and user profile")
+        (name = "auth", description = "Authentication, Telegram Mini App exchange, WebSocket tickets, and user profile"),
+        (name = "catalog", description = "Public platform bootstrap and game catalog endpoints")
     )
 )]
 struct ApiDoc;
@@ -60,6 +76,9 @@ fn api_openapi_router() -> OpenApiRouter<AppState> {
         .routes(routes!(auth_handlers::create_ws_ticket))
         .routes(routes!(auth_handlers::get_me))
         .routes(routes!(auth_handlers::patch_me_profile))
+        .routes(routes!(catalog_handlers::get_bootstrap))
+        .routes(routes!(catalog_handlers::list_games))
+        .routes(routes!(catalog_handlers::get_game))
 }
 
 /// Builds the complete `OpenAPI` 3.1 specification without connecting to `PostgreSQL`, `Valkey`,

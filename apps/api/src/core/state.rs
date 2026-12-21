@@ -13,6 +13,8 @@ use uuid::Uuid;
 use crate::core::auth::AuthServices;
 use crate::core::config::AppConfig;
 use crate::core::error::AppError;
+use crate::core::kms::{KmsCipher, build_kms_cipher};
+use crate::modules::catalog::{CatalogRepository, PgCatalogRepository};
 
 /// Per-dependency timeout used by [`LiveHealthProbe`].
 pub const HEALTH_PROBE_TIMEOUT: Duration = Duration::from_secs(2);
@@ -76,14 +78,20 @@ pub struct AppState {
     pub idwick: IdwickClient,
     pub health_probe: Arc<dyn HealthProbe>,
     pub auth: AuthServices,
+    pub catalog_repo: Arc<dyn CatalogRepository>,
+    pub kms: Arc<dyn KmsCipher>,
 }
 
 impl AppState {
-    /// Builds production [`AppState`] wired to [`LiveHealthProbe`] and live [`AuthServices`].
+    /// Builds production [`AppState`] wired to [`LiveHealthProbe`], [`AuthServices`],
+    /// [`PgCatalogRepository`], and [`KmsCipher`].
     pub fn new(config: AppConfig, pg: PgPool, valkey: ValkeyClient, idwick: IdwickClient) -> Self {
         let health_probe: Arc<dyn HealthProbe> =
             Arc::new(LiveHealthProbe::new(pg.clone(), valkey.clone()));
         let auth = AuthServices::live(pg.clone(), valkey.clone(), idwick.clone());
+        let catalog_repo: Arc<dyn CatalogRepository> =
+            Arc::new(PgCatalogRepository::new(pg.clone()));
+        let kms = build_kms_cipher(&config);
         Self {
             config: Arc::new(config),
             pg,
@@ -91,6 +99,8 @@ impl AppState {
             idwick,
             health_probe,
             auth,
+            catalog_repo,
+            kms,
         }
     }
 
@@ -103,6 +113,9 @@ impl AppState {
         health_probe: Arc<dyn HealthProbe>,
     ) -> Self {
         let auth = AuthServices::live(pg.clone(), valkey.clone(), idwick.clone());
+        let catalog_repo: Arc<dyn CatalogRepository> =
+            Arc::new(PgCatalogRepository::new(pg.clone()));
+        let kms = build_kms_cipher(&config);
         Self {
             config: Arc::new(config),
             pg,
@@ -110,6 +123,8 @@ impl AppState {
             idwick,
             health_probe,
             auth,
+            catalog_repo,
+            kms,
         }
     }
 
@@ -117,6 +132,20 @@ impl AppState {
     #[must_use]
     pub fn with_auth_services(mut self, auth: AuthServices) -> Self {
         self.auth = auth;
+        self
+    }
+
+    /// Replaces the [`CatalogRepository`] implementation (useful for deterministic router unit tests).
+    #[must_use]
+    pub fn with_catalog_repo(mut self, catalog_repo: Arc<dyn CatalogRepository>) -> Self {
+        self.catalog_repo = catalog_repo;
+        self
+    }
+
+    /// Replaces the [`KmsCipher`] implementation (useful for deterministic tests).
+    #[must_use]
+    pub fn with_kms(mut self, kms: Arc<dyn KmsCipher>) -> Self {
+        self.kms = kms;
         self
     }
 
