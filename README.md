@@ -16,3 +16,4 @@ Modular browser gaming platform rebuilt from scratch for the NvcLab ecosystem.
 - [UI System & UX](docs/UI_SYSTEM.md) — Modern Arcade / Clean-Contrast tokens, responsive App Shell, GamePlayer HUD, `<RoomShell />` & Telegram Mini App UX
 - [Infrastructure & Ops](docs/INFRA.md) — multi-stage GHCR image, Komodo `compose.yaml` (PG 18 + Valkey 9), `infra-ingress` Caddy, Infisical secrets & runbooks
 - [MVP Implementation Plan](docs/MVP_PLAN.md) — step-by-step Phases 0–6 with Definition of Done
+- [Contributing, Issues, PR & Agent Workflow](docs/CONTRIBUTING.md) & [AGENTS.md](AGENTS.md) — branch naming, Conventional Commits, Issue/PR templates & autonomous merge rules
