@@ -1,0 +1,127 @@
+use std::time::Duration;
+
+use anyhow::Context;
+use clap::Parser;
+use fred::clients::Client as ValkeyClient;
+use fred::interfaces::ClientLike;
+use fred::types::config::Config as ValkeyConfig;
+use sqlx::postgres::PgPoolOptions;
+
+use gamehub_api::app::{build_openapi, build_router};
+use gamehub_api::cli::{Cli, run_healthcheck};
+use gamehub_api::core::config::AppConfig;
+use gamehub_api::core::state::AppState;
+use gamehub_api::core::telemetry::init_telemetry;
+
+const PG_MAX_CONNECTIONS: u32 = 20;
+const PG_ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    let cli = Cli::parse();
+
+    if cli.export_openapi {
+        let openapi = build_openapi();
+        let json = serde_json::to_string_pretty(&openapi)
+            .context("failed to serialize OpenAPI 3.1 specification")?;
+        println!("{json}");
+        return Ok(());
+    }
+
+    if cli.healthcheck {
+        let port = AppConfig::port_from_env().context("invalid PORT for healthcheck")?;
+        run_healthcheck(port)
+            .await
+            .context("healthcheck probe failed")?;
+        return Ok(());
+    }
+
+    let config = AppConfig::from_env().context("failed to load application configuration")?;
+    let _telemetry = init_telemetry(&config);
+
+    tracing::info!(
+        env = config.app_env.as_str(),
+        host = %config.host,
+        port = config.port,
+        "starting gamehub-api"
+    );
+
+    let pg = PgPoolOptions::new()
+        .max_connections(PG_MAX_CONNECTIONS)
+        .acquire_timeout(PG_ACQUIRE_TIMEOUT)
+        .connect(&config.database_url)
+        .await
+        .context("failed to connect to PostgreSQL")?;
+
+    if config.run_migrations {
+        tracing::info!("running embedded SQLx migrations");
+        sqlx::migrate!("./migrations")
+            .run(&pg)
+            .await
+            .context("failed to execute database migrations")?;
+    }
+
+    let valkey_url = config.fred_valkey_url();
+    let valkey_cfg =
+        ValkeyConfig::from_url(&valkey_url).context("failed to parse Valkey connection URL")?;
+    let valkey = ValkeyClient::new(valkey_cfg, None, None, None);
+    let _valkey_task = valkey.init().await.context("failed to connect to Valkey")?;
+
+    let idwick = config
+        .build_idwick_client()
+        .context("failed to initialize idwick OIDC client")?;
+
+    let bind_addr = config
+        .bind_addr()
+        .context("failed to resolve bind socket address")?;
+    let state = AppState::new(config, pg, valkey.clone(), idwick);
+    let router = build_router(state);
+
+    let listener = tokio::net::TcpListener::bind(bind_addr)
+        .await
+        .with_context(|| format!("failed to bind TCP listener on {bind_addr}"))?;
+
+    tracing::info!(addr = %bind_addr, "gamehub-api listening");
+
+    axum::serve(listener, router)
+        .with_graceful_shutdown(shutdown_signal())
+        .await
+        .context("HTTP server exited with error")?;
+
+    if let Err(err) = valkey.quit().await {
+        tracing::warn!(error = %err, "failed to close Valkey connection cleanly");
+    }
+
+    tracing::info!("gamehub-api shut down cleanly");
+    Ok(())
+}
+
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        if let Err(err) = tokio::signal::ctrl_c().await {
+            tracing::error!(error = %err, "failed to install Ctrl+C handler");
+        }
+    };
+
+    #[cfg(unix)]
+    let terminate = async {
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut signal) => {
+                let _ = signal.recv().await;
+            }
+            Err(err) => {
+                tracing::error!(error = %err, "failed to install SIGTERM handler");
+            }
+        }
+    };
+
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+
+    tokio::select! {
+        () = ctrl_c => {},
+        () = terminate => {},
+    }
+
+    tracing::info!("shutdown signal received, draining connections");
+}

@@ -1,0 +1,113 @@
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::extract::FromRef;
+use fred::clients::Client as ValkeyClient;
+use fred::interfaces::ClientLike;
+use idwick_sdk::IdwickClient;
+use sqlx::PgPool;
+
+use crate::core::config::AppConfig;
+
+/// Per-dependency timeout used by [`LiveHealthProbe`].
+pub const HEALTH_PROBE_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// Boxed future alias for dyn-compatible async health checks.
+pub type HealthCheckFuture<'a> = Pin<Box<dyn Future<Output = Result<(), String>> + Send + 'a>>;
+
+/// Abstraction for checking backing infrastructure readiness (`PostgreSQL` and `Valkey`).
+pub trait HealthProbe: Send + Sync {
+    /// Checks `PostgreSQL` liveness (`SELECT 1`).
+    fn check_postgres(&self) -> HealthCheckFuture<'_>;
+
+    /// Checks `Valkey` liveness (`PING`).
+    fn check_valkey(&self) -> HealthCheckFuture<'_>;
+}
+
+/// Production [`HealthProbe`] backed by live `sqlx::PgPool` and `fred` `Valkey` client.
+#[derive(Clone)]
+pub struct LiveHealthProbe {
+    pg: PgPool,
+    valkey: ValkeyClient,
+}
+
+impl LiveHealthProbe {
+    pub const fn new(pg: PgPool, valkey: ValkeyClient) -> Self {
+        Self { pg, valkey }
+    }
+}
+
+impl HealthProbe for LiveHealthProbe {
+    fn check_postgres(&self) -> HealthCheckFuture<'_> {
+        Box::pin(async move {
+            let query = sqlx::query_scalar::<_, i32>("SELECT 1").fetch_one(&self.pg);
+            match tokio::time::timeout(HEALTH_PROBE_TIMEOUT, query).await {
+                Ok(Ok(1)) => Ok(()),
+                Ok(Ok(other)) => Err(format!("unexpected postgres probe result: {other}")),
+                Ok(Err(err)) => Err(format!("postgres query failed: {err}")),
+                Err(_) => Err("postgres probe timed out".to_owned()),
+            }
+        })
+    }
+
+    fn check_valkey(&self) -> HealthCheckFuture<'_> {
+        Box::pin(async move {
+            let ping = self.valkey.ping::<String>(None);
+            match tokio::time::timeout(HEALTH_PROBE_TIMEOUT, ping).await {
+                Ok(Ok(_)) => Ok(()),
+                Ok(Err(err)) => Err(format!("valkey ping failed: {err}")),
+                Err(_) => Err("valkey probe timed out".to_owned()),
+            }
+        })
+    }
+}
+
+/// Shared application state injected into `Axum` handlers.
+#[derive(Clone)]
+pub struct AppState {
+    pub config: Arc<AppConfig>,
+    pub pg: PgPool,
+    pub valkey: ValkeyClient,
+    pub idwick: IdwickClient,
+    pub health_probe: Arc<dyn HealthProbe>,
+}
+
+impl AppState {
+    /// Builds production [`AppState`] wired to [`LiveHealthProbe`].
+    pub fn new(config: AppConfig, pg: PgPool, valkey: ValkeyClient, idwick: IdwickClient) -> Self {
+        let health_probe: Arc<dyn HealthProbe> =
+            Arc::new(LiveHealthProbe::new(pg.clone(), valkey.clone()));
+        Self {
+            config: Arc::new(config),
+            pg,
+            valkey,
+            idwick,
+            health_probe,
+        }
+    }
+
+    /// Builds [`AppState`] with a custom [`HealthProbe`] implementation (e.g. for deterministic tests).
+    pub fn with_health_probe(
+        config: AppConfig,
+        pg: PgPool,
+        valkey: ValkeyClient,
+        idwick: IdwickClient,
+        health_probe: Arc<dyn HealthProbe>,
+    ) -> Self {
+        Self {
+            config: Arc::new(config),
+            pg,
+            valkey,
+            idwick,
+            health_probe,
+        }
+    }
+}
+
+impl FromRef<AppState> for IdwickClient {
+    fn from_ref(state: &AppState) -> Self {
+        state.idwick.clone()
+    }
+}

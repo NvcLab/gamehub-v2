@@ -1,0 +1,382 @@
+use std::fmt;
+use std::net::{IpAddr, SocketAddr};
+use std::path::PathBuf;
+
+use http::HeaderValue;
+use idwick_sdk::{IdwickClient, IdwickClientConfig, SecretString};
+use thiserror::Error;
+
+const DEFAULT_HOST: &str = "0.0.0.0";
+const DEFAULT_PORT: u16 = 8080;
+const DEFAULT_DEV_PUBLIC_ORIGIN: &str = "http://localhost:5173";
+const DEFAULT_DEV_IDWICK_ISSUER: &str = "https://id.nvclab.com";
+const DEFAULT_DEV_IDWICK_AUDIENCE: &str = "gamehub-dev";
+const DEFAULT_STATIC_DIR: &str = "static";
+
+/// Runtime environment selector.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AppEnv {
+    Development,
+    Production,
+}
+
+impl AppEnv {
+    fn parse(raw: &str) -> Result<Self, ConfigError> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "development" | "dev" => Ok(Self::Development),
+            "production" | "prod" => Ok(Self::Production),
+            other => Err(ConfigError::InvalidValue {
+                var: "APP_ENV",
+                reason: format!("expected 'development' or 'production', got '{other}'"),
+            }),
+        }
+    }
+
+    pub const fn is_production(self) -> bool {
+        matches!(self, Self::Production)
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Development => "development",
+            Self::Production => "production",
+        }
+    }
+}
+
+/// Errors produced when loading or validating [`AppConfig`].
+#[derive(Debug, Error)]
+pub enum ConfigError {
+    #[error("missing required environment variable `{0}`")]
+    Missing(&'static str),
+
+    #[error("invalid value for environment variable `{var}`: {reason}")]
+    InvalidValue { var: &'static str, reason: String },
+
+    #[error("failed to initialize `idwick` client: {0}")]
+    IdwickInit(#[from] idwick_sdk::IdwickError),
+}
+
+/// Typed application configuration loaded from environment variables.
+#[derive(Clone)]
+pub struct AppConfig {
+    pub app_env: AppEnv,
+    pub host: String,
+    pub port: u16,
+    pub public_origin: String,
+    pub database_url: String,
+    pub valkey_url: String,
+    pub static_dir: PathBuf,
+    pub idwick_issuer: String,
+    pub idwick_audience: String,
+    pub idwick_client_id: Option<String>,
+    pub idwick_internal_api_key: Option<SecretString>,
+    pub glitchtip_dsn: Option<String>,
+    pub run_migrations: bool,
+}
+
+impl fmt::Debug for AppConfig {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AppConfig")
+            .field("app_env", &self.app_env)
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .field("public_origin", &self.public_origin)
+            .field("database_url", &"[REDACTED]")
+            .field("valkey_url", &"[REDACTED]")
+            .field("static_dir", &self.static_dir)
+            .field("idwick_issuer", &self.idwick_issuer)
+            .field("idwick_audience", &self.idwick_audience)
+            .field("idwick_client_id", &self.idwick_client_id)
+            .field(
+                "idwick_internal_api_key",
+                &self.idwick_internal_api_key.as_ref().map(|_| "[REDACTED]"),
+            )
+            .field(
+                "glitchtip_dsn",
+                &self.glitchtip_dsn.as_ref().map(|_| "[REDACTED]"),
+            )
+            .field("run_migrations", &self.run_migrations)
+            .finish()
+    }
+}
+
+impl AppConfig {
+    /// Loads configuration from process environment variables (reading `.env` if present).
+    pub fn from_env() -> Result<Self, ConfigError> {
+        let _ = dotenvy::dotenv();
+        Self::from_lookup(|key| std::env::var(key).ok())
+    }
+
+    /// Loads and validates configuration using a custom lookup function (for deterministic tests).
+    pub fn from_lookup<F>(lookup: F) -> Result<Self, ConfigError>
+    where
+        F: Fn(&str) -> Option<String>,
+    {
+        let get = |key: &str| -> Option<String> {
+            lookup(key)
+                .map(|val| val.trim().to_owned())
+                .filter(|val| !val.is_empty())
+        };
+
+        let app_env = match get("APP_ENV") {
+            Some(raw) => AppEnv::parse(&raw)?,
+            None => AppEnv::Development,
+        };
+
+        let host = get("HOST").unwrap_or_else(|| DEFAULT_HOST.to_owned());
+        host.parse::<IpAddr>()
+            .map_err(|err| ConfigError::InvalidValue {
+                var: "HOST",
+                reason: format!("invalid IP address '{host}': {err}"),
+            })?;
+
+        let port = match get("PORT") {
+            Some(raw) => raw
+                .parse::<u16>()
+                .map_err(|err| ConfigError::InvalidValue {
+                    var: "PORT",
+                    reason: format!("expected valid TCP port, got '{raw}': {err}"),
+                })?,
+            None => DEFAULT_PORT,
+        };
+
+        let public_origin = match get("PUBLIC_ORIGIN") {
+            Some(raw) => raw.trim_end_matches('/').to_owned(),
+            None if !app_env.is_production() => DEFAULT_DEV_PUBLIC_ORIGIN.to_owned(),
+            None => return Err(ConfigError::Missing("PUBLIC_ORIGIN")),
+        };
+        validate_http_origin("PUBLIC_ORIGIN", &public_origin)?;
+
+        let database_url = get("DATABASE_URL").ok_or(ConfigError::Missing("DATABASE_URL"))?;
+        if !database_url.starts_with("postgres://") && !database_url.starts_with("postgresql://") {
+            return Err(ConfigError::InvalidValue {
+                var: "DATABASE_URL",
+                reason: "must start with `postgres://` or `postgresql://`".to_owned(),
+            });
+        }
+
+        let valkey_url = get("VALKEY_URL").ok_or(ConfigError::Missing("VALKEY_URL"))?;
+        if !valkey_url.starts_with("redis://")
+            && !valkey_url.starts_with("rediss://")
+            && !valkey_url.starts_with("valkey://")
+            && !valkey_url.starts_with("valkeys://")
+        {
+            return Err(ConfigError::InvalidValue {
+                var: "VALKEY_URL",
+                reason: "must start with `redis://`, `rediss://`, `valkey://`, or `valkeys://`"
+                    .to_owned(),
+            });
+        }
+
+        let static_dir =
+            get("STATIC_DIR").map_or_else(|| PathBuf::from(DEFAULT_STATIC_DIR), PathBuf::from);
+
+        let idwick_issuer = match get("IDWICK_ISSUER") {
+            Some(raw) => raw.trim_end_matches('/').to_owned(),
+            None if !app_env.is_production() => DEFAULT_DEV_IDWICK_ISSUER.to_owned(),
+            None => return Err(ConfigError::Missing("IDWICK_ISSUER")),
+        };
+        validate_http_origin("IDWICK_ISSUER", &idwick_issuer)?;
+
+        let idwick_audience = match get("IDWICK_AUDIENCE") {
+            Some(raw) => raw,
+            None if !app_env.is_production() => DEFAULT_DEV_IDWICK_AUDIENCE.to_owned(),
+            None => return Err(ConfigError::Missing("IDWICK_AUDIENCE")),
+        };
+
+        let idwick_client_id = get("IDWICK_CLIENT_ID");
+        let idwick_internal_api_key = get("IDWICK_INTERNAL_API_KEY").map(SecretString::from);
+        let glitchtip_dsn = get("GLITCHTIP_DSN");
+
+        let run_migrations = match get("RUN_MIGRATIONS") {
+            Some(raw) => parse_bool("RUN_MIGRATIONS", &raw)?,
+            None => true,
+        };
+
+        Ok(Self {
+            app_env,
+            host,
+            port,
+            public_origin,
+            database_url,
+            valkey_url,
+            static_dir,
+            idwick_issuer,
+            idwick_audience,
+            idwick_client_id,
+            idwick_internal_api_key,
+            glitchtip_dsn,
+            run_migrations,
+        })
+    }
+
+    /// Returns the bind [`SocketAddr`] computed from `host` and `port`.
+    pub fn bind_addr(&self) -> Result<SocketAddr, ConfigError> {
+        let ip: IpAddr = self.host.parse().map_err(|err| ConfigError::InvalidValue {
+            var: "HOST",
+            reason: format!("invalid IP address '{}': {err}", self.host),
+        })?;
+        Ok(SocketAddr::new(ip, self.port))
+    }
+
+    /// Returns a `fred`-compatible connection URL (normalizing `valkey://` -> `redis://`).
+    pub fn fred_valkey_url(&self) -> String {
+        if let Some(rest) = self.valkey_url.strip_prefix("valkeys://") {
+            format!("rediss://{rest}")
+        } else if let Some(rest) = self.valkey_url.strip_prefix("valkey://") {
+            format!("redis://{rest}")
+        } else {
+            self.valkey_url.clone()
+        }
+    }
+
+    /// Builds an [`IdwickClient`] from the configured `idwick` OIDC settings.
+    pub fn build_idwick_client(&self) -> Result<IdwickClient, ConfigError> {
+        let mut cfg = IdwickClientConfig::new(&self.idwick_issuer, &self.idwick_audience);
+        if let Some(client_id) = &self.idwick_client_id {
+            cfg.client_id = Some(client_id.clone());
+        }
+        if let Some(internal_key) = &self.idwick_internal_api_key {
+            cfg = cfg.with_internal_api_key(internal_key.clone());
+        }
+        Ok(IdwickClient::new(cfg)?)
+    }
+
+    /// Parses `PORT` from environment for `--healthcheck` without requiring full server config.
+    pub fn port_from_env() -> Result<u16, ConfigError> {
+        match std::env::var("PORT") {
+            Ok(raw) if !raw.trim().is_empty() => {
+                raw.trim()
+                    .parse::<u16>()
+                    .map_err(|err| ConfigError::InvalidValue {
+                        var: "PORT",
+                        reason: format!("expected valid TCP port, got '{raw}': {err}"),
+                    })
+            }
+            _ => Ok(DEFAULT_PORT),
+        }
+    }
+
+    /// Creates a deterministic test configuration pointing at a custom static directory.
+    pub fn for_test(static_dir: PathBuf) -> Self {
+        Self {
+            app_env: AppEnv::Development,
+            host: "127.0.0.1".to_owned(),
+            port: DEFAULT_PORT,
+            public_origin: DEFAULT_DEV_PUBLIC_ORIGIN.to_owned(),
+            database_url: "postgres://postgres:postgres@127.0.0.1:5432/gamehub".to_owned(),
+            valkey_url: "redis://127.0.0.1:6379".to_owned(),
+            static_dir,
+            idwick_issuer: DEFAULT_DEV_IDWICK_ISSUER.to_owned(),
+            idwick_audience: DEFAULT_DEV_IDWICK_AUDIENCE.to_owned(),
+            idwick_client_id: Some(DEFAULT_DEV_IDWICK_AUDIENCE.to_owned()),
+            idwick_internal_api_key: None,
+            glitchtip_dsn: None,
+            run_migrations: false,
+        }
+    }
+}
+
+fn validate_http_origin(var: &'static str, value: &str) -> Result<(), ConfigError> {
+    if !value.starts_with("http://") && !value.starts_with("https://") {
+        return Err(ConfigError::InvalidValue {
+            var,
+            reason: "must start with `http://` or `https://`".to_owned(),
+        });
+    }
+    HeaderValue::from_str(value).map_err(|err| ConfigError::InvalidValue {
+        var,
+        reason: format!("not a valid HTTP header value: {err}"),
+    })?;
+    Ok(())
+}
+
+fn parse_bool(var: &'static str, raw: &str) -> Result<bool, ConfigError> {
+    match raw.to_ascii_lowercase().as_str() {
+        "true" | "1" | "yes" => Ok(true),
+        "false" | "0" | "no" => Ok(false),
+        other => Err(ConfigError::InvalidValue {
+            var,
+            reason: format!("expected boolean ('true'/'false'), got '{other}'"),
+        }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use super::*;
+
+    fn map_lookup(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
+        let map: HashMap<String, String> = pairs
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect();
+        move |key: &str| map.get(key).cloned()
+    }
+
+    #[test]
+    fn loads_dev_defaults_when_db_and_valkey_are_present() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let cfg = AppConfig::from_lookup(map_lookup(&[
+            (
+                "DATABASE_URL",
+                "postgres://user:pass@localhost:5432/gamehub",
+            ),
+            ("VALKEY_URL", "valkey://localhost:6379/0"),
+        ]))?;
+
+        assert_eq!(cfg.app_env, AppEnv::Development);
+        assert_eq!(cfg.host, "0.0.0.0");
+        assert_eq!(cfg.port, 8080);
+        assert_eq!(cfg.public_origin, "http://localhost:5173");
+        assert_eq!(cfg.fred_valkey_url(), "redis://localhost:6379/0");
+        assert!(cfg.run_migrations);
+        let client = cfg.build_idwick_client()?;
+        assert_eq!(client.issuer(), "https://id.nvclab.com");
+        Ok(())
+    }
+
+    #[test]
+    fn requires_production_origin_and_idwick_vars_in_prod() {
+        let err = AppConfig::from_lookup(map_lookup(&[
+            ("APP_ENV", "production"),
+            ("DATABASE_URL", "postgresql://user:pass@db:5432/gamehub"),
+            ("VALKEY_URL", "redis://valkey:6379"),
+        ]));
+
+        assert!(matches!(err, Err(ConfigError::Missing("PUBLIC_ORIGIN"))));
+    }
+
+    #[test]
+    fn rejects_invalid_port_and_redacts_secrets_in_debug() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let bad = AppConfig::from_lookup(map_lookup(&[
+            ("DATABASE_URL", "postgres://u:p@localhost:5432/db"),
+            ("VALKEY_URL", "redis://localhost:6379"),
+            ("PORT", "not-a-port"),
+        ]));
+        assert!(matches!(
+            bad,
+            Err(ConfigError::InvalidValue { var: "PORT", .. })
+        ));
+
+        let ok = AppConfig::from_lookup(map_lookup(&[
+            (
+                "DATABASE_URL",
+                "postgres://secret-user:super-secret@db/gamehub",
+            ),
+            ("VALKEY_URL", "redis://:redis-pass@valkey:6379"),
+            ("IDWICK_INTERNAL_API_KEY", "top-secret-key"),
+            ("GLITCHTIP_DSN", "https://secret@glitchtip.example/1"),
+        ]))?;
+        let debug_str = format!("{ok:?}");
+        assert!(!debug_str.contains("super-secret"));
+        assert!(!debug_str.contains("redis-pass"));
+        assert!(!debug_str.contains("top-secret-key"));
+        assert!(!debug_str.contains("glitchtip.example"));
+        Ok(())
+    }
+}
