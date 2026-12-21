@@ -4,8 +4,9 @@ import {
   createRouter,
   type RouterHistory,
 } from '@tanstack/react-router';
-import { Flame, Settings, Swords, Trophy, User, Users } from 'lucide-react';
+import { Flame, Gamepad2, Settings, Swords, Trophy, User, Users } from 'lucide-react';
 import { AppShell } from '@/components/app-shell';
+import { AuthCallbackPage } from '@/features/auth/auth-callback-page';
 import { HomePage } from '@/features/home/home-page';
 import { PlaceholderPage } from '@/features/placeholder/placeholder-page';
 
@@ -17,6 +18,12 @@ const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
   component: HomePage,
+});
+
+const authCallbackRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/auth/callback',
+  component: AuthCallbackPage,
 });
 
 const dailyRoute = createRoute({
@@ -39,6 +46,30 @@ const lobbyRoute = createRoute({
       titleKey="placeholder.lobby.title"
       descriptionKey="placeholder.lobby.description"
       icon={Swords}
+    />
+  ),
+});
+
+const joinRoomRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/join/$code',
+  component: () => (
+    <PlaceholderPage
+      titleKey="placeholder.join.title"
+      descriptionKey="placeholder.join.description"
+      icon={Swords}
+    />
+  ),
+});
+
+const gamePlayerRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/games/$slug',
+  component: () => (
+    <PlaceholderPage
+      titleKey="placeholder.game.title"
+      descriptionKey="placeholder.game.description"
+      icon={Gamepad2}
     />
   ),
 });
@@ -79,6 +110,18 @@ const profileRoute = createRoute({
   ),
 });
 
+const publicUserRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/u/$username',
+  component: () => (
+    <PlaceholderPage
+      titleKey="placeholder.user.title"
+      descriptionKey="placeholder.user.description"
+      icon={User}
+    />
+  ),
+});
+
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/settings',
@@ -93,11 +136,15 @@ const settingsRoute = createRoute({
 
 export const routeTree = rootRoute.addChildren([
   indexRoute,
+  authCallbackRoute,
   dailyRoute,
   lobbyRoute,
+  joinRoomRoute,
+  gamePlayerRoute,
   leaderboardsRoute,
   friendsRoute,
   profileRoute,
+  publicUserRoute,
   settingsRoute,
 ]);
 
