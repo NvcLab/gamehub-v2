@@ -152,6 +152,20 @@ PR merge -> main
   - Включить `webhook_enabled` в Komodo также для автоматического подхватывания правок в `deploy/compose.prod.yml` и инъекции секретов из Infisical.
   - Откат в 1 клик: переключение тега на предыдущий `ghcr.io/nvclab/gamehub-v2:sha-<prev>` в Komodo.
 
+### 3.2 Порядок выкатки зависимостей (`idwick` → `gamehub-v2`) и Dependabot
+
+Так как GameHub v2 зависит от OIDC IdP **`idwick`** (`id.nvclab.com`), при минорных/мажорных обновлениях `idwick` (напр. `0.6 → 0.7`) сервер `idwick` должен обновляться **до** деплоя новой версии SDK в GameHub v2:
+
+1. **Авто-PR обновлений через `.github/dependabot.yml` (создаётся в Фазе 0):**
+   - Отслеживает `cargo`, `npm` (`pnpm`), `docker` и `github-actions`.
+   - `idwick-sdk` (Rust) и `@idwick/sdk` (TS) выделены в отдельную группу PR — CI сразу проверяет сборку и тесты на совместимость, но PR **не мерджится автоматически** до выкатки `idwick` на проде.
+2. **Порядок выкатки в Komodo (`Procedure`):**
+   - В Komodo создаётся **Procedure `deploy-idwick-then-gamehub`** из 2 последовательных стадий:
+     - **Stage 1:** `DeployStack(idwick)` (pull нового тега `ghcr.io/nvclab/idwick:vX.Y.Z` + ожидание `healthy` на `id.nvclab.com`).
+     - **Stage 2:** `DeployStack(gamehub-v2)` (pull `ghcr.io/nvclab/gamehub-v2:main` + `sqlx::migrate!()` + прогрев Valkey 9 `ZSET`).
+   - При обычных релизах GameHub v2 (без смены минорной версии `idwick`) работает быстрый одиночный Deploy Webhook `gamehub-v2`.
+   - При обновлении `idwick` + SDK: 1) запускается Stage 1 / деплой `idwick` (или общая Procedure) → 2) мерджится зелёный PR Dependabot в `gamehub-v2` → `release.yml` проверяет `GET https://id.nvclab.com/.well-known/openid-configuration` (pre-deploy gate) и автоматически обновляет `gamehub-v2` в Komodo.
+
 ---
 
 ## 4. Конфигурация `infra-ingress` Caddy
