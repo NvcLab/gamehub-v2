@@ -39,7 +39,7 @@
     "@vitejs/plugin-react": "^5.2.0",
     "jsdom": "^31.3.0",
     "tailwindcss": "^4.3.5",
-    "typescript": "^5.9.3",
+    "typescript": "^7.1.2",
     "vite": "^7.3.8",
     "vite-plugin-top-level-await": "^1.6.0",
     "vite-plugin-wasm": "^3.6.0",
