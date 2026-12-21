@@ -27,9 +27,10 @@
 4. **Self-Contained Games + Shared Rust Engine (WASM + Native):**
    - **1 папка = вся игра целиком (`games/<slug>/`):** внутри лежат `game.json`, `locales/{en,ru}.json`, `engine/` (опциональный Rust-крейт с `Cargo.toml`, компилируемый в WASM для клиента и нативно в `apps/api`) и `ui/` (тонкий React/Canvas/Pixi слой).
    - **Zero-touch auto-discovery:** фронт находит игры через Vite `import.meta.glob`, бэкенд включает `"games/*/engine"` в Cargo workspace и авторегистрирует `GameValidator` / `RoomGameHandler` через `inventory` / `build.rs`. Один и тот же Rust-движок на клиенте и сервере гарантирует 100% математический паритет для античита и PvP.
-5. **Mobile-first PWA (без offline-sync):**
-   - Устанавливаемое веб-приложение (`manifest.webmanifest`, иконки, `theme-color`, `viewport-fit=cover`).
-   - Нативный тач-опыт (свайпы, мгновенные `onPointerDown`-контролы, отсутствие `overflow-x`, запрет случайного pull-to-refresh на игровой канве).
+5. **Dual-Launch: Mobile-first PWA + Telegram Mini App (без offline-sync):**
+   - Одно и то же приложение (`apps/web`) и одни и те же игры (`games/<slug>/`) нативно работают и в обычном браузере / PWA (`manifest.webmanifest`, иконки, `viewport-fit=cover`), и внутри **Telegram Mini App** (`core.telegram.org/bots/webapps`, Bot API 8.0+).
+   - В Telegram автоматически включаются `requestFullscreen()`, `disableVerticalSwipes()`, `safeAreaInset` / `contentSafeAreaInset`, синхронизация `BackButton` с `TanStack Router` и нативный `HapticFeedback`.
+   - Единая система ссылок (Web URL ↔ `https://t.me/<bot>/<app>?startapp=...`) позволяет открывать любую игру, комнату или вызов и в браузере, и нативно в Telegram.
    - Осознанный отказ от сложного offline-sync (для честности античита и простоты кэш-инвалидации).
 6. **Чистый старт (Zero Legacy Migration):**
    - БД GameHub v2 создаётся с нуля без миграции данных из v1 (новая система идентификаторов `idwick sub`, новая схема XP/ачивок/ELO).
@@ -237,12 +238,23 @@ gamehub-v2/
 
 ---
 
-## 5. Авторизация и профиль (`idwick`)
+## 5. Авторизация (`idwick`) и Dual-Launch (Браузер + Telegram Mini App)
 
 - **Никаких локальных паролей, OAuth-провайдеров, сброса паролей или кастомного 2FA.**
-- **Frontend:** тонкий `AuthAdapter` поверх `@idwick/sdk` (OIDC Authorization Code + PKCE; изоляция за адаптером оставляет чистый шов для будущего входа через **Telegram Mini App** поверх `idwick-sdk` `/internal/auth/telegram-miniapp`). Управление профилем, Passkeys и 2FA полностью делегировано на `id.nvclab.com`.
+- **Frontend (`AuthAdapter` с авто-детектом среды):**
+  - **В браузере / PWA:** `@idwick/sdk` (OIDC Authorization Code + PKCE → Bearer JWT). Управление профилем, Passkeys и 2FA полностью делегировано на `id.nvclab.com`.
+  - **В Telegram Mini App (`window.Telegram?.WebApp?.initData`):** автоматический бесшовный вход через `POST /api/v1/auth/telegram-miniapp` — бэкенд проверяет подписанную `initData` через **`idwick-sdk::exchange_telegram_miniapp(bot_id, init_data)`** и привязывает сессию к тому же аккаунту `users` (100% общие сейвы, XP, ачивки, друзья и ELO между вебом и Telegram).
+- **Единый Dual-Launch Link Resolver (Web URL ↔ Telegram Direct Link):**
+  - Любая ссылка имеет канонический веб-URL и компактный `startapp`-код (`[A-Za-z0-9_-]`, ≤ 64 символа по спеке Telegram):
+    - `/join/<CODE>` ↔ `t.me/<bot>/<app>?startapp=j_<CODE>`
+    - `/games/<slug>` ↔ `t.me/<bot>/<app>?startapp=g_<slug>` (или `g_<slug>__<mode>`)
+    - `/games/<slug>?challenge=<runId>` ↔ `t.me/<bot>/<app>?startapp=c_<slug>__<shortRunId>`
+    - `/daily` ↔ `t.me/<bot>/<app>?startapp=d`
+    - `/u/<username>` ↔ `t.me/<bot>/<app>?startapp=u_<username>`
+  - При старте в Telegram `apps/web` читает `initDataUnsafe.start_param` и через `TanStack Router` сразу открывает нужный экран.
+  - **Умный шаринг:** в браузере кнопка «Поделиться» выдаёт веб-ссылку с OG-карточкой (+ опциональную кнопку «Открыть в Telegram» на страницах комнат/игр); внутри TMA и в уведомлениях Telegram-бота отправляется `t.me/<bot>/<app>?startapp=...`, открывающаяся нативно внутри Telegram без выхода в браузер.
 - **Backend (`apps/api/src/core/auth.rs`):**
-  - Валидация Bearer JWT через **`idwick-sdk` (`0.5.1`, `features = ["axum"]`)** (`id.nvclab.com`).
+  - Валидация Bearer JWT (и сессии после `exchange_telegram_miniapp`) через **`idwick-sdk` (`0.5.1`, `features = ["axum"]`)** (`id.nvclab.com`).
   - Локальная проекция `users`: при первом валидном токене upsert по `idwick_sub` (`username`, `display_name`, `avatar_url`).
   - Права доступа (RBAC): SSOT — claims `idwick` (`gamehub:admin` → `Admin`, `gamehub:moderator` → `Moderator`) с опциональным fallback `ADMIN_SUBS` из Infisical; синхронизируются в `users.role` при каждом обновлении сессии.
   - Профиль и настройки: `PATCH /api/v1/me/profile` обновляет `profile_json` (витрина, приватность, управление, избранные игры).
@@ -363,6 +375,7 @@ export interface GameSDK {
 
   /** Окружение и доступность */
   readonly env: {
+    platform: 'web' | 'pwa' | 'tg_miniapp';
     locale: 'en' | 'ru';
     theme: 'dark' | 'light';
     device: 'desktop' | 'mobile';
@@ -564,7 +577,7 @@ export interface GameSDK {
 - **Локализация:** 100% паритет ключей и `{{placeholder}}` между `en.json` и `ru.json` для хаба и каждой игры.
 - **Доступность и ввод:** `KeyboardEvent.code`, `KeyF` зарезервирован за Fullscreen, нативные свайпы/тач-контролы, проверка контраста в Dark/Light.
 - **Безопасность периметра, чата и уведомлений:**
-  - HTTP-заголовки: строгий `Content-Security-Policy` (`script-src 'self' 'wasm-unsafe-eval'`; домены рекламных сетей разрешаются только при активном `ads_config`), `frame-ancestors 'none'`, `Referrer-Policy: no-referrer` (защита `ticket`/`code`/`challenge`), строгий CORS.
+  - HTTP-заголовки: строгий `Content-Security-Policy` (`script-src 'self' 'wasm-unsafe-eval' https://telegram.org`; домены рекламных сетей разрешаются только при активном `ads_config`), `frame-ancestors 'self' https://web.telegram.org https://*.telegram.org` (разрешает запуск в Telegram Web Mini App, блокируя clickjacking на сторонних сайтах), `Referrer-Policy: no-referrer` (защита `ticket`/`code`/`challenge`), строгий CORS.
   - WS-защита: проверка `Origin`, `max_message_size`, bounded send-queue на каждого клиента, доверенный `CF-Connecting-IP`, запрет подписки на приватную комнату без прав/при кике/чёрном списке.
   - Мини-чат: Unicode NFC + удаление BiDi/zero-width символов, запрет URL/HTML, `aho-corasick` (без regex/ReDoS) для `chat_stopwords`, проверка `chat_muted_until` и чёрного списка на сервере, immutable `evidence_snapshot_json` в `user_reports`.
   - Web Push & Telegram: SSRF allowlist HTTPS-хостов push-провайдеров (запрет приватных IP), 128-бит CSPRNG deep-link токен с шагом подтверждения ника в Telegram-боте, webhook с constant-time проверкой `X-Telegram-Bot-Api-Secret-Token`, чужой текст чата не попадает в пуши/Telegram.

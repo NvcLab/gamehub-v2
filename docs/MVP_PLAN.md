@@ -23,11 +23,12 @@
 
 1. **Backend (`apps/api`):**
    - SQLx-миграция 0001: таблицы `users` (включая `role`, `profile_json`, поля санкций `is_banned`/`banned_until`/`chat_muted_until`/`leaderboard_banned`, `daily_streak`, `streak_freezes_left`, `streak_freeze_reset_at`), `games` (с `engine_version`, `current_season_id`, `modes[].sort_order`), `platform_settings`.
-   - Модуль `core/auth.rs` + `modules/auth`: интеграция **`idwick-sdk` (`0.5.1`, `features = ["axum"]`)**, Axum-экстракторы `AuthUser`, `OptionalAuth` (User | Guest), `ModeratorUser`, `AdminUser`, upsert локальной проекции `users`, `PATCH /api/v1/me/profile`, выдача одноразовых 15с `ws_ticket` (`POST /api/v1/ws/ticket` с атомарным `GETDEL`).
+   - Модуль `core/auth.rs` + `modules/auth`: интеграция **`idwick-sdk` (`0.5.1`, `features = ["axum"]`)**, Axum-экстракторы `AuthUser`, `OptionalAuth` (User | Guest), `ModeratorUser`, `AdminUser`, upsert локальной проекции `users`, `POST /api/v1/auth/telegram-miniapp` (`exchange_telegram_miniapp` для бесшовного входа из Telegram Mini App), `PATCH /api/v1/me/profile`, выдача одноразовых 15с `ws_ticket` (`POST /api/v1/ws/ticket` с атомарным `GETDEL`).
    - Модуль `modules/catalog`: чтение `games/*/game.json` при старте → sync в PG (с сохранением админских оверрайдов), эндпоинты `GET /api/v1/me`, `GET /api/v1/games`, `GET /api/v1/games/{slug}`.
    - Экспорт OpenAPI → генерация `packages/api-client`.
 2. **Frontend (`apps/web`):**
-   - Подключение `@idwick/sdk` (login/logout/silent refresh + гостевой `guest_id`).
+   - Подключение `AuthAdapter` (`@idwick/sdk` PKCE в браузере + `Telegram.WebApp.initData` в Telegram Mini App + гостевой `guest_id`).
+   - **Dual-Launch Link Resolver:** маппинг `startapp` (`j_CODE`, `g_slug`, `c_slug__id`, `d`, `u_name`) ↔ веб-маршруты `TanStack Router` + TMA lifecycle (`ready`, `expand`, `disableVerticalSwipes`, `requestFullscreen`, `contentSafeAreaInset`, `BackButton`, `HapticFeedback`).
    - Адаптивный **App Shell** (Modern Arcade / Clean-Contrast): компактный Topbar (Desktop) + Bottom Tab Bar (Mobile), переключатели EN/RU и Dark/Light/System.
    - Базовая главная `/` (каталог, фильтры, поиск) и страница `/profile` со ссылкой на управление аккаунтом/Passkeys/2FA в `id.nvclab.com`.
 
@@ -102,7 +103,7 @@
    - Универсальный `RoomEngine` на `tokio` + Valkey (`RoomPhase`: Lobby/Active/RoundEnd/Finished, смена игры/режима прямо в комнате с переводом лишних в очередь зрителей, передача хоста, кик/бан, Ready Check, таймеры через `room:timers` ZSET, `room:*` state в `postcard` + fencing lock + `seq` + типизированный `project_state` Fog of War + реконнект 60с + рематч + rate-limited мини-чат с NFC/`aho-corasick` фильтром и эмодзи).
    - Публичные лобби (`lobby:public:*`) и очередь Quick Match (`matchmaking:*`), OG-карточки для `/join/$code`.
    - Друзья (`modules/social` + чёрный список + H2H-статистика из `match_participants` в `/profile` и `/u/$username`) и короткие ссылки `/join/{code}`.
-   - Многоканальные уведомления: **Web Push (VAPID с SSRF allowlist)** + **Telegram-бот (Webhook + `X-Telegram-Bot-Api-Secret-Token`, 128-бит CSPRNG deep-link с подтверждением ника, дублирование инвайтов)**.
+   - Многоканальные уведомления: **Web Push (VAPID с SSRF allowlist)** + **Telegram-бот (Webhook + `X-Telegram-Bot-Api-Secret-Token`, 128-бит CSPRNG deep-link с подтверждением ника, дублирование инвайтов с кнопкой запуска нативно в Telegram Mini App `t.me/<bot>/<app>?startapp=j_CODE`)**.
    - Модульный движок рейтингов `trait RatingStrategy` (`crates/game-core` + `modules/rating`: `Glicko2Duel`, `Glicko2Ffa`, `SeasonalPoints`, задел под `OpenSkillTeam`) на базе `game.json` (`mode.rating.strategy` + `pvp_ratings.params_json`) — Ranked строго для Quick Match и публичных лобби (приватные комнаты = Casual + H2H).
 2. **`games/tic-tac-toe/` (`game.json`, `locales/`, `engine/`, `ui/` — 3×3 и 15×15 Gomoku):**
    - Pure Rust движок правил + быстрый ИИ в `games/tic-tac-toe/engine/` (alpha-beta/эвристики): в Casual-режиме запускается в браузерном **WASM Web Worker** (0% нагрузки на сервер), в Ranked — нативно на сервере в ограниченном пуле `spawn_blocking` с персистентным `ai_brain_states` в PG.
