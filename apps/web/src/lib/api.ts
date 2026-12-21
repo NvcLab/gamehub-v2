@@ -1,11 +1,11 @@
-import { createGameHubApiClient, getHealth, type HealthResponse } from '@gamehub/api-client';
+import { createGameHubApiClient, type HealthResponse, healthCheck } from '@gamehub/api-client';
 
 export const apiClient = createGameHubApiClient({
   baseUrl: import.meta.env.VITE_API_BASE_URL ?? '',
 });
 
 export async function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
-  const response = await getHealth({
+  const response = await healthCheck({
     client: apiClient,
     signal,
   });
@@ -14,9 +14,9 @@ export async function fetchHealth(signal?: AbortSignal): Promise<HealthResponse>
     return response.data;
   }
 
-  const message =
-    response.error && 'error' in response.error
-      ? response.error.error.message
-      : 'Health endpoint unavailable';
-  throw new Error(message);
+  if (response.error && 'status' in response.error) {
+    return response.error;
+  }
+
+  throw new Error('Health endpoint unavailable');
 }

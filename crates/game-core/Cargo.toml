@@ -10,6 +10,11 @@ description = "Shared deterministic RNG, replay codec, Glicko-2 rating, and mult
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[[bin]]
+name = "export-ts"
+path = "src/bin/export_ts.rs"
+required-features = ["ts"]
+
 [features]
 default = []
 wasm = ["dep:wasm-bindgen", "dep:getrandom"]

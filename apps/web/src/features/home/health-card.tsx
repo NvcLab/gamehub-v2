@@ -1,4 +1,4 @@
-import type { HealthStatus } from '@gamehub/api-client';
+import type { DependencyStatus, HealthStatus } from '@gamehub/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { Activity, Database, RefreshCw, Server, Zap } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -10,7 +10,9 @@ import { type LocaleKey, useI18n } from '@/stores/locale-store';
 
 export const HEALTH_POLLING_INTERVAL_MS = 15_000;
 
-function statusVariant(status: HealthStatus | undefined): 'success' | 'warning' | 'destructive' {
+type ProbeStatus = HealthStatus | DependencyStatus;
+
+function statusVariant(status: ProbeStatus | undefined): 'success' | 'warning' | 'destructive' {
   if (status === 'ok') {
     return 'success';
   }
@@ -20,7 +22,7 @@ function statusVariant(status: HealthStatus | undefined): 'success' | 'warning' 
   return 'destructive';
 }
 
-function statusLabelKey(status: HealthStatus | undefined): LocaleKey {
+function statusLabelKey(status: ProbeStatus | undefined): LocaleKey {
   if (status === 'ok') {
     return 'health.status.ok';
   }
@@ -62,7 +64,7 @@ export function HealthCard() {
     readonly id: string;
     readonly labelKey: LocaleKey;
     readonly icon: typeof Server;
-    readonly status: HealthStatus | undefined;
+    readonly status: ProbeStatus | undefined;
   }> = [
     { id: 'api', labelKey: 'health.service.api', icon: Server, status: data?.status },
     { id: 'postgres', labelKey: 'health.service.postgres', icon: Database, status: data?.postgres },

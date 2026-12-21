@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,14 +13,24 @@ const gameCoreCargo = join(repoRoot, 'crates/game-core/Cargo.toml');
 mkdirSync(outDir, { recursive: true });
 
 if (existsSync(gameCoreCargo)) {
-  const result = spawnSync('cargo', ['test', '-p', 'game-core', '--features', 'ts'], {
-    cwd: repoRoot,
-    env: {
-      ...process.env,
-      TS_RS_EXPORT_DIR: outDir,
+  for (const name of readdirSync(outDir)) {
+    if (name.endsWith('.ts') && name !== 'index.ts') {
+      unlinkSync(join(outDir, name));
+    }
+  }
+
+  const result = spawnSync(
+    'cargo',
+    ['run', '--quiet', '-p', 'game-core', '--features', 'ts', '--bin', 'export-ts', '--', outDir],
+    {
+      cwd: repoRoot,
+      env: {
+        ...process.env,
+        TS_RS_EXPORT_DIR: outDir,
+      },
+      stdio: 'inherit',
     },
-    stdio: 'inherit',
-  });
+  );
 
   if (result.status !== 0) {
     process.exit(result.status ?? 1);
@@ -44,7 +54,7 @@ const header = [
 
 const body =
   tsFiles.length > 0
-    ? tsFiles.map((file) => `export * from './${file.replace(/\.ts$/, '.js')}';`)
+    ? tsFiles.map((file) => `export type * from './${file.replace(/\.ts$/, '.js')}';`)
     : ['export {};'];
 
 writeFileSync(barrelPath, `${[...header, ...body].join('\n')}\n`, 'utf8');
