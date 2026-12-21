@@ -1,8 +1,9 @@
-import { Link, Outlet } from '@tanstack/react-router';
+import { Link, Outlet, useRouter } from '@tanstack/react-router';
 import {
   Flame,
   Gamepad2,
   Languages,
+  LogIn,
   Monitor,
   Moon,
   Settings,
@@ -12,7 +13,12 @@ import {
   User,
   Users,
 } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
+import { useTelegramMiniApp } from '@/hooks/use-telegram-miniapp';
+import { extractStartAppParam, resolveStartAppParam } from '@/lib/link-resolver';
+import { getTelegramWebApp } from '@/lib/telegram';
+import { useAuthStore } from '@/stores/auth-store';
 import { type LocaleKey, useI18n } from '@/stores/locale-store';
 import { type ThemePreference, useThemeStore } from '@/stores/theme-store';
 
@@ -41,9 +47,40 @@ function ThemeIcon({ theme }: { readonly theme: ThemePreference }) {
 }
 
 export function AppShell() {
+  const router = useRouter();
+  const { isMiniApp } = useTelegramMiniApp(router);
+  const startAppHandledRef = useRef(false);
+
   const { locale, toggleLocale, t } = useI18n();
   const theme = useThemeStore((state) => state.theme);
   const cycleTheme = useThemeStore((state) => state.cycleTheme);
+  const authMode = useAuthStore((state) => state.mode);
+  const authUser = useAuthStore((state) => state.user);
+  const loginWithOidc = useAuthStore((state) => state.loginWithOidc);
+
+  useEffect(() => {
+    if (startAppHandledRef.current) {
+      return;
+    }
+    startAppHandledRef.current = true;
+
+    if (router.state.location.pathname !== '/') {
+      return;
+    }
+
+    const locationSearch =
+      router.state.location.searchStr ||
+      (typeof window !== 'undefined' ? window.location.search : '');
+    const startParam = extractStartAppParam(locationSearch, getTelegramWebApp());
+    if (!startParam) {
+      return;
+    }
+
+    const resolvedPath = resolveStartAppParam(startParam);
+    if (resolvedPath !== '/') {
+      router.history.replace(resolvedPath);
+    }
+  }, [router]);
 
   const themeLabelKey: LocaleKey =
     theme === 'light'
@@ -55,7 +92,7 @@ export function AppShell() {
 
   return (
     <div className="min-h-dvh bg-canvas text-foreground flex flex-col">
-      <header className="sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur-md pt-[calc(var(--tg-safe-top)+var(--tg-content-safe-top))]">
         <div className="mx-auto flex h-12 md:h-14 w-full max-w-7xl items-center justify-between gap-3 px-4 md:px-6">
           <div className="flex items-center gap-6 min-w-0">
             <Link
@@ -117,11 +154,40 @@ export function AppShell() {
               <span className="hidden sm:inline">{themeLabel}</span>
             </Button>
 
-            <Button variant="ghost" size="icon" asChild className="hidden sm:inline-flex">
-              <Link to="/profile" aria-label={t('nav.profile')}>
-                <User className="size-4" aria-hidden="true" />
-              </Link>
-            </Button>
+            {authMode === 'guest' && !isMiniApp ? (
+              <Button
+                variant="default"
+                size="sm"
+                onClick={() => {
+                  void loginWithOidc(router.state.location.href || '/');
+                }}
+                data-testid="sign-in-button"
+                className="h-9 px-3 text-xs"
+              >
+                <LogIn className="size-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">{t('auth.signIn')}</span>
+              </Button>
+            ) : null}
+
+            {authUser ? (
+              <Button
+                variant="outline"
+                size="sm"
+                asChild
+                className="hidden sm:inline-flex h-9 px-2.5 text-xs"
+              >
+                <Link to="/profile" aria-label={t('nav.profile')} data-testid="user-profile-chip">
+                  <User className="size-3.5" aria-hidden="true" />
+                  <span className="max-w-28 truncate">{authUser.displayName}</span>
+                </Link>
+              </Button>
+            ) : (
+              <Button variant="ghost" size="icon" asChild className="hidden sm:inline-flex">
+                <Link to="/profile" aria-label={t('nav.profile')}>
+                  <User className="size-4" aria-hidden="true" />
+                </Link>
+              </Button>
+            )}
 
             <Button variant="ghost" size="icon" asChild className="hidden sm:inline-flex">
               <Link to="/settings" aria-label={t('nav.settings')}>
@@ -138,7 +204,7 @@ export function AppShell() {
 
       <nav
         aria-label="Mobile"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 backdrop-blur-md md:hidden pb-[env(safe-area-inset-bottom)]"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 backdrop-blur-md md:hidden pb-[max(env(safe-area-inset-bottom),var(--tg-safe-bottom),var(--tg-content-safe-bottom))]"
       >
         <div className="grid h-[60px] grid-cols-5 items-center px-1">
           {PRIMARY_NAV_ITEMS.map(({ to, labelKey, icon: Icon }) => (

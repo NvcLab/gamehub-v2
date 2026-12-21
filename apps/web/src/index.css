@@ -32,7 +32,9 @@
 
   /* Telegram Mini App Safe Area Defaults */
   --tg-safe-top: 0px;
+  --tg-safe-bottom: 0px;
   --tg-content-safe-top: 0px;
+  --tg-content-safe-bottom: 0px;
 
   /* shadcn/ui Semantic Tokens */
   --background: var(--bg-canvas);

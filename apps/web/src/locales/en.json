@@ -74,5 +74,19 @@
   "placeholder.profile.title": "Player Profile",
   "placeholder.profile.description": "Cross-device cloud saves, achievement showcase, and idwick account link.",
   "placeholder.settings.title": "Settings",
-  "placeholder.settings.description": "Customize theme, language, accessibility options, and notification preferences."
+  "placeholder.settings.description": "Customize theme, language, accessibility options, and notification preferences.",
+  "placeholder.join.title": "Join PvP Room",
+  "placeholder.join.description": "Room preview and one-click seating will arrive with the real-time PvP lobby.",
+  "placeholder.game.title": "Game Stage",
+  "placeholder.game.description": "Isolated WASM game player, HUD, and challenge mode are coming in the next milestone.",
+  "placeholder.user.title": "Public Player Profile",
+  "placeholder.user.description": "Public stats, achievement showcase, and head-to-head history will appear here.",
+  "auth.signIn": "Sign in",
+  "auth.signOut": "Sign out",
+  "auth.account": "Manage idwick account",
+  "auth.callback.loading": "Completing sign-in...",
+  "auth.callback.subtitle": "Verifying OIDC PKCE session with idwick.",
+  "auth.callback.errorTitle": "Sign-in could not be completed",
+  "auth.callback.genericError": "Authentication failed. Please try signing in again.",
+  "auth.callback.retry": "Try again"
 }

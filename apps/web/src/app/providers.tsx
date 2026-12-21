@@ -1,6 +1,9 @@
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState } from 'react';
 import { createAppQueryClient } from '@/app/query-client';
+import { type TelegramMiniAppRouterLike, useTelegramMiniApp } from '@/hooks/use-telegram-miniapp';
+import type { AuthAdapter } from '@/lib/auth-adapter';
+import { useAuthStore } from '@/stores/auth-store';
 import { useLocaleStore } from '@/stores/locale-store';
 import { applyThemeToDocument, useThemeStore } from '@/stores/theme-store';
 
@@ -38,18 +41,43 @@ function ThemeAndLocaleSync() {
   return null;
 }
 
-export interface AppProvidersProps {
-  readonly children: ReactNode;
-  readonly queryClient?: QueryClient;
+export interface AuthProviderProps {
+  readonly children?: ReactNode;
+  readonly adapter?: AuthAdapter;
 }
 
-export function AppProviders({ children, queryClient }: AppProvidersProps) {
+export function AuthProvider({ children, adapter }: AuthProviderProps) {
+  const initialize = useAuthStore((state) => state.initialize);
+
+  useEffect(() => {
+    void initialize(adapter);
+  }, [adapter, initialize]);
+
+  return <>{children}</>;
+}
+
+function TelegramMiniAppBridge({ router }: { readonly router?: TelegramMiniAppRouterLike | null }) {
+  useTelegramMiniApp(router);
+  return null;
+}
+
+export interface AppProvidersProps {
+  readonly children?: ReactNode;
+  readonly queryClient?: QueryClient;
+  readonly authAdapter?: AuthAdapter;
+  readonly router?: TelegramMiniAppRouterLike | null;
+}
+
+export function AppProviders({ children, queryClient, authAdapter, router }: AppProvidersProps) {
   const [internalQueryClient] = useState(() => queryClient ?? createAppQueryClient());
 
   return (
     <QueryClientProvider client={internalQueryClient}>
       <ThemeAndLocaleSync />
-      {children}
+      <AuthProvider adapter={authAdapter}>
+        {router ? <TelegramMiniAppBridge router={router} /> : null}
+        {children}
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

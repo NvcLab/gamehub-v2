@@ -74,5 +74,19 @@
   "placeholder.profile.title": "Профиль игрока",
   "placeholder.profile.description": "Облачные сохранения, витрина ачивок и интеграция с idwick.",
   "placeholder.settings.title": "Настройки",
-  "placeholder.settings.description": "Тема оформления, язык, параметры доступности и уведомления."
+  "placeholder.settings.description": "Тема оформления, язык, параметры доступности и уведомления.",
+  "placeholder.join.title": "Вход в PvP-комнату",
+  "placeholder.join.description": "Превью комнаты и быстрая посадка за стол появятся в этапе PvP-лобби.",
+  "placeholder.game.title": "Игровой экран",
+  "placeholder.game.description": "Изолированный WASM-плеер, HUD и режим вызова на сид появятся в следующем этапе.",
+  "placeholder.user.title": "Профиль игрока",
+  "placeholder.user.description": "Публичная статистика, витрина ачивок и история личных встреч появятся здесь.",
+  "auth.signIn": "Войти",
+  "auth.signOut": "Выйти",
+  "auth.account": "Аккаунт idwick",
+  "auth.callback.loading": "Завершаем вход...",
+  "auth.callback.subtitle": "Проверяем OIDC PKCE-сессию через idwick.",
+  "auth.callback.errorTitle": "Не удалось завершить вход",
+  "auth.callback.genericError": "Ошибка авторизации. Попробуйте войти ещё раз.",
+  "auth.callback.retry": "Повторить"
 }
