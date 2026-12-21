@@ -10,6 +10,7 @@ use sqlx::postgres::PgPoolOptions;
 use gamehub_api::app::{build_openapi, build_router};
 use gamehub_api::cli::{Cli, run_healthcheck};
 use gamehub_api::core::config::AppConfig;
+use gamehub_api::core::db::run_migrations;
 use gamehub_api::core::state::AppState;
 use gamehub_api::core::telemetry::init_telemetry;
 
@@ -55,8 +56,7 @@ async fn main() -> anyhow::Result<()> {
 
     if config.run_migrations {
         tracing::info!("running embedded SQLx migrations");
-        sqlx::migrate!("./migrations")
-            .run(&pg)
+        run_migrations(&pg)
             .await
             .context("failed to execute database migrations")?;
     }
