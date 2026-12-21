@@ -5,6 +5,18 @@ export type ClientOptions = {
 };
 
 /**
+ * Public platform bootstrap response returned by `GET /api/v1/bootstrap`.
+ */
+export type BootstrapResponse = {
+    ads_config: PublicAdsConfig;
+    banner?: unknown;
+    current_season_id: number;
+    feature_flags: FeatureFlags;
+    maintenance_mode: MaintenanceModeStatus;
+    ws_protocol_version: number;
+};
+
+/**
  * Individual backing dependency health status.
  */
 export type DependencyStatus = 'ok' | 'error';
@@ -39,6 +51,85 @@ export type ErrorEnvelope = {
 };
 
 /**
+ * Public platform feature flags returned by `GET /api/v1/bootstrap`.
+ */
+export type FeatureFlags = {
+    daily_enabled: boolean;
+    guest_play_enabled: boolean;
+    pvp_enabled: boolean;
+    social_enabled: boolean;
+};
+
+/**
+ * Detailed catalog response returned by `GET /api/v1/games/{slug}`.
+ */
+export type GameCatalogDetail = {
+    accent: string;
+    achievements: Array<unknown>;
+    anticheat?: unknown;
+    category: string;
+    config_json: unknown;
+    current_season_id: number;
+    default_settings: unknown;
+    display_mode: string;
+    engine_version: number;
+    icon: string;
+    is_featured: boolean;
+    modes: Array<GameModeDto>;
+    multiplayer?: unknown;
+    saves?: unknown;
+    slug: string;
+    sort_order: number;
+    supported_devices: Array<string>;
+    tags: Array<string>;
+    updated_at: string;
+    version: string;
+};
+
+/**
+ * Summary catalog item returned in `GET /api/v1/games`.
+ */
+export type GameCatalogItem = {
+    accent: string;
+    achievements: Array<unknown>;
+    category: string;
+    current_season_id: number;
+    display_mode: string;
+    engine_version: number;
+    icon: string;
+    is_featured: boolean;
+    modes: Array<GameModeDto>;
+    multiplayer_enabled: boolean;
+    saves_enabled: boolean;
+    slug: string;
+    sort_order: number;
+    supported_devices: Array<string>;
+    tags: Array<string>;
+    updated_at: string;
+    version: string;
+};
+
+/**
+ * Public mode descriptor exposed on catalog responses after applying admin overrides.
+ */
+export type GameModeDto = {
+    daily_eligible: boolean;
+    id: string;
+    locales?: unknown;
+    rating_strategy: string;
+    score_unit: string;
+    sort_order: ModeSortOrder;
+    split_device_leaderboard: boolean;
+};
+
+/**
+ * Response wrapper returned by `GET /api/v1/games`.
+ */
+export type GamesListResponse = {
+    games: Array<GameCatalogItem>;
+};
+
+/**
  * JSON payload returned by `GET /api/v1/health`.
  */
 export type HealthResponse = {
@@ -52,6 +143,227 @@ export type HealthResponse = {
  * Overall service health status.
  */
 export type HealthStatus = 'ok' | 'degraded';
+
+/**
+ * Public maintenance mode status returned by `GET /api/v1/bootstrap`.
+ */
+export type MaintenanceModeStatus = {
+    enabled: boolean;
+    message_en: string;
+    message_ru: string;
+};
+
+/**
+ * Response payload returned by `GET /api/v1/me` and `PATCH /api/v1/me/profile`.
+ */
+export type MeResponse = {
+    avatar_url?: string | null;
+    chat_muted_until?: string | null;
+    daily_streak: number;
+    display_name: string;
+    id: string;
+    leaderboard_banned: boolean;
+    level: number;
+    profile_json: unknown;
+    role: UserRole;
+    streak_freezes_left: number;
+    unlocks: Array<string>;
+    unread_notifications: number;
+    username: string;
+    xp: number;
+};
+
+/**
+ * Leaderboard score ordering direction declared by a game mode in `game.json`.
+ */
+export type ModeSortOrder = 'asc' | 'desc';
+
+/**
+ * Strictly allowlisted public ad configuration returned by `GET /api/v1/bootstrap`.
+ *
+ * Any server-only keys (API secrets, webhook tokens, signing keys) present in
+ * `platform_settings.ads_config` are deliberately omitted.
+ */
+export type PublicAdsConfig = {
+    client_id?: string | null;
+    placement_ids?: {
+        [key: string]: string;
+    } | null;
+    provider: string;
+    rewarded_enabled: boolean;
+};
+
+/**
+ * Request body for `POST /api/v1/auth/telegram-miniapp`.
+ */
+export type TelegramMiniAppAuthRequest = {
+    /**
+     * Raw signed `Telegram.WebApp.initData` query string from Telegram Mini App.
+     */
+    init_data: string;
+};
+
+/**
+ * Response body for `POST /api/v1/auth/telegram-miniapp`.
+ */
+export type TelegramMiniAppAuthResponse = {
+    /**
+     * Signed API Bearer session token usable on `/api/v1*` and `/api/v1/ws/ticket`.
+     */
+    access_token: string;
+    /**
+     * Session token lifetime in seconds.
+     */
+    expires_in_sec: number;
+    /**
+     * Token type (`"Bearer"`).
+     */
+    token_type: string;
+    /**
+     * Authenticated user projection.
+     */
+    user: MeResponse;
+};
+
+/**
+ * Platform-wide RBAC role stored as the `PostgreSQL` `user_role` enum.
+ */
+export type UserRole = 'user' | 'moderator' | 'admin';
+
+/**
+ * Response body for `POST /api/v1/ws/ticket`.
+ */
+export type WsTicketResponse = {
+    /**
+     * Ticket expiration window in seconds (15 seconds).
+     */
+    expires_in_sec: number;
+    /**
+     * One-time 32-byte `CSPRNG` `base64url` ticket for `/ws?ticket=...`.
+     */
+    ticket: string;
+};
+
+export type TelegramMiniappAuthData = {
+    body: TelegramMiniAppAuthRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/telegram-miniapp';
+};
+
+export type TelegramMiniappAuthErrors = {
+    /**
+     * Invalid or expired Telegram Mini App initData
+     */
+    401: ErrorEnvelope;
+    /**
+     * Account is banned
+     */
+    403: ErrorEnvelope;
+    /**
+     * Invalid request payload
+     */
+    422: ErrorEnvelope;
+    /**
+     * Telegram Mini App auth unavailable
+     */
+    503: ErrorEnvelope;
+};
+
+export type TelegramMiniappAuthError = TelegramMiniappAuthErrors[keyof TelegramMiniappAuthErrors];
+
+export type TelegramMiniappAuthResponses = {
+    /**
+     * Telegram Mini App session established
+     */
+    200: TelegramMiniAppAuthResponse;
+};
+
+export type TelegramMiniappAuthResponse = TelegramMiniappAuthResponses[keyof TelegramMiniappAuthResponses];
+
+export type GetBootstrapData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/bootstrap';
+};
+
+export type GetBootstrapErrors = {
+    /**
+     * Internal error while loading platform settings
+     */
+    500: ErrorEnvelope;
+};
+
+export type GetBootstrapError = GetBootstrapErrors[keyof GetBootstrapErrors];
+
+export type GetBootstrapResponses = {
+    /**
+     * Public platform bootstrap configuration
+     */
+    200: BootstrapResponse;
+};
+
+export type GetBootstrapResponse = GetBootstrapResponses[keyof GetBootstrapResponses];
+
+export type ListGamesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/games';
+};
+
+export type ListGamesErrors = {
+    /**
+     * Internal error while loading game catalog
+     */
+    500: ErrorEnvelope;
+};
+
+export type ListGamesError = ListGamesErrors[keyof ListGamesErrors];
+
+export type ListGamesResponses = {
+    /**
+     * List of enabled games in the catalog
+     */
+    200: GamesListResponse;
+};
+
+export type ListGamesResponse = ListGamesResponses[keyof ListGamesResponses];
+
+export type GetGameData = {
+    body?: never;
+    path: {
+        /**
+         * Unique kebab-case game slug
+         */
+        slug: string;
+    };
+    query?: never;
+    url: '/api/v1/games/{slug}';
+};
+
+export type GetGameErrors = {
+    /**
+     * Game not found or disabled
+     */
+    404: ErrorEnvelope;
+    /**
+     * Internal error while loading game details
+     */
+    500: ErrorEnvelope;
+};
+
+export type GetGameError = GetGameErrors[keyof GetGameErrors];
+
+export type GetGameResponses = {
+    /**
+     * Enabled game catalog details
+     */
+    200: GameCatalogDetail;
+};
+
+export type GetGameResponse = GetGameResponses[keyof GetGameResponses];
 
 export type HealthCheckData = {
     body?: never;
@@ -77,3 +389,105 @@ export type HealthCheckResponses = {
 };
 
 export type HealthCheckResponse = HealthCheckResponses[keyof HealthCheckResponses];
+
+export type GetMeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/me';
+};
+
+export type GetMeErrors = {
+    /**
+     * Missing or invalid Bearer token
+     */
+    401: ErrorEnvelope;
+    /**
+     * Account is banned
+     */
+    403: ErrorEnvelope;
+};
+
+export type GetMeError = GetMeErrors[keyof GetMeErrors];
+
+export type GetMeResponses = {
+    /**
+     * Current authenticated user
+     */
+    200: MeResponse;
+};
+
+export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
+
+export type PatchMeProfileData = {
+    /**
+     * JSON object patch (<= 16 KiB) recursively merged into profile_json; null values remove keys
+     */
+    body: unknown;
+    path?: never;
+    query?: never;
+    url: '/api/v1/me/profile';
+};
+
+export type PatchMeProfileErrors = {
+    /**
+     * Missing or invalid Bearer token
+     */
+    401: ErrorEnvelope;
+    /**
+     * Account is banned
+     */
+    403: ErrorEnvelope;
+    /**
+     * Profile patch exceeds 16 KiB limit
+     */
+    413: ErrorEnvelope;
+    /**
+     * Profile patch must be a valid JSON object
+     */
+    422: ErrorEnvelope;
+};
+
+export type PatchMeProfileError = PatchMeProfileErrors[keyof PatchMeProfileErrors];
+
+export type PatchMeProfileResponses = {
+    /**
+     * Updated user profile
+     */
+    200: MeResponse;
+};
+
+export type PatchMeProfileResponse = PatchMeProfileResponses[keyof PatchMeProfileResponses];
+
+export type CreateWsTicketData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/ws/ticket';
+};
+
+export type CreateWsTicketErrors = {
+    /**
+     * Missing or invalid Bearer token
+     */
+    401: ErrorEnvelope;
+    /**
+     * Account is banned
+     */
+    403: ErrorEnvelope;
+    /**
+     * Session store temporarily unavailable
+     */
+    503: ErrorEnvelope;
+};
+
+export type CreateWsTicketError = CreateWsTicketErrors[keyof CreateWsTicketErrors];
+
+export type CreateWsTicketResponses = {
+    /**
+     * One-time WebSocket ticket issued
+     */
+    200: WsTicketResponse;
+};
+
+export type CreateWsTicketResponse = CreateWsTicketResponses[keyof CreateWsTicketResponses];

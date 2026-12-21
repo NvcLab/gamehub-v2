@@ -14,6 +14,7 @@ const DEFAULT_DEV_IDWICK_AUDIENCE: &str = "gamehub-dev";
 const DEFAULT_DEV_SEAT_TOKEN_SECRET: &str = "gamehub-dev-only-seat-token-key-do-not-use-in-prod";
 const MIN_PROD_SEAT_TOKEN_SECRET_LEN: usize = 32;
 const DEFAULT_STATIC_DIR: &str = "static";
+const DEFAULT_GAMES_DIR: &str = "games";
 
 /// Runtime environment selector.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,6 +70,7 @@ pub struct AppConfig {
     pub database_url: String,
     pub valkey_url: String,
     pub static_dir: PathBuf,
+    pub games_dir: PathBuf,
     pub idwick_issuer: String,
     pub idwick_audience: String,
     pub idwick_client_id: Option<String>,
@@ -77,7 +79,28 @@ pub struct AppConfig {
     pub seat_token_secret: SecretString,
     pub telegram_bot_id: Option<String>,
     pub glitchtip_dsn: Option<String>,
+    pub infisical_api_url: Option<String>,
+    pub infisical_kms_key_id: Option<String>,
+    pub infisical_kms_token: Option<SecretString>,
     pub run_migrations: bool,
+}
+
+/// Optional Infisical KMS configuration resolved when all KMS settings are present.
+#[derive(Clone)]
+pub struct InfisicalKmsConfig {
+    pub api_url: String,
+    pub key_id: String,
+    pub token: SecretString,
+}
+
+impl fmt::Debug for InfisicalKmsConfig {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("InfisicalKmsConfig")
+            .field("api_url", &self.api_url)
+            .field("key_id", &self.key_id)
+            .field("token", &"[REDACTED]")
+            .finish()
+    }
 }
 
 impl fmt::Debug for AppConfig {
@@ -90,6 +113,7 @@ impl fmt::Debug for AppConfig {
             .field("database_url", &"[REDACTED]")
             .field("valkey_url", &"[REDACTED]")
             .field("static_dir", &self.static_dir)
+            .field("games_dir", &self.games_dir)
             .field("idwick_issuer", &self.idwick_issuer)
             .field("idwick_audience", &self.idwick_audience)
             .field("idwick_client_id", &self.idwick_client_id)
@@ -103,6 +127,12 @@ impl fmt::Debug for AppConfig {
             .field(
                 "glitchtip_dsn",
                 &self.glitchtip_dsn.as_ref().map(|_| "[REDACTED]"),
+            )
+            .field("infisical_api_url", &self.infisical_api_url)
+            .field("infisical_kms_key_id", &self.infisical_kms_key_id)
+            .field(
+                "infisical_kms_token",
+                &self.infisical_kms_token.as_ref().map(|_| "[REDACTED]"),
             )
             .field("run_migrations", &self.run_migrations)
             .finish()
@@ -179,6 +209,8 @@ impl AppConfig {
 
         let static_dir =
             get("STATIC_DIR").map_or_else(|| PathBuf::from(DEFAULT_STATIC_DIR), PathBuf::from);
+        let games_dir =
+            get("GAMES_DIR").map_or_else(|| PathBuf::from(DEFAULT_GAMES_DIR), PathBuf::from);
 
         let idwick_issuer = match get("IDWICK_ISSUER") {
             Some(raw) => raw.trim_end_matches('/').to_owned(),
@@ -202,7 +234,8 @@ impl AppConfig {
         let seat_token_secret = parse_seat_token_secret(app_env, get("SEAT_TOKEN_SECRET"))?;
 
         let telegram_bot_id = get("TELEGRAM_BOT_ID");
-        let glitchtip_dsn = get("GLITCHTIP_DSN");
+        let glitchtip_dsn = get("GLITCHTIP_DSN_V2").or_else(|| get("GLITCHTIP_DSN"));
+        let kms = parse_infisical_kms_fields(&get)?;
 
         let run_migrations = match get("RUN_MIGRATIONS") {
             Some(raw) => parse_bool("RUN_MIGRATIONS", &raw)?,
@@ -217,6 +250,7 @@ impl AppConfig {
             database_url,
             valkey_url,
             static_dir,
+            games_dir,
             idwick_issuer,
             idwick_audience,
             idwick_client_id,
@@ -225,6 +259,9 @@ impl AppConfig {
             seat_token_secret,
             telegram_bot_id,
             glitchtip_dsn,
+            infisical_api_url: kms.api_url,
+            infisical_kms_key_id: kms.key_id,
+            infisical_kms_token: kms.token,
             run_migrations,
         })
     }
@@ -276,6 +313,22 @@ impl AppConfig {
         }
     }
 
+    /// Returns complete Infisical KMS configuration if all three KMS env vars are set.
+    pub fn infisical_kms_config(&self) -> Option<InfisicalKmsConfig> {
+        match (
+            &self.infisical_api_url,
+            &self.infisical_kms_key_id,
+            &self.infisical_kms_token,
+        ) {
+            (Some(api_url), Some(key_id), Some(token)) => Some(InfisicalKmsConfig {
+                api_url: api_url.clone(),
+                key_id: key_id.clone(),
+                token: token.clone(),
+            }),
+            _ => None,
+        }
+    }
+
     /// Creates a deterministic test configuration pointing at a custom static directory.
     pub fn for_test(static_dir: PathBuf) -> Self {
         Self {
@@ -286,6 +339,7 @@ impl AppConfig {
             database_url: "postgres://postgres:postgres@127.0.0.1:5432/gamehub".to_owned(),
             valkey_url: "redis://127.0.0.1:6379".to_owned(),
             static_dir,
+            games_dir: PathBuf::from(DEFAULT_GAMES_DIR),
             idwick_issuer: DEFAULT_DEV_IDWICK_ISSUER.to_owned(),
             idwick_audience: DEFAULT_DEV_IDWICK_AUDIENCE.to_owned(),
             idwick_client_id: Some(DEFAULT_DEV_IDWICK_AUDIENCE.to_owned()),
@@ -294,9 +348,44 @@ impl AppConfig {
             seat_token_secret: SecretString::from(DEFAULT_DEV_SEAT_TOKEN_SECRET.to_owned()),
             telegram_bot_id: Some("gamehub-test-bot".to_owned()),
             glitchtip_dsn: None,
+            infisical_api_url: None,
+            infisical_kms_key_id: None,
+            infisical_kms_token: None,
             run_migrations: false,
         }
     }
+}
+
+struct ParsedKmsFields {
+    api_url: Option<String>,
+    key_id: Option<String>,
+    token: Option<SecretString>,
+}
+
+fn parse_infisical_kms_fields(
+    get: &impl Fn(&str) -> Option<String>,
+) -> Result<ParsedKmsFields, ConfigError> {
+    let api_url = get("INFISICAL_API_URL").map(|raw| raw.trim_end_matches('/').to_owned());
+    if let Some(url) = &api_url {
+        validate_http_origin("INFISICAL_API_URL", url)?;
+    }
+
+    let key_id = get("INFISICAL_KMS_KEY_ID");
+    if let Some(id) = &key_id
+        && (id.contains('/') || id.contains('?') || id.contains('#'))
+    {
+        return Err(ConfigError::InvalidValue {
+            var: "INFISICAL_KMS_KEY_ID",
+            reason: "must be a valid KMS key identifier without path separators".to_owned(),
+        });
+    }
+
+    let token = get("INFISICAL_KMS_TOKEN").map(SecretString::from);
+    Ok(ParsedKmsFields {
+        api_url,
+        key_id,
+        token,
+    })
 }
 
 fn parse_seat_token_secret(
@@ -471,5 +560,61 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    #[test]
+    fn prefers_glitchtip_dsn_v2_and_parses_games_dir_and_kms_config()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let cfg = AppConfig::from_lookup(map_lookup(&[
+            ("DATABASE_URL", "postgres://u:p@localhost:5432/gamehub"),
+            ("VALKEY_URL", "redis://localhost:6379"),
+            ("GAMES_DIR", "/app/custom-games"),
+            ("GLITCHTIP_DSN", "https://legacy@glitchtip.example/1"),
+            ("GLITCHTIP_DSN_V2", "https://v2@glitchtip.example/2"),
+            ("INFISICAL_API_URL", "https://infisical.nvclab.com/"),
+            ("INFISICAL_KMS_KEY_ID", "kms-key-01"),
+            ("INFISICAL_KMS_TOKEN", "kms-secret-token-value"),
+        ]))?;
+
+        assert_eq!(cfg.games_dir, PathBuf::from("/app/custom-games"));
+        assert_eq!(
+            cfg.glitchtip_dsn.as_deref(),
+            Some("https://v2@glitchtip.example/2")
+        );
+        let kms = cfg
+            .infisical_kms_config()
+            .ok_or("expected KMS config to be present")?;
+        assert_eq!(kms.api_url, "https://infisical.nvclab.com");
+        assert_eq!(kms.key_id, "kms-key-01");
+
+        let debug_str = format!("{cfg:?} {kms:?}");
+        assert!(!debug_str.contains("kms-secret-token-value"));
+        assert!(!debug_str.contains("glitchtip.example"));
+
+        let fallback = AppConfig::from_lookup(map_lookup(&[
+            ("DATABASE_URL", "postgres://u:p@localhost:5432/gamehub"),
+            ("VALKEY_URL", "redis://localhost:6379"),
+            ("GLITCHTIP_DSN", "https://legacy@glitchtip.example/1"),
+        ]))?;
+        assert_eq!(fallback.games_dir, PathBuf::from("games"));
+        assert_eq!(
+            fallback.glitchtip_dsn.as_deref(),
+            Some("https://legacy@glitchtip.example/1")
+        );
+        assert!(fallback.infisical_kms_config().is_none());
+
+        let bad_kms_url = AppConfig::from_lookup(map_lookup(&[
+            ("DATABASE_URL", "postgres://u:p@localhost:5432/gamehub"),
+            ("VALKEY_URL", "redis://localhost:6379"),
+            ("INFISICAL_API_URL", "ftp://invalid.local"),
+        ]));
+        assert!(matches!(
+            bad_kms_url,
+            Err(ConfigError::InvalidValue {
+                var: "INFISICAL_API_URL",
+                ..
+            })
+        ));
+        Ok(())
     }
 }

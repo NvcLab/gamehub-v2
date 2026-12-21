@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { HealthCheckData, HealthCheckErrors, HealthCheckResponses } from './types.gen';
+import type { CreateWsTicketData, CreateWsTicketErrors, CreateWsTicketResponses, GetBootstrapData, GetBootstrapErrors, GetBootstrapResponses, GetGameData, GetGameErrors, GetGameResponses, GetMeData, GetMeErrors, GetMeResponses, HealthCheckData, HealthCheckErrors, HealthCheckResponses, ListGamesData, ListGamesErrors, ListGamesResponses, PatchMeProfileData, PatchMeProfileErrors, PatchMeProfileResponses, TelegramMiniappAuthData, TelegramMiniappAuthErrors, TelegramMiniappAuthResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -19,6 +19,57 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 };
 
 /**
+ * Exchanges signed `Telegram.WebApp.initData` via `idwick` and issues a Bearer session token.
+ */
+export const telegramMiniappAuth = <ThrowOnError extends boolean = false>(options: Options<TelegramMiniappAuthData, ThrowOnError>): RequestResult<TelegramMiniappAuthResponses, TelegramMiniappAuthErrors, ThrowOnError> => (options.client ?? client).post<TelegramMiniappAuthResponses, TelegramMiniappAuthErrors, ThrowOnError>({
+    url: '/api/v1/auth/telegram-miniapp',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Returns public platform bootstrap metadata (maintenance status, feature flags, banner,
+ * sanitized ads configuration, current season ID, and WebSocket protocol version).
+ */
+export const getBootstrap = <ThrowOnError extends boolean = false>(options?: Options<GetBootstrapData, ThrowOnError>): RequestResult<GetBootstrapResponses, GetBootstrapErrors, ThrowOnError> => (options?.client ?? client).get<GetBootstrapResponses, GetBootstrapErrors, ThrowOnError>({ url: '/api/v1/bootstrap', ...options });
+
+/**
+ * Lists all enabled games ordered by featured status, sort order, and slug, with admin-disabled
+ * modes filtered out.
+ */
+export const listGames = <ThrowOnError extends boolean = false>(options?: Options<ListGamesData, ThrowOnError>): RequestResult<ListGamesResponses, ListGamesErrors, ThrowOnError> => (options?.client ?? client).get<ListGamesResponses, ListGamesErrors, ThrowOnError>({ url: '/api/v1/games', ...options });
+
+/**
+ * Returns the full catalog metadata and manifest for a single enabled game.
+ */
+export const getGame = <ThrowOnError extends boolean = false>(options: Options<GetGameData, ThrowOnError>): RequestResult<GetGameResponses, GetGameErrors, ThrowOnError> => (options.client ?? client).get<GetGameResponses, GetGameErrors, ThrowOnError>({ url: '/api/v1/games/{slug}', ...options });
+
+/**
  * Checks liveness of `apps/api`, `PostgreSQL` 18 (`SELECT 1`), and `Valkey` 9 (`PING`).
  */
 export const healthCheck = <ThrowOnError extends boolean = false>(options?: Options<HealthCheckData, ThrowOnError>): RequestResult<HealthCheckResponses, HealthCheckErrors, ThrowOnError> => (options?.client ?? client).get<HealthCheckResponses, HealthCheckErrors, ThrowOnError>({ url: '/api/v1/health', ...options });
+
+/**
+ * Returns the authenticated user's profile, role, progression, sanctions, and unlocks.
+ */
+export const getMe = <ThrowOnError extends boolean = false>(options?: Options<GetMeData, ThrowOnError>): RequestResult<GetMeResponses, GetMeErrors, ThrowOnError> => (options?.client ?? client).get<GetMeResponses, GetMeErrors, ThrowOnError>({ url: '/api/v1/me', ...options });
+
+/**
+ * Merges a JSON object patch (<= 16 KiB) into the authenticated user's `profile_json`.
+ */
+export const patchMeProfile = <ThrowOnError extends boolean = false>(options: Options<PatchMeProfileData, ThrowOnError>): RequestResult<PatchMeProfileResponses, PatchMeProfileErrors, ThrowOnError> => (options.client ?? client).patch<PatchMeProfileResponses, PatchMeProfileErrors, ThrowOnError>({
+    url: '/api/v1/me/profile',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Issues a one-time 15-second `CSPRNG` ticket for WebSocket upgrade (`/ws?ticket=...`).
+ */
+export const createWsTicket = <ThrowOnError extends boolean = false>(options?: Options<CreateWsTicketData, ThrowOnError>): RequestResult<CreateWsTicketResponses, CreateWsTicketErrors, ThrowOnError> => (options?.client ?? client).post<CreateWsTicketResponses, CreateWsTicketErrors, ThrowOnError>({ url: '/api/v1/ws/ticket', ...options });

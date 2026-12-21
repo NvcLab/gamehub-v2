@@ -13,6 +13,191 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/v1/auth/telegram-miniapp": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Exchanges signed `Telegram.WebApp.initData` via `idwick` and issues a Bearer session token.",
+        "operationId": "telegram_miniapp_auth",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelegramMiniAppAuthRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Telegram Mini App session established",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramMiniAppAuthResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired Telegram Mini App initData",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account is banned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Telegram Mini App auth unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bootstrap": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Returns public platform bootstrap metadata (maintenance status, feature flags, banner,\nsanitized ads configuration, current season ID, and WebSocket protocol version).",
+        "operationId": "get_bootstrap",
+        "responses": {
+          "200": {
+            "description": "Public platform bootstrap configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BootstrapResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error while loading platform settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/games": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Lists all enabled games ordered by featured status, sort order, and slug, with admin-disabled\nmodes filtered out.",
+        "operationId": "list_games",
+        "responses": {
+          "200": {
+            "description": "List of enabled games in the catalog",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GamesListResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error while loading game catalog",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/games/{slug}": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Returns the full catalog metadata and manifest for a single enabled game.",
+        "operationId": "get_game",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "Unique kebab-case game slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Enabled game catalog details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameCatalogDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Game not found or disabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error while loading game details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/health": {
       "get": {
         "tags": [
@@ -43,10 +228,204 @@
           }
         }
       }
+    },
+    "/api/v1/me": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Returns the authenticated user's profile, role, progression, sanctions, and unlocks.",
+        "operationId": "get_me",
+        "responses": {
+          "200": {
+            "description": "Current authenticated user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account is banned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/profile": {
+      "patch": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Merges a JSON object patch (<= 16 KiB) into the authenticated user's `profile_json`.",
+        "operationId": "patch_me_profile",
+        "requestBody": {
+          "description": "JSON object patch (<= 16 KiB) recursively merged into profile_json; null values remove keys",
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated user profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account is banned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Profile patch exceeds 16 KiB limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Profile patch must be a valid JSON object",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ws/ticket": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Issues a one-time 15-second `CSPRNG` ticket for WebSocket upgrade (`/ws?ticket=...`).",
+        "operationId": "create_ws_ticket",
+        "responses": {
+          "200": {
+            "description": "One-time WebSocket ticket issued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WsTicketResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account is banned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Session store temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "BootstrapResponse": {
+        "type": "object",
+        "description": "Public platform bootstrap response returned by `GET /api/v1/bootstrap`.",
+        "required": [
+          "maintenance_mode",
+          "feature_flags",
+          "ads_config",
+          "current_season_id",
+          "ws_protocol_version"
+        ],
+        "properties": {
+          "ads_config": {
+            "$ref": "#/components/schemas/PublicAdsConfig"
+          },
+          "banner": {},
+          "current_season_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "feature_flags": {
+            "$ref": "#/components/schemas/FeatureFlags"
+          },
+          "maintenance_mode": {
+            "$ref": "#/components/schemas/MaintenanceModeStatus"
+          },
+          "ws_protocol_version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "DependencyStatus": {
         "type": "string",
         "description": "Individual backing dependency health status.",
@@ -95,6 +474,257 @@
           }
         }
       },
+      "FeatureFlags": {
+        "type": "object",
+        "description": "Public platform feature flags returned by `GET /api/v1/bootstrap`.",
+        "required": [
+          "daily_enabled",
+          "pvp_enabled",
+          "guest_play_enabled",
+          "social_enabled"
+        ],
+        "properties": {
+          "daily_enabled": {
+            "type": "boolean"
+          },
+          "guest_play_enabled": {
+            "type": "boolean"
+          },
+          "pvp_enabled": {
+            "type": "boolean"
+          },
+          "social_enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "GameCatalogDetail": {
+        "type": "object",
+        "description": "Detailed catalog response returned by `GET /api/v1/games/{slug}`.",
+        "required": [
+          "slug",
+          "version",
+          "engine_version",
+          "current_season_id",
+          "category",
+          "icon",
+          "accent",
+          "display_mode",
+          "is_featured",
+          "sort_order",
+          "supported_devices",
+          "tags",
+          "default_settings",
+          "modes",
+          "achievements",
+          "config_json",
+          "updated_at"
+        ],
+        "properties": {
+          "accent": {
+            "type": "string"
+          },
+          "achievements": {
+            "type": "array",
+            "items": {}
+          },
+          "anticheat": {},
+          "category": {
+            "type": "string"
+          },
+          "config_json": {},
+          "current_season_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "default_settings": {},
+          "display_mode": {
+            "type": "string"
+          },
+          "engine_version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "is_featured": {
+            "type": "boolean"
+          },
+          "modes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GameModeDto"
+            }
+          },
+          "multiplayer": {},
+          "saves": {},
+          "slug": {
+            "type": "string"
+          },
+          "sort_order": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "supported_devices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "GameCatalogItem": {
+        "type": "object",
+        "description": "Summary catalog item returned in `GET /api/v1/games`.",
+        "required": [
+          "slug",
+          "version",
+          "engine_version",
+          "current_season_id",
+          "category",
+          "icon",
+          "accent",
+          "display_mode",
+          "is_featured",
+          "sort_order",
+          "supported_devices",
+          "tags",
+          "multiplayer_enabled",
+          "saves_enabled",
+          "modes",
+          "achievements",
+          "updated_at"
+        ],
+        "properties": {
+          "accent": {
+            "type": "string"
+          },
+          "achievements": {
+            "type": "array",
+            "items": {}
+          },
+          "category": {
+            "type": "string"
+          },
+          "current_season_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "display_mode": {
+            "type": "string"
+          },
+          "engine_version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "is_featured": {
+            "type": "boolean"
+          },
+          "modes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GameModeDto"
+            }
+          },
+          "multiplayer_enabled": {
+            "type": "boolean"
+          },
+          "saves_enabled": {
+            "type": "boolean"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "sort_order": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "supported_devices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "GameModeDto": {
+        "type": "object",
+        "description": "Public mode descriptor exposed on catalog responses after applying admin overrides.",
+        "required": [
+          "id",
+          "sort_order",
+          "score_unit",
+          "daily_eligible",
+          "split_device_leaderboard",
+          "rating_strategy"
+        ],
+        "properties": {
+          "daily_eligible": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "locales": {},
+          "rating_strategy": {
+            "type": "string"
+          },
+          "score_unit": {
+            "type": "string"
+          },
+          "sort_order": {
+            "$ref": "#/components/schemas/ModeSortOrder"
+          },
+          "split_device_leaderboard": {
+            "type": "boolean"
+          }
+        }
+      },
+      "GamesListResponse": {
+        "type": "object",
+        "description": "Response wrapper returned by `GET /api/v1/games`.",
+        "required": [
+          "games"
+        ],
+        "properties": {
+          "games": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GameCatalogItem"
+            }
+          }
+        }
+      },
       "HealthResponse": {
         "type": "object",
         "description": "JSON payload returned by `GET /api/v1/health`.",
@@ -126,6 +756,216 @@
           "ok",
           "degraded"
         ]
+      },
+      "MaintenanceModeStatus": {
+        "type": "object",
+        "description": "Public maintenance mode status returned by `GET /api/v1/bootstrap`.",
+        "required": [
+          "enabled",
+          "message_en",
+          "message_ru"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "message_en": {
+            "type": "string"
+          },
+          "message_ru": {
+            "type": "string"
+          }
+        }
+      },
+      "MeResponse": {
+        "type": "object",
+        "description": "Response payload returned by `GET /api/v1/me` and `PATCH /api/v1/me/profile`.",
+        "required": [
+          "id",
+          "username",
+          "display_name",
+          "role",
+          "xp",
+          "level",
+          "daily_streak",
+          "streak_freezes_left",
+          "profile_json",
+          "leaderboard_banned",
+          "unread_notifications",
+          "unlocks"
+        ],
+        "properties": {
+          "avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chat_muted_until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "daily_streak": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "leaderboard_banned": {
+            "type": "boolean"
+          },
+          "level": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "profile_json": {},
+          "role": {
+            "$ref": "#/components/schemas/UserRole"
+          },
+          "streak_freezes_left": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unlocks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unread_notifications": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "username": {
+            "type": "string"
+          },
+          "xp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ModeSortOrder": {
+        "type": "string",
+        "description": "Leaderboard score ordering direction declared by a game mode in `game.json`.",
+        "enum": [
+          "asc",
+          "desc"
+        ]
+      },
+      "PublicAdsConfig": {
+        "type": "object",
+        "description": "Strictly allowlisted public ad configuration returned by `GET /api/v1/bootstrap`.\n\nAny server-only keys (API secrets, webhook tokens, signing keys) present in\n`platform_settings.ads_config` are deliberately omitted.",
+        "required": [
+          "provider",
+          "rewarded_enabled"
+        ],
+        "properties": {
+          "client_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "placement_ids": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "provider": {
+            "type": "string"
+          },
+          "rewarded_enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TelegramMiniAppAuthRequest": {
+        "type": "object",
+        "description": "Request body for `POST /api/v1/auth/telegram-miniapp`.",
+        "required": [
+          "init_data"
+        ],
+        "properties": {
+          "init_data": {
+            "type": "string",
+            "description": "Raw signed `Telegram.WebApp.initData` query string from Telegram Mini App."
+          }
+        }
+      },
+      "TelegramMiniAppAuthResponse": {
+        "type": "object",
+        "description": "Response body for `POST /api/v1/auth/telegram-miniapp`.",
+        "required": [
+          "access_token",
+          "token_type",
+          "expires_in_sec",
+          "user"
+        ],
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "description": "Signed API Bearer session token usable on `/api/v1/*` and `/api/v1/ws/ticket`."
+          },
+          "expires_in_sec": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Session token lifetime in seconds.",
+            "minimum": 0
+          },
+          "token_type": {
+            "type": "string",
+            "description": "Token type (`\"Bearer\"`)."
+          },
+          "user": {
+            "$ref": "#/components/schemas/MeResponse",
+            "description": "Authenticated user projection."
+          }
+        }
+      },
+      "UserRole": {
+        "type": "string",
+        "description": "Platform-wide RBAC role stored as the `PostgreSQL` `user_role` enum.",
+        "enum": [
+          "user",
+          "moderator",
+          "admin"
+        ]
+      },
+      "WsTicketResponse": {
+        "type": "object",
+        "description": "Response body for `POST /api/v1/ws/ticket`.",
+        "required": [
+          "ticket",
+          "expires_in_sec"
+        ],
+        "properties": {
+          "expires_in_sec": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Ticket expiration window in seconds (15 seconds).",
+            "minimum": 0
+          },
+          "ticket": {
+            "type": "string",
+            "description": "One-time 32-byte `CSPRNG` `base64url` ticket for `/ws?ticket=...`."
+          }
+        }
       }
     }
   },
@@ -133,6 +973,14 @@
     {
       "name": "system",
       "description": "Platform health and operational endpoints"
+    },
+    {
+      "name": "auth",
+      "description": "Authentication, Telegram Mini App exchange, WebSocket tickets, and user profile"
+    },
+    {
+      "name": "catalog",
+      "description": "Public platform bootstrap and game catalog endpoints"
     }
   ]
 }

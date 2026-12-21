@@ -22,8 +22,13 @@ services:
       HOST: 0.0.0.0
       PORT: "8080"
       STATIC_DIR: /app/static
+      GAMES_DIR: /app/games
       DATABASE_URL: postgres://${POSTGRES_USER:-gamehub}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-gamehub}
       VALKEY_URL: redis://valkey:6379/0
+      GLITCHTIP_DSN_V2: ${GLITCHTIP_DSN_V2:-}
+      INFISICAL_API_URL: ${INFISICAL_API_URL:-}
+      INFISICAL_KMS_KEY_ID: ${INFISICAL_KMS_KEY_ID:-}
+      INFISICAL_KMS_TOKEN: ${INFISICAL_KMS_TOKEN:-}
     depends_on:
       postgres:
         condition: service_healthy

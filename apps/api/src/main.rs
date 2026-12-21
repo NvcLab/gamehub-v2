@@ -13,6 +13,7 @@ use gamehub_api::core::config::AppConfig;
 use gamehub_api::core::db::run_migrations;
 use gamehub_api::core::state::AppState;
 use gamehub_api::core::telemetry::init_telemetry;
+use gamehub_api::modules::catalog::{PgCatalogRepository, sync_manifests_from_dir};
 
 const PG_MAX_CONNECTIONS: u32 = 20;
 const PG_ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
@@ -60,6 +61,18 @@ async fn main() -> anyhow::Result<()> {
             .await
             .context("failed to execute database migrations")?;
     }
+
+    let catalog_repo = PgCatalogRepository::new(pg.clone());
+    let sync_summary = sync_manifests_from_dir(&config.games_dir, &catalog_repo)
+        .await
+        .context("failed to synchronize game manifests from GAMES_DIR")?;
+    tracing::info!(
+        games_dir = %config.games_dir.display(),
+        total = sync_summary.total,
+        inserted = sync_summary.inserted,
+        updated = sync_summary.updated,
+        "game catalog manifest sync complete"
+    );
 
     let valkey_url = config.fred_valkey_url();
     let valkey_cfg =
