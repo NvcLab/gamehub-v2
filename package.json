@@ -1,0 +1,27 @@
+{
+  "name": "gamehub-v2",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "test": "pnpm -r --if-present test",
+    "build": "pnpm -r --if-present build",
+    "codegen:ts": "pnpm --filter @gamehub/game-sdk export-ts",
+    "codegen:api": "pnpm --filter @gamehub/api-client generate",
+    "codegen": "pnpm run codegen:ts && pnpm run codegen:api"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "^22.15.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
