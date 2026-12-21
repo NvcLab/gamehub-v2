@@ -1,109 +1,229 @@
-import type { GameAccent } from '@gamehub/game-sdk';
-import { Blocks, Gamepad2, Grid2x2, Hash } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
+import { ArrowRight, Flame, RotateCcw, Search, Swords, User, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import {
+  CATALOG_FILTER_CATEGORIES,
+  type CatalogFilterCategory,
+  filterCatalogGames,
+  getCatalogGames,
+  type RemoteGameOverride,
+  resolveGameIcon,
+} from '@/lib/game-catalog';
+import { cn } from '@/lib/utils';
 import { type LocaleKey, useI18n } from '@/stores/locale-store';
 
-interface MvpGamePreview {
-  readonly slug: string;
-  readonly accent: GameAccent;
-  readonly nameKey: LocaleKey;
-  readonly taglineKey: LocaleKey;
-  readonly tagsKey: LocaleKey;
-  readonly icon: typeof Gamepad2;
+const FILTER_LABEL_KEYS: Readonly<Record<CatalogFilterCategory, LocaleKey>> = {
+  all: 'games.filter.all',
+  arcade: 'games.filter.arcade',
+  puzzle: 'games.filter.puzzle',
+  strategy: 'games.filter.strategy',
+  pvp: 'games.filter.pvp',
+};
+
+export interface MvpGamesGridProps {
+  readonly remoteOverrides?: readonly RemoteGameOverride[];
 }
 
-const MVP_GAMES: readonly MvpGamePreview[] = [
-  {
-    slug: 'snake',
-    accent: 'emerald',
-    nameKey: 'games.snake.name',
-    taglineKey: 'games.snake.tagline',
-    tagsKey: 'games.snake.tags',
-    icon: Gamepad2,
-  },
-  {
-    slug: '2048',
-    accent: 'amber',
-    nameKey: 'games.2048.name',
-    taglineKey: 'games.2048.tagline',
-    tagsKey: 'games.2048.tags',
-    icon: Grid2x2,
-  },
-  {
-    slug: 'tetris',
-    accent: 'violet',
-    nameKey: 'games.tetris.name',
-    taglineKey: 'games.tetris.tagline',
-    tagsKey: 'games.tetris.tags',
-    icon: Blocks,
-  },
-  {
-    slug: 'tic-tac-toe',
-    accent: 'indigo',
-    nameKey: 'games.tictactoe.name',
-    taglineKey: 'games.tictactoe.tagline',
-    tagsKey: 'games.tictactoe.tags',
-    icon: Hash,
-  },
-];
+export function MvpGamesGrid({ remoteOverrides }: MvpGamesGridProps) {
+  const { locale, t } = useI18n();
+  const [query, setQuery] = useState('');
+  const [activeFilter, setActiveFilter] = useState<CatalogFilterCategory>('all');
 
-export function MvpGamesGrid() {
-  const { t } = useI18n();
+  const allGames = useMemo(() => getCatalogGames(remoteOverrides), [remoteOverrides]);
+  const enabledCount = useMemo(() => allGames.filter((item) => item.enabled).length, [allGames]);
+
+  const visibleGames = useMemo(
+    () => filterCatalogGames(allGames, { query, filter: activeFilter, locale }),
+    [allGames, query, activeFilter, locale],
+  );
+
+  const hasActiveFilters = query.trim().length > 0 || activeFilter !== 'all';
 
   return (
-    <section aria-labelledby="mvp-games-heading" className="space-y-4">
-      <div className="space-y-1">
-        <h2 id="mvp-games-heading" className="text-xl font-bold tracking-tight text-foreground">
-          {t('games.sectionTitle')}
-        </h2>
-        <p className="text-sm text-muted-foreground">{t('games.sectionSubtitle')}</p>
+    <section aria-labelledby="mvp-games-heading" className="space-y-5">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 id="mvp-games-heading" className="text-xl font-bold tracking-tight text-foreground">
+              {t('games.sectionTitle')}
+            </h2>
+            <span
+              data-testid="catalog-count"
+              className="rounded-full border border-border bg-elevated px-2.5 py-0.5 font-mono text-[11px] font-medium text-muted-foreground tabular-nums"
+            >
+              {t('games.countSummary', { visible: visibleGames.length, total: enabledCount })}
+            </span>
+          </div>
+          <p className="text-sm text-muted-foreground">{t('games.sectionSubtitle')}</p>
+        </div>
+
+        <div className="relative w-full lg:w-80">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t('games.searchPlaceholder')}
+            aria-label={t('games.searchAria')}
+            data-testid="catalog-search-input"
+            className="pl-9 pr-9"
+          />
+          {query.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label={t('games.searchClearAria')}
+              data-testid="catalog-search-clear"
+              className="absolute right-2.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-elevated hover:text-foreground cursor-pointer"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {MVP_GAMES.map(({ slug, accent, nameKey, taglineKey, tagsKey, icon: Icon }) => (
-          <Card
-            key={slug}
-            data-game-accent={accent}
-            className="group relative overflow-hidden transition-colors hover:border-game-accent/60"
-          >
-            <div
-              className="h-1 w-full"
-              style={{ backgroundColor: 'var(--game-accent)' }}
-              aria-hidden="true"
-            />
-            <CardHeader className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span
-                  className="flex size-10 items-center justify-center rounded-lg border"
-                  style={{
-                    color: 'var(--game-accent)',
-                    borderColor: 'color-mix(in srgb, var(--game-accent) 35%, transparent)',
-                    backgroundColor: 'color-mix(in srgb, var(--game-accent) 12%, transparent)',
-                  }}
-                >
-                  <Icon className="size-5" aria-hidden="true" />
-                </span>
-                <Badge variant="outline" className="font-mono text-[11px]">
-                  {slug}
-                </Badge>
-              </div>
+      <fieldset
+        aria-label={t('games.sectionTitle')}
+        className="flex flex-wrap items-center gap-2 border-0 p-0 m-0"
+      >
+        {CATALOG_FILTER_CATEGORIES.map((category) => {
+          const isSelected = activeFilter === category;
+          return (
+            <button
+              key={category}
+              type="button"
+              aria-pressed={isSelected}
+              data-testid={`catalog-filter-${category}`}
+              onClick={() => setActiveFilter(category)}
+              className={cn(
+                'inline-flex min-h-[36px] items-center rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                isSelected
+                  ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                  : 'border-border bg-surface text-muted-foreground hover:bg-elevated hover:text-foreground',
+              )}
+            >
+              {t(FILTER_LABEL_KEYS[category])}
+            </button>
+          );
+        })}
+      </fieldset>
 
-              <div className="space-y-1">
-                <CardTitle>{t(nameKey)}</CardTitle>
-                <CardDescription>{t(taglineKey)}</CardDescription>
-              </div>
-            </CardHeader>
+      {visibleGames.length === 0 ? (
+        <div
+          data-testid="catalog-empty-state"
+          className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-surface/60 px-6 py-12 text-center"
+        >
+          <p className="text-base font-semibold text-foreground">{t('games.emptyTitle')}</p>
+          <p className="max-w-md text-sm text-muted-foreground">{t('games.emptyDescription')}</p>
+          {hasActiveFilters ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setQuery('');
+                setActiveFilter('all');
+              }}
+              data-testid="catalog-reset-filters"
+            >
+              <RotateCcw className="size-3.5" aria-hidden="true" />
+              <span>{t('games.resetFilters')}</span>
+            </Button>
+          ) : null}
+        </div>
+      ) : (
+        <div
+          data-testid="catalog-grid"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+        >
+          {visibleGames.map((game) => {
+            const Icon = resolveGameIcon(game.icon);
+            const copy = game.localized[locale] ?? game.localized.en;
 
-            <CardContent className="flex items-center justify-between gap-2 pt-0">
-              <span className="text-xs font-medium text-muted-foreground">{t(tagsKey)}</span>
-              <Badge variant="secondary" className="text-[11px]">
-                {t('games.status.planned')}
-              </Badge>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+            return (
+              <Card
+                key={game.slug}
+                data-game-accent={game.accent}
+                data-testid={`game-card-${game.slug}`}
+                className="game-accent-card group relative flex flex-col justify-between overflow-hidden"
+              >
+                <div>
+                  <div className="game-accent-bar h-1 w-full" aria-hidden="true" />
+                  <CardHeader className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="game-accent-surface flex size-10 items-center justify-center rounded-lg border">
+                        <Icon className="size-5" aria-hidden="true" />
+                      </span>
+                      <Badge variant="outline" className="font-mono text-[11px]">
+                        {game.slug}
+                      </Badge>
+                    </div>
+
+                    <div className="space-y-1">
+                      <CardTitle>{copy.title}</CardTitle>
+                      <CardDescription>{copy.description}</CardDescription>
+                    </div>
+                  </CardHeader>
+
+                  <CardContent className="flex flex-wrap items-center gap-1.5 pt-0">
+                    {game.capabilities.solo ? (
+                      <Badge variant="secondary" className="text-[11px]">
+                        <User className="size-3" aria-hidden="true" />
+                        <span>{t('games.capability.solo')}</span>
+                      </Badge>
+                    ) : null}
+                    {game.capabilities.pvp ? (
+                      <Badge variant="default" className="text-[11px]">
+                        <Swords className="size-3" aria-hidden="true" />
+                        <span>{t('games.capability.pvp')}</span>
+                      </Badge>
+                    ) : null}
+                    {game.capabilities.daily ? (
+                      <Badge variant="warning" className="text-[11px]">
+                        <Flame className="size-3" aria-hidden="true" />
+                        <span>{t('games.capability.daily')}</span>
+                      </Badge>
+                    ) : null}
+                  </CardContent>
+                </div>
+
+                <CardFooter className="flex items-center justify-between gap-2 border-t border-border/70 pt-3">
+                  <Badge
+                    variant={game.status === 'ready' ? 'success' : 'outline'}
+                    className="text-[11px]"
+                  >
+                    {game.status === 'ready' ? t('games.status.ready') : t('games.status.planned')}
+                  </Badge>
+
+                  <Button variant="ghost" size="sm" asChild className="h-8 px-2.5 text-xs">
+                    <Link
+                      to="/games/$slug"
+                      params={{ slug: game.slug }}
+                      data-testid={`play-game-${game.slug}`}
+                    >
+                      <span>{t('games.playAction')}</span>
+                      <ArrowRight className="size-3.5" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                </CardFooter>
+              </Card>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }

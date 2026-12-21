@@ -4,11 +4,13 @@ import {
   createRouter,
   type RouterHistory,
 } from '@tanstack/react-router';
-import { Flame, Gamepad2, Settings, Swords, Trophy, User, Users } from 'lucide-react';
+import { Flame, Gamepad2, Swords, Trophy, User, Users } from 'lucide-react';
 import { AppShell } from '@/components/app-shell';
 import { AuthCallbackPage } from '@/features/auth/auth-callback-page';
 import { HomePage } from '@/features/home/home-page';
 import { PlaceholderPage } from '@/features/placeholder/placeholder-page';
+import { ProfilePage } from '@/features/profile/profile-page';
+import { SettingsPage } from '@/features/settings/settings-page';
 
 const rootRoute = createRootRoute({
   component: AppShell,
@@ -101,13 +103,7 @@ const friendsRoute = createRoute({
 const profileRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/profile',
-  component: () => (
-    <PlaceholderPage
-      titleKey="placeholder.profile.title"
-      descriptionKey="placeholder.profile.description"
-      icon={User}
-    />
-  ),
+  component: ProfilePage,
 });
 
 const publicUserRoute = createRoute({
@@ -125,13 +121,7 @@ const publicUserRoute = createRoute({
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/settings',
-  component: () => (
-    <PlaceholderPage
-      titleKey="placeholder.settings.title"
-      descriptionKey="placeholder.settings.description"
-      icon={Settings}
-    />
-  ),
+  component: SettingsPage,
 });
 
 export const routeTree = rootRoute.addChildren([

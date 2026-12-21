@@ -5,11 +5,13 @@ import { type TelegramMiniAppRouterLike, useTelegramMiniApp } from '@/hooks/use-
 import type { AuthAdapter } from '@/lib/auth-adapter';
 import { useAuthStore } from '@/stores/auth-store';
 import { useLocaleStore } from '@/stores/locale-store';
+import { applyReducedMotionToDocument, usePreferencesStore } from '@/stores/preferences-store';
 import { applyThemeToDocument, useThemeStore } from '@/stores/theme-store';
 
 function ThemeAndLocaleSync() {
   const theme = useThemeStore((state) => state.theme);
   const locale = useLocaleStore((state) => state.locale);
+  const reducedMotion = usePreferencesStore((state) => state.reducedMotion);
 
   useEffect(() => {
     applyThemeToDocument(theme);
@@ -37,6 +39,10 @@ function ThemeAndLocaleSync() {
       document.documentElement.lang = locale;
     }
   }, [locale]);
+
+  useEffect(() => {
+    applyReducedMotionToDocument(reducedMotion);
+  }, [reducedMotion]);
 
   return null;
 }

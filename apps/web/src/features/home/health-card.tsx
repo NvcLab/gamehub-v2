@@ -32,7 +32,11 @@ function statusLabelKey(status: ProbeStatus | undefined): LocaleKey {
   return 'health.status.down';
 }
 
-export function HealthCard() {
+export interface HealthCardProps {
+  readonly badgeTestId?: string;
+}
+
+export function HealthCard({ badgeTestId = 'health-overall-status' }: HealthCardProps) {
   const { t } = useI18n();
   const isVisible = usePageVisibility();
   const pollingInterval = useVisibilityPollingInterval(HEALTH_POLLING_INTERVAL_MS);
@@ -47,15 +51,15 @@ export function HealthCard() {
   const data = healthQuery.data;
 
   const summaryBadge = healthQuery.isLoading ? (
-    <Badge variant="outline" data-testid="health-overall-status">
+    <Badge variant="outline" data-testid={badgeTestId}>
       {t('health.status.loading')}
     </Badge>
   ) : healthQuery.isError || !data ? (
-    <Badge variant="destructive" data-testid="health-overall-status">
+    <Badge variant="destructive" data-testid={badgeTestId}>
       {t('health.status.unreachable')}
     </Badge>
   ) : (
-    <Badge variant={statusVariant(data.status)} data-testid="health-overall-status">
+    <Badge variant={statusVariant(data.status)} data-testid={badgeTestId}>
       {t(statusLabelKey(data.status))}
     </Badge>
   );
