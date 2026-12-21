@@ -11,6 +11,8 @@ const DEFAULT_PORT: u16 = 8080;
 const DEFAULT_DEV_PUBLIC_ORIGIN: &str = "http://localhost:5173";
 const DEFAULT_DEV_IDWICK_ISSUER: &str = "https://id.nvclab.com";
 const DEFAULT_DEV_IDWICK_AUDIENCE: &str = "gamehub-dev";
+const DEFAULT_DEV_SEAT_TOKEN_SECRET: &str = "gamehub-dev-only-seat-token-key-do-not-use-in-prod";
+const MIN_PROD_SEAT_TOKEN_SECRET_LEN: usize = 32;
 const DEFAULT_STATIC_DIR: &str = "static";
 
 /// Runtime environment selector.
@@ -71,6 +73,9 @@ pub struct AppConfig {
     pub idwick_audience: String,
     pub idwick_client_id: Option<String>,
     pub idwick_internal_api_key: Option<SecretString>,
+    pub admin_subs: Vec<String>,
+    pub seat_token_secret: SecretString,
+    pub telegram_bot_id: Option<String>,
     pub glitchtip_dsn: Option<String>,
     pub run_migrations: bool,
 }
@@ -92,6 +97,9 @@ impl fmt::Debug for AppConfig {
                 "idwick_internal_api_key",
                 &self.idwick_internal_api_key.as_ref().map(|_| "[REDACTED]"),
             )
+            .field("admin_subs", &self.admin_subs)
+            .field("seat_token_secret", &"[REDACTED]")
+            .field("telegram_bot_id", &self.telegram_bot_id)
             .field(
                 "glitchtip_dsn",
                 &self.glitchtip_dsn.as_ref().map(|_| "[REDACTED]"),
@@ -187,6 +195,13 @@ impl AppConfig {
 
         let idwick_client_id = get("IDWICK_CLIENT_ID");
         let idwick_internal_api_key = get("IDWICK_INTERNAL_API_KEY").map(SecretString::from);
+        let admin_subs = get("ADMIN_SUBS")
+            .map(|raw| parse_csv_list(&raw))
+            .unwrap_or_default();
+
+        let seat_token_secret = parse_seat_token_secret(app_env, get("SEAT_TOKEN_SECRET"))?;
+
+        let telegram_bot_id = get("TELEGRAM_BOT_ID");
         let glitchtip_dsn = get("GLITCHTIP_DSN");
 
         let run_migrations = match get("RUN_MIGRATIONS") {
@@ -206,6 +221,9 @@ impl AppConfig {
             idwick_audience,
             idwick_client_id,
             idwick_internal_api_key,
+            admin_subs,
+            seat_token_secret,
+            telegram_bot_id,
             glitchtip_dsn,
             run_migrations,
         })
@@ -272,10 +290,46 @@ impl AppConfig {
             idwick_audience: DEFAULT_DEV_IDWICK_AUDIENCE.to_owned(),
             idwick_client_id: Some(DEFAULT_DEV_IDWICK_AUDIENCE.to_owned()),
             idwick_internal_api_key: None,
+            admin_subs: Vec::new(),
+            seat_token_secret: SecretString::from(DEFAULT_DEV_SEAT_TOKEN_SECRET.to_owned()),
+            telegram_bot_id: Some("gamehub-test-bot".to_owned()),
             glitchtip_dsn: None,
             run_migrations: false,
         }
     }
+}
+
+fn parse_seat_token_secret(
+    app_env: AppEnv,
+    raw: Option<String>,
+) -> Result<SecretString, ConfigError> {
+    match raw {
+        Some(value) => {
+            if app_env.is_production() && value.len() < MIN_PROD_SEAT_TOKEN_SECRET_LEN {
+                return Err(ConfigError::InvalidValue {
+                    var: "SEAT_TOKEN_SECRET",
+                    reason: format!(
+                        "must be at least {MIN_PROD_SEAT_TOKEN_SECRET_LEN} characters in production"
+                    ),
+                });
+            }
+            Ok(SecretString::from(value))
+        }
+        None if !app_env.is_production() => {
+            Ok(SecretString::from(DEFAULT_DEV_SEAT_TOKEN_SECRET.to_owned()))
+        }
+        None => Err(ConfigError::Missing("SEAT_TOKEN_SECRET")),
+    }
+}
+
+fn parse_csv_list(raw: &str) -> Vec<String> {
+    let mut items = Vec::new();
+    for entry in raw.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+        if !items.iter().any(|existing| existing == entry) {
+            items.push(entry.to_owned());
+        }
+    }
+    items
 }
 
 fn validate_http_origin(var: &'static str, value: &str) -> Result<(), ConfigError> {
@@ -370,13 +424,52 @@ mod tests {
             ),
             ("VALKEY_URL", "redis://:redis-pass@valkey:6379"),
             ("IDWICK_INTERNAL_API_KEY", "top-secret-key"),
+            ("SEAT_TOKEN_SECRET", "super-secret-seat-signing-key-value"),
             ("GLITCHTIP_DSN", "https://secret@glitchtip.example/1"),
+            ("ADMIN_SUBS", " sub-1 , sub-2, , sub-1 "),
+            ("TELEGRAM_BOT_ID", "bot-123"),
         ]))?;
         let debug_str = format!("{ok:?}");
         assert!(!debug_str.contains("super-secret"));
         assert!(!debug_str.contains("redis-pass"));
         assert!(!debug_str.contains("top-secret-key"));
+        assert!(!debug_str.contains("super-secret-seat-signing-key-value"));
         assert!(!debug_str.contains("glitchtip.example"));
+        assert_eq!(ok.admin_subs, vec!["sub-1", "sub-2"]);
+        assert_eq!(ok.telegram_bot_id.as_deref(), Some("bot-123"));
         Ok(())
+    }
+
+    #[test]
+    fn requires_seat_token_secret_in_production() {
+        let missing = AppConfig::from_lookup(map_lookup(&[
+            ("APP_ENV", "production"),
+            ("PUBLIC_ORIGIN", "https://games.nvclab.com"),
+            ("DATABASE_URL", "postgresql://user:pass@db:5432/gamehub"),
+            ("VALKEY_URL", "redis://valkey:6379"),
+            ("IDWICK_ISSUER", "https://id.nvclab.com"),
+            ("IDWICK_AUDIENCE", "gamehub"),
+        ]));
+        assert!(matches!(
+            missing,
+            Err(ConfigError::Missing("SEAT_TOKEN_SECRET"))
+        ));
+
+        let too_short = AppConfig::from_lookup(map_lookup(&[
+            ("APP_ENV", "production"),
+            ("PUBLIC_ORIGIN", "https://games.nvclab.com"),
+            ("DATABASE_URL", "postgresql://user:pass@db:5432/gamehub"),
+            ("VALKEY_URL", "redis://valkey:6379"),
+            ("IDWICK_ISSUER", "https://id.nvclab.com"),
+            ("IDWICK_AUDIENCE", "gamehub"),
+            ("SEAT_TOKEN_SECRET", "short"),
+        ]));
+        assert!(matches!(
+            too_short,
+            Err(ConfigError::InvalidValue {
+                var: "SEAT_TOKEN_SECRET",
+                ..
+            })
+        ));
     }
 }

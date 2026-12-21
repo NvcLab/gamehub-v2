@@ -8,8 +8,11 @@ use fred::clients::Client as ValkeyClient;
 use fred::interfaces::ClientLike;
 use idwick_sdk::IdwickClient;
 use sqlx::PgPool;
+use uuid::Uuid;
 
+use crate::core::auth::AuthServices;
 use crate::core::config::AppConfig;
+use crate::core::error::AppError;
 
 /// Per-dependency timeout used by [`LiveHealthProbe`].
 pub const HEALTH_PROBE_TIMEOUT: Duration = Duration::from_secs(2);
@@ -72,19 +75,22 @@ pub struct AppState {
     pub valkey: ValkeyClient,
     pub idwick: IdwickClient,
     pub health_probe: Arc<dyn HealthProbe>,
+    pub auth: AuthServices,
 }
 
 impl AppState {
-    /// Builds production [`AppState`] wired to [`LiveHealthProbe`].
+    /// Builds production [`AppState`] wired to [`LiveHealthProbe`] and live [`AuthServices`].
     pub fn new(config: AppConfig, pg: PgPool, valkey: ValkeyClient, idwick: IdwickClient) -> Self {
         let health_probe: Arc<dyn HealthProbe> =
             Arc::new(LiveHealthProbe::new(pg.clone(), valkey.clone()));
+        let auth = AuthServices::live(pg.clone(), valkey.clone(), idwick.clone());
         Self {
             config: Arc::new(config),
             pg,
             valkey,
             idwick,
             health_probe,
+            auth,
         }
     }
 
@@ -96,13 +102,27 @@ impl AppState {
         idwick: IdwickClient,
         health_probe: Arc<dyn HealthProbe>,
     ) -> Self {
+        let auth = AuthServices::live(pg.clone(), valkey.clone(), idwick.clone());
         Self {
             config: Arc::new(config),
             pg,
             valkey,
             idwick,
             health_probe,
+            auth,
         }
+    }
+
+    /// Replaces the [`AuthServices`] bundle (useful for deterministic router unit tests).
+    #[must_use]
+    pub fn with_auth_services(mut self, auth: AuthServices) -> Self {
+        self.auth = auth;
+        self
+    }
+
+    /// Atomically consumes a one-time WebSocket ticket via `GETDEL` semantics.
+    pub async fn consume_ws_ticket(&self, ticket: &str) -> Result<Option<Uuid>, AppError> {
+        self.auth.ws_ticket_store.consume_ticket(ticket).await
     }
 }
 

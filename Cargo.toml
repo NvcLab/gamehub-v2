@@ -15,11 +15,13 @@ authors = ["NvcLab"]
 [workspace.dependencies]
 anyhow = "1"
 axum = { version = "0.8", features = ["macros", "ws"] }
+base64 = "0.22"
 chrono = { version = "0.4", features = ["serde"] }
 clap = { version = "4", features = ["derive"] }
 dotenvy = "0.15"
 fred = { version = "10", features = ["i-scripts", "i-std"] }
 getrandom = { version = "0.4", features = ["wasm_js"] }
+hmac = "0.13"
 http = "1"
 http-body-util = "0.1"
 idwick-sdk = { version = "0.6.0", features = ["axum"] }
