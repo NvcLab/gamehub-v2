@@ -11,6 +11,10 @@
     "./generated": {
       "types": "./src/generated/index.ts",
       "default": "./src/generated/index.ts"
+    },
+    "./react": {
+      "types": "./src/react/index.ts",
+      "default": "./src/react/index.ts"
     }
   },
   "scripts": {
@@ -22,8 +26,27 @@
   "dependencies": {
     "zod": "^4.6.7"
   },
+  "peerDependencies": {
+    "lucide-react": ">=0.400.0",
+    "react": ">=19"
+  },
+  "peerDependenciesMeta": {
+    "lucide-react": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^22.15.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "jsdom": "^31.3.0",
+    "lucide-react": "^1.94.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   }

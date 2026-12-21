@@ -146,10 +146,15 @@ export interface GameRuns {
 }
 
 export interface GameReplay {
+  start?: (seed: string, engineVersion?: number) => void;
+  stop?: () => void;
   reset: () => void;
-  record: (tick: number, actionBits: number) => void;
+  record: (tick: number, actionBits: number, payload?: number) => void;
   encode: () => Uint8Array;
+  toBinary?: () => Uint8Array;
 }
+
+export type SaveConflictResolution = 'use_local' | 'use_server';
 
 export interface SaveRecord<T> {
   readonly schemaVersion: number;
@@ -162,6 +167,7 @@ export interface SaveRecord<T> {
 export interface SaveConflict<T = unknown> {
   readonly local: SaveRecord<T>;
   readonly remote: SaveRecord<T>;
+  readonly remoteElapsedSec?: number;
 }
 
 export interface SaveLoadResult<T> {
@@ -171,11 +177,15 @@ export interface SaveLoadResult<T> {
 }
 
 export interface GameSaves {
-  load: <T>(schemaVersion: number) => Promise<SaveLoadResult<T> | null>;
-  save: <T>(data: T, schemaVersion: number) => void;
+  load: <T>(schemaVersion?: number) => Promise<SaveLoadResult<T> | null>;
+  save: <T>(data: T, schemaVersion?: number) => void;
+  flush: () => Promise<void>;
   flushNow: () => Promise<void>;
   reset: () => Promise<void>;
-  onConflict?: <T>(cb: (conflict: SaveConflict<T>) => void) => () => void;
+  resolveConflict?: <T = unknown>(
+    resolution: SaveConflictResolution,
+  ) => Promise<SaveLoadResult<T> | null>;
+  onConflict?: <T = unknown>(cb: (conflict: SaveConflict<T>) => void) => () => void;
 }
 
 export interface GameRoom {
@@ -217,6 +227,12 @@ export interface GameHaptics {
 
 export interface GameInput {
   onAction: (cb: (action: GameAction, pressed: boolean) => void) => () => void;
+  getBindings: () => Readonly<Record<GameAction, readonly string[]>>;
+  setBindings: (patch: KeyBindings) => void;
+  rebind: (action: GameAction, codes: readonly string[]) => void;
+  resetBindings: () => void;
+  triggerAction?: (action: GameAction, pressed: boolean) => void;
+  isActionPressed?: (action: GameAction) => boolean;
 }
 
 export type RewardedAdReason = 'disabled' | 'adblock' | 'dismissed' | 'cooldown';
