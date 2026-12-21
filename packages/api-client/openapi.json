@@ -1,0 +1,115 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "GameHub v2 API",
+    "version": "0.1.0",
+    "description": "Starter OpenAPI 3.1 schema for GameHub v2. Overwritten by `apps/api --export-openapi` once backend OpenAPI export is available."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "operationId": "getHealth",
+        "summary": "Check API, PostgreSQL 18, and Valkey 9 health",
+        "tags": ["system"],
+        "responses": {
+          "200": {
+            "description": "All dependencies healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "One or more dependencies unhealthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "HealthStatus": {
+        "type": "string",
+        "enum": ["ok", "degraded", "down"]
+      },
+      "HealthResponse": {
+        "type": "object",
+        "required": ["status", "postgres", "valkey", "version"],
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/HealthStatus"
+          },
+          "postgres": {
+            "$ref": "#/components/schemas/HealthStatus"
+          },
+          "valkey": {
+            "$ref": "#/components/schemas/HealthStatus"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "ErrorCode": {
+        "type": "string",
+        "enum": [
+          "unauthorized",
+          "forbidden",
+          "user_banned",
+          "chat_muted",
+          "server_authoritative_only",
+          "not_found",
+          "save_revision_conflict",
+          "payload_too_large",
+          "validation_failed",
+          "rate_limited",
+          "maintenance_mode",
+          "internal_error"
+        ]
+      },
+      "ErrorDetail": {
+        "type": "object",
+        "required": ["code", "message", "request_id"],
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "details": {
+            "type": ["object", "null"],
+            "additionalProperties": true
+          }
+        }
+      },
+      "ErrorEnvelope": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          }
+        }
+      }
+    }
+  }
+}
