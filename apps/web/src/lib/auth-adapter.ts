@@ -84,10 +84,16 @@ export interface LogoutOptions {
   readonly redirectToProvider?: boolean;
 }
 
+export interface RuntimeOidcConfig {
+  readonly issuer?: string;
+  readonly clientId?: string;
+}
+
 export interface AuthAdapter {
   readonly issuer: string;
   readonly clientId: string;
   readonly redirectUri: string;
+  configureOidc?(config: RuntimeOidcConfig): void;
   detectEnvironmentMode(): 'telegram_miniapp' | 'browser';
   getGuestIdentity(): GuestIdentity;
   setGuestDisplayName(displayName: string): GuestIdentity;
@@ -130,6 +136,14 @@ interface TelegramExchangeResponsePayload {
 export const DEFAULT_IDWICK_ISSUER = 'https://id.nvclab.com';
 export const DEFAULT_IDWICK_CLIENT_ID = 'gamehub-dev';
 export const DEFAULT_OIDC_SCOPE = 'openid profile email';
+
+export function hasExplicitOidcClientIdOverride(
+  env: Readonly<Pick<ImportMetaEnv, 'VITE_IDWICK_CLIENT_ID'>> = import.meta.env,
+): boolean {
+  return (
+    typeof env.VITE_IDWICK_CLIENT_ID === 'string' && env.VITE_IDWICK_CLIENT_ID.trim().length > 0
+  );
+}
 export const GUEST_ID_STORAGE_KEY = 'gamehub.guest_id';
 export const GUEST_NAME_STORAGE_KEY = 'gamehub.guest_name';
 const OIDC_TX_STORAGE_KEY = 'gamehub.oidc.pkce_tx';
@@ -323,12 +337,12 @@ function defaultNavigate(url: string): void {
 }
 
 export function createAuthAdapter(config: AuthAdapterConfig = {}): AuthAdapter {
-  const issuer = (
+  let currentIssuer = (
     config.issuer ??
     import.meta.env.VITE_IDWICK_ISSUER ??
     DEFAULT_IDWICK_ISSUER
   ).replace(/\/+$/, '');
-  const clientId = (
+  let currentClientId = (
     config.clientId ??
     import.meta.env.VITE_IDWICK_CLIENT_ID ??
     DEFAULT_IDWICK_CLIENT_ID
@@ -351,14 +365,25 @@ export function createAuthAdapter(config: AuthAdapterConfig = {}): AuthAdapter {
   const getTg = config.getTelegramWebApp ?? (() => getTelegramWebApp());
   const now = config.now ?? (() => Date.now());
 
-  const idwickClient: Pick<IdwickClient, 'fetchDiscovery'> =
-    config.idwickClient ??
-    new IdwickClient({
-      baseUrl: issuer,
-      audience: clientId,
-      fetch: fetchImpl,
-      now,
-    });
+  function buildIdwickClient(
+    issuerUrl: string,
+    audience: string,
+  ): Pick<IdwickClient, 'fetchDiscovery'> {
+    return (
+      config.idwickClient ??
+      new IdwickClient({
+        baseUrl: issuerUrl,
+        audience,
+        fetch: fetchImpl,
+        now,
+      })
+    );
+  }
+
+  let idwickClient: Pick<IdwickClient, 'fetchDiscovery'> = buildIdwickClient(
+    currentIssuer,
+    currentClientId,
+  );
 
   const oidc: OidcSdkDependencies = {
     fetchDiscovery: config.oidcSdk?.fetchDiscovery ?? (async () => idwickClient.fetchDiscovery()),
@@ -378,7 +403,7 @@ export function createAuthAdapter(config: AuthAdapterConfig = {}): AuthAdapter {
     if (cachedDiscovery) {
       return cachedDiscovery;
     }
-    const doc = await oidc.fetchDiscovery(issuer, { fetch: fetchImpl });
+    const doc = await oidc.fetchDiscovery(currentIssuer, { fetch: fetchImpl });
     cachedDiscovery = doc;
     return doc;
   }
@@ -444,7 +469,7 @@ export function createAuthAdapter(config: AuthAdapterConfig = {}): AuthAdapter {
     const discovery = await resolveDiscovery();
     const body = new URLSearchParams({
       grant_type: 'refresh_token',
-      client_id: clientId,
+      client_id: currentClientId,
       refresh_token: current.refreshToken,
     });
 
@@ -485,9 +510,32 @@ export function createAuthAdapter(config: AuthAdapterConfig = {}): AuthAdapter {
   }
 
   const adapter: AuthAdapter = {
-    issuer,
-    clientId,
+    get issuer() {
+      return currentIssuer;
+    },
+    get clientId() {
+      return currentClientId;
+    },
     redirectUri,
+
+    configureOidc(next: RuntimeOidcConfig) {
+      const normalizedIssuer = next.issuer?.trim().replace(/\/+$/, '');
+      const normalizedClientId = next.clientId?.trim();
+      let changed = false;
+
+      if (normalizedIssuer && normalizedIssuer !== currentIssuer) {
+        currentIssuer = normalizedIssuer;
+        cachedDiscovery = null;
+        changed = true;
+      }
+      if (normalizedClientId && normalizedClientId !== currentClientId) {
+        currentClientId = normalizedClientId;
+        changed = true;
+      }
+      if (changed) {
+        idwickClient = buildIdwickClient(currentIssuer, currentClientId);
+      }
+    },
 
     detectEnvironmentMode() {
       const tg = getTg();
@@ -576,7 +624,7 @@ export function createAuthAdapter(config: AuthAdapterConfig = {}): AuthAdapter {
 
       const url = oidc.buildAuthorizationUrl({
         authorizationEndpoint: discovery.authorization_endpoint,
-        clientId,
+        clientId: currentClientId,
         redirectUri,
         scope,
         state,
@@ -619,7 +667,7 @@ export function createAuthAdapter(config: AuthAdapterConfig = {}): AuthAdapter {
       const tokens = await oidc.exchangeAuthorizationCode(
         {
           tokenEndpoint: discovery.token_endpoint,
-          clientId,
+          clientId: currentClientId,
           redirectUri,
           code,
           codeVerifier: tx.codeVerifier,
@@ -698,7 +746,7 @@ export function createAuthAdapter(config: AuthAdapterConfig = {}): AuthAdapter {
         const discovery = await resolveDiscovery();
         if (discovery.end_session_endpoint) {
           const endSessionUrl = new URL(discovery.end_session_endpoint);
-          endSessionUrl.searchParams.set('client_id', clientId);
+          endSessionUrl.searchParams.set('client_id', currentClientId);
           endSessionUrl.searchParams.set('post_logout_redirect_uri', `${origin}/`);
           if (previous.idToken) {
             endSessionUrl.searchParams.set('id_token_hint', previous.idToken);
@@ -709,7 +757,7 @@ export function createAuthAdapter(config: AuthAdapterConfig = {}): AuthAdapter {
     },
 
     getAccountManagementUrl(): string {
-      return `${issuer}/account`;
+      return `${currentIssuer}/account`;
     },
   };
 

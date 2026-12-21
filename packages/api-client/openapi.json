@@ -89,7 +89,7 @@
         "tags": [
           "catalog"
         ],
-        "summary": "Returns public platform bootstrap metadata (maintenance status, feature flags, banner,\nsanitized ads configuration, current season ID, and WebSocket protocol version).",
+        "summary": "Returns public platform bootstrap metadata (maintenance status, feature flags, banner,\nsanitized ads configuration, public OIDC config, current season ID, and WebSocket protocol\nversion).",
         "operationId": "get_bootstrap",
         "responses": {
           "200": {
@@ -401,6 +401,7 @@
           "maintenance_mode",
           "feature_flags",
           "ads_config",
+          "oidc",
           "current_season_id",
           "ws_protocol_version"
         ],
@@ -418,6 +419,9 @@
           },
           "maintenance_mode": {
             "$ref": "#/components/schemas/MaintenanceModeStatus"
+          },
+          "oidc": {
+            "$ref": "#/components/schemas/PublicOidcConfig"
           },
           "ws_protocol_version": {
             "type": "integer",
@@ -892,6 +896,22 @@
           },
           "rewarded_enabled": {
             "type": "boolean"
+          }
+        }
+      },
+      "PublicOidcConfig": {
+        "type": "object",
+        "description": "Public OIDC metadata returned by `GET /api/v1/bootstrap` so immutable frontend bundles\ncan discover the active `idwick` issuer and public `client_id` at runtime.\n\nOnly non-secret public metadata is included; server-only secrets (`idwick_internal_api_key`,\n`seat_token_secret`) are never exposed.",
+        "required": [
+          "issuer",
+          "client_id"
+        ],
+        "properties": {
+          "client_id": {
+            "type": "string"
+          },
+          "issuer": {
+            "type": "string"
           }
         }
       },

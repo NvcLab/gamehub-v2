@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ArrowRight, Flame, RotateCcw, Search, Swords, User, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -12,11 +13,13 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { fetchGamesCatalog } from '@/lib/api';
 import {
   CATALOG_FILTER_CATEGORIES,
   type CatalogFilterCategory,
   filterCatalogGames,
   getCatalogGames,
+  mergeCatalogWithRemote,
   type RemoteGameOverride,
   resolveGameIcon,
 } from '@/lib/game-catalog';
@@ -40,7 +43,21 @@ export function MvpGamesGrid({ remoteOverrides }: MvpGamesGridProps) {
   const [query, setQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<CatalogFilterCategory>('all');
 
-  const allGames = useMemo(() => getCatalogGames(remoteOverrides), [remoteOverrides]);
+  const { data: remoteCatalog } = useQuery({
+    queryKey: ['games', 'catalog'],
+    queryFn: ({ signal }) => fetchGamesCatalog(signal),
+    retry: false,
+    staleTime: 30_000,
+    enabled: remoteOverrides === undefined,
+  });
+
+  const allGames = useMemo(() => {
+    const localGames = getCatalogGames(remoteOverrides);
+    if (remoteOverrides !== undefined) {
+      return localGames;
+    }
+    return mergeCatalogWithRemote(localGames, remoteCatalog?.games);
+  }, [remoteCatalog?.games, remoteOverrides]);
   const enabledCount = useMemo(() => allGames.filter((item) => item.enabled).length, [allGames]);
 
   const visibleGames = useMemo(

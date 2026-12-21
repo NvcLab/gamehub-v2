@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppProviders } from '@/app/providers';
 import { createAppQueryClient } from '@/app/query-client';
 import { createAppRouter } from '@/app/router';
+import * as apiModule from '@/lib/api';
 import { createAuthAdapter } from '@/lib/auth-adapter';
 import { useAuthStore } from '@/stores/auth-store';
 import { useLocaleStore } from '@/stores/locale-store';
@@ -146,5 +147,58 @@ describe('ProfilePage (/profile)', () => {
       'href',
       'https://id.nvclab.com/account',
     );
+  });
+
+  it('displays live server progression and role fetched from GET /api/v1/me', async () => {
+    vi.spyOn(apiModule, 'fetchMe').mockResolvedValue({
+      id: 'usr-live',
+      username: 'nova_live',
+      display_name: 'Nova Live',
+      avatar_url: null,
+      role: 'moderator',
+      xp: 350,
+      level: 3,
+      daily_streak: 5,
+      streak_freezes_left: 2,
+      profile_json: {},
+      chat_muted_until: null,
+      leaderboard_banned: false,
+      unread_notifications: 0,
+      unlocks: [],
+    });
+
+    const adapter = createAuthAdapter({
+      issuer: 'https://id.nvclab.com',
+      getTelegramWebApp: () => null,
+    });
+    useAuthStore.getState().resetForTesting(adapter);
+    useAuthStore.setState({
+      mode: 'oidc',
+      status: 'authenticated',
+      accessToken: 'live-oidc-token',
+      user: {
+        id: 'usr-live',
+        username: 'nova_live',
+        displayName: 'Nova Live',
+        role: 'user',
+      },
+      initialized: true,
+    });
+
+    const router = createAppRouter(createMemoryHistory({ initialEntries: ['/profile'] }));
+    render(
+      <AppProviders queryClient={createAppQueryClient()}>
+        <RouterProvider router={router} />
+      </AppProviders>,
+    );
+
+    expect(await screen.findByTestId('profile-authenticated-view')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByTestId('profile-role-badge')).toHaveTextContent('Moderator');
+      expect(screen.getByTestId('profile-eternal-xp-card')).toHaveTextContent('Lv. 3');
+      expect(screen.getByTestId('profile-eternal-xp-card')).toHaveTextContent('350 / 1000 XP');
+      expect(screen.getByTestId('profile-streak-days')).toHaveTextContent('5');
+      expect(screen.getByTestId('profile-streak-freezes')).toHaveTextContent('2');
+    });
   });
 });

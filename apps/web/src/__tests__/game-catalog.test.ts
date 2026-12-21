@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildGameCatalog, filterCatalogGames, WAVE_1_SHOWCASE_GAMES } from '@/lib/game-catalog';
+import {
+  buildGameCatalog,
+  filterCatalogGames,
+  mergeCatalogWithRemote,
+  WAVE_1_SHOWCASE_GAMES,
+} from '@/lib/game-catalog';
 
 const SAMPLE_SNAKE_MANIFEST = {
   slug: 'snake',
@@ -82,5 +87,45 @@ describe('Auto-discovered game catalog', () => {
       locale: 'en',
     });
     expect(ruMatch.map((g) => g.slug)).toEqual(['snake']);
+  });
+
+  it('merges live /api/v1/games payloads via mergeCatalogWithRemote and keeps local fallback when empty', () => {
+    expect(mergeCatalogWithRemote(WAVE_1_SHOWCASE_GAMES, [])).toBe(WAVE_1_SHOWCASE_GAMES);
+
+    const merged = mergeCatalogWithRemote(WAVE_1_SHOWCASE_GAMES, [
+      {
+        slug: 'tetris',
+        version: '1.1.0',
+        engine_version: 1,
+        current_season_id: 2,
+        category: 'puzzle',
+        icon: 'Blocks',
+        accent: 'violet',
+        display_mode: 'standard',
+        is_featured: true,
+        sort_order: 1,
+        supported_devices: ['desktop', 'mobile'],
+        tags: ['tetris', 'ranked'],
+        multiplayer_enabled: false,
+        saves_enabled: false,
+        modes: [
+          {
+            id: 'marathon',
+            sort_order: 'desc',
+            score_unit: 'points',
+            daily_eligible: true,
+            split_device_leaderboard: true,
+            rating_strategy: 'none',
+          },
+        ],
+        achievements: [],
+        updated_at: '2026-12-21T00:00:00Z',
+      },
+    ]);
+
+    expect(merged[0]?.slug).toBe('tetris');
+    expect(merged[0]?.sortOrder).toBe(1);
+    expect(merged[0]?.category).toBe('puzzle');
+    expect(merged[0]?.modeCount).toBe(1);
   });
 });

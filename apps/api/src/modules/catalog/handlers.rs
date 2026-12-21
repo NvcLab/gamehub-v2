@@ -5,7 +5,7 @@ use http::header::{CACHE_CONTROL, HeaderName, HeaderValue};
 use crate::core::error::{AppError, ErrorEnvelope};
 use crate::core::state::AppState;
 use crate::modules::catalog::dto::{
-    BootstrapResponse, GameCatalogDetail, GameCatalogItem, GamesListResponse,
+    BootstrapResponse, GameCatalogDetail, GameCatalogItem, GamesListResponse, PublicOidcConfig,
 };
 
 const BOOTSTRAP_CACHE_CONTROL: HeaderValue =
@@ -13,7 +13,8 @@ const BOOTSTRAP_CACHE_CONTROL: HeaderValue =
 const GAMES_CACHE_CONTROL: HeaderValue = HeaderValue::from_static("public, s-maxage=30");
 
 /// Returns public platform bootstrap metadata (maintenance status, feature flags, banner,
-/// sanitized ads configuration, current season ID, and WebSocket protocol version).
+/// sanitized ads configuration, public OIDC config, current season ID, and WebSocket protocol
+/// version).
 #[utoipa::path(
     get,
     path = "/api/v1/bootstrap",
@@ -27,7 +28,8 @@ pub async fn get_bootstrap(
     State(state): State<AppState>,
 ) -> Result<([(HeaderName, HeaderValue); 1], Json<BootstrapResponse>), AppError> {
     let settings = state.catalog_repo.get_platform_settings().await?;
-    let payload = BootstrapResponse::from_platform_settings(&settings);
+    let oidc = PublicOidcConfig::from_config(&state.config);
+    let payload = BootstrapResponse::from_platform_settings(&settings, oidc);
     Ok(([(CACHE_CONTROL, BOOTSTRAP_CACHE_CONTROL)], Json(payload)))
 }
 

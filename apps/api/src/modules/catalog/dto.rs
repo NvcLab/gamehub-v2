@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use utoipa::ToSchema;
 
+use crate::core::config::AppConfig;
 use crate::core::models::{GameRecord, platform_setting_keys};
 use crate::modules::catalog::manifest::ModeSortOrder;
 
@@ -161,6 +162,35 @@ impl PublicAdsConfig {
     }
 }
 
+/// Public OIDC metadata returned by `GET /api/v1/bootstrap` so immutable frontend bundles
+/// can discover the active `idwick` issuer and public `client_id` at runtime.
+///
+/// Only non-secret public metadata is included; server-only secrets (`idwick_internal_api_key`,
+/// `seat_token_secret`) are never exposed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct PublicOidcConfig {
+    pub issuer: String,
+    pub client_id: String,
+}
+
+impl PublicOidcConfig {
+    /// Extracts public OIDC metadata from runtime [`AppConfig`], falling back to
+    /// `idwick_audience` when `IDWICK_CLIENT_ID` is not explicitly configured.
+    pub fn from_config(config: &AppConfig) -> Self {
+        let client_id = config
+            .idwick_client_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or(config.idwick_audience.as_str())
+            .to_owned();
+        Self {
+            issuer: config.idwick_issuer.clone(),
+            client_id,
+        }
+    }
+}
+
 /// Public platform bootstrap response returned by `GET /api/v1/bootstrap`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct BootstrapResponse {
@@ -168,13 +198,18 @@ pub struct BootstrapResponse {
     pub feature_flags: FeatureFlags,
     pub banner: Option<Value>,
     pub ads_config: PublicAdsConfig,
+    pub oidc: PublicOidcConfig,
     pub current_season_id: i32,
     pub ws_protocol_version: u16,
 }
 
 impl BootstrapResponse {
-    /// Builds a sanitized [`BootstrapResponse`] from `platform_settings` rows.
-    pub fn from_platform_settings(settings: &HashMap<String, Value>) -> Self {
+    /// Builds a sanitized [`BootstrapResponse`] from `platform_settings` rows and public OIDC
+    /// runtime metadata.
+    pub fn from_platform_settings(
+        settings: &HashMap<String, Value>,
+        oidc: PublicOidcConfig,
+    ) -> Self {
         let maintenance_mode = MaintenanceModeStatus::from_setting(
             settings.get(platform_setting_keys::MAINTENANCE_MODE),
         );
@@ -207,6 +242,7 @@ impl BootstrapResponse {
             feature_flags,
             banner,
             ads_config,
+            oidc,
             current_season_id,
             ws_protocol_version: WS_PROTOCOL_VERSION,
         }

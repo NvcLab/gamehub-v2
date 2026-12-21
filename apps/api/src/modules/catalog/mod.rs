@@ -5,7 +5,8 @@ pub mod repo;
 
 pub use dto::{
     BootstrapResponse, FeatureFlags, GameCatalogDetail, GameCatalogItem, GameModeDto,
-    GamesListResponse, MaintenanceModeStatus, PublicAdsConfig, WS_PROTOCOL_VERSION,
+    GamesListResponse, MaintenanceModeStatus, PublicAdsConfig, PublicOidcConfig,
+    WS_PROTOCOL_VERSION,
 };
 pub use manifest::{
     GameManifest, GameModeManifest, GameModeRating, ManifestError, ModeSortOrder,

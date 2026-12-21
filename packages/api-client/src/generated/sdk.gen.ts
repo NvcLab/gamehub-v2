@@ -32,7 +32,8 @@ export const telegramMiniappAuth = <ThrowOnError extends boolean = false>(option
 
 /**
  * Returns public platform bootstrap metadata (maintenance status, feature flags, banner,
- * sanitized ads configuration, current season ID, and WebSocket protocol version).
+ * sanitized ads configuration, public OIDC config, current season ID, and WebSocket protocol
+ * version).
  */
 export const getBootstrap = <ThrowOnError extends boolean = false>(options?: Options<GetBootstrapData, ThrowOnError>): RequestResult<GetBootstrapResponses, GetBootstrapErrors, ThrowOnError> => (options?.client ?? client).get<GetBootstrapResponses, GetBootstrapErrors, ThrowOnError>({ url: '/api/v1/bootstrap', ...options });
 
