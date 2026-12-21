@@ -90,7 +90,7 @@ RUN set -eu; \
 # ==============================================================================
 # Stage 4: Frontend Vite SPA builder + static pre-compression (.br / .gz)
 # ==============================================================================
-FROM node:22-bookworm-slim AS web-builder
+FROM node:25-bookworm-slim AS web-builder
 WORKDIR /workspace
 
 ARG VITE_GLITCHTIP_DSN=""
