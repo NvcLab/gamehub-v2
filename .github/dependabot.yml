@@ -1,0 +1,85 @@
+version: 2
+updates:
+  # Rust workspace dependencies (with dedicated PR group for idwick-sdk)
+  - package-ecosystem: "cargo"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 10
+    labels:
+      - "dependencies"
+      - "area:backend"
+    groups:
+      idwick-rust-sdk:
+        patterns:
+          - "idwick-sdk"
+      rust-minor-and-patch:
+        exclude-patterns:
+          - "idwick-sdk"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # pnpm / Node workspace dependencies (with dedicated PR group for @idwick/sdk)
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 10
+    labels:
+      - "dependencies"
+      - "area:frontend"
+    groups:
+      idwick-ts-sdk:
+        patterns:
+          - "@idwick/sdk"
+      js-minor-and-patch:
+        exclude-patterns:
+          - "@idwick/sdk"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Multi-stage Dockerfile base images
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "UTC"
+    labels:
+      - "dependencies"
+      - "area:infra"
+
+  # Local & production Docker Compose images
+  - package-ecosystem: "docker-compose"
+    directories:
+      - "/"
+      - "/deploy"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "UTC"
+    labels:
+      - "dependencies"
+      - "area:infra"
+
+  # GitHub Actions workflows
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "UTC"
+    labels:
+      - "dependencies"
+      - "area:infra"

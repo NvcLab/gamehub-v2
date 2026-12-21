@@ -1,0 +1,55 @@
+# VCS & CI
+.git
+.gitignore
+.github
+.worktreeinclude
+
+# Secrets & local env
+.env
+.env.*
+!.env.example
+.infisical.json
+.infisical.yaml
+
+# Build outputs & caches
+target
+**/target
+node_modules
+**/node_modules
+dist
+**/dist
+build
+**/build
+**/pkg
+**/*.wasm
+.vite
+.pnpm-store
+.turbo
+*.tsbuildinfo
+coverage
+playwright-report
+test-results
+
+# Python & misc
+__pycache__
+*.py[cod]
+.venv
+.pytest_cache
+.ruff_cache
+.mypy_cache
+
+# Docs, local compose & editor files
+docs
+deploy
+compose.yaml
+README.md
+AGENTS.md
+justfile
+orca.yaml
+.DS_Store
+Thumbs.db
+.idea
+.vscode
+*.swp
+*.swo
+*.log

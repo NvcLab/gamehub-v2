@@ -2,23 +2,27 @@
   "openapi": "3.1.0",
   "info": {
     "title": "GameHub v2 API",
-    "version": "0.1.0",
-    "description": "Starter OpenAPI 3.1 schema for GameHub v2. Overwritten by `apps/api --export-openapi` once backend OpenAPI export is available."
+    "description": "REST API for the GameHub v2 multiplayer arcade platform.",
+    "contact": {
+      "name": "NvcLab"
+    },
+    "license": {
+      "name": "MIT",
+      "identifier": "MIT"
+    },
+    "version": "0.1.0"
   },
-  "servers": [
-    {
-      "url": "/"
-    }
-  ],
   "paths": {
     "/api/v1/health": {
       "get": {
-        "operationId": "getHealth",
-        "summary": "Check API, PostgreSQL 18, and Valkey 9 health",
-        "tags": ["system"],
+        "tags": [
+          "system"
+        ],
+        "summary": "Checks liveness of `apps/api`, `PostgreSQL` 18 (`SELECT 1`), and `Valkey` 9 (`PING`).",
+        "operationId": "health_check",
         "responses": {
           "200": {
-            "description": "All dependencies healthy",
+            "description": "All dependencies are healthy",
             "content": {
               "application/json": {
                 "schema": {
@@ -28,11 +32,11 @@
             }
           },
           "503": {
-            "description": "One or more dependencies unhealthy",
+            "description": "One or more dependencies are degraded",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
+                  "$ref": "#/components/schemas/HealthResponse"
                 }
               }
             }
@@ -43,73 +47,92 @@
   },
   "components": {
     "schemas": {
-      "HealthStatus": {
+      "DependencyStatus": {
         "type": "string",
-        "enum": ["ok", "degraded", "down"]
+        "description": "Individual backing dependency health status.",
+        "enum": [
+          "ok",
+          "error"
+        ]
+      },
+      "ErrorBody": {
+        "type": "object",
+        "description": "Structured error body returned inside [`ErrorEnvelope`].",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Machine-readable `snake_case` error code (e.g. `not_found`, `validation_failed`)."
+          },
+          "details": {
+            "description": "Optional structured metadata for specific error codes (e.g. conflict details)."
+          },
+          "message": {
+            "type": "string",
+            "description": "Human-readable error description safe to expose to API callers."
+          },
+          "request_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Correlation identifier copied from the `x-request-id` header."
+          }
+        }
+      },
+      "ErrorEnvelope": {
+        "type": "object",
+        "description": "Unified REST API error envelope defined by `docs/API_PROTOCOL.md`.",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          }
+        }
       },
       "HealthResponse": {
         "type": "object",
-        "required": ["status", "postgres", "valkey", "version"],
+        "description": "JSON payload returned by `GET /api/v1/health`.",
+        "required": [
+          "status",
+          "postgres",
+          "valkey",
+          "version"
+        ],
         "properties": {
+          "postgres": {
+            "$ref": "#/components/schemas/DependencyStatus"
+          },
           "status": {
             "$ref": "#/components/schemas/HealthStatus"
           },
-          "postgres": {
-            "$ref": "#/components/schemas/HealthStatus"
-          },
           "valkey": {
-            "$ref": "#/components/schemas/HealthStatus"
+            "$ref": "#/components/schemas/DependencyStatus"
           },
           "version": {
             "type": "string"
           }
         }
       },
-      "ErrorCode": {
+      "HealthStatus": {
         "type": "string",
+        "description": "Overall service health status.",
         "enum": [
-          "unauthorized",
-          "forbidden",
-          "user_banned",
-          "chat_muted",
-          "server_authoritative_only",
-          "not_found",
-          "save_revision_conflict",
-          "payload_too_large",
-          "validation_failed",
-          "rate_limited",
-          "maintenance_mode",
-          "internal_error"
+          "ok",
+          "degraded"
         ]
-      },
-      "ErrorDetail": {
-        "type": "object",
-        "required": ["code", "message", "request_id"],
-        "properties": {
-          "code": {
-            "$ref": "#/components/schemas/ErrorCode"
-          },
-          "message": {
-            "type": "string"
-          },
-          "request_id": {
-            "type": "string"
-          },
-          "details": {
-            "type": ["object", "null"],
-            "additionalProperties": true
-          }
-        }
-      },
-      "ErrorEnvelope": {
-        "type": "object",
-        "required": ["error"],
-        "properties": {
-          "error": {
-            "$ref": "#/components/schemas/ErrorDetail"
-          }
-        }
       }
     }
-  }
+  },
+  "tags": [
+    {
+      "name": "system",
+      "description": "Platform health and operational endpoints"
+    }
+  ]
 }

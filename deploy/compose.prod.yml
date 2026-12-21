@@ -1,0 +1,104 @@
+# Production Komodo Git-linked Stack for GameHub v2.
+# Public TLS/ingress is provided by the shared external `infra-ingress` Caddy + Cloudflare Tunnel.
+# Never add per-app cloudflared or Caddy proxies here, and never publish DB/Valkey ports publicly.
+
+services:
+  gamehub-v2:
+    image: ghcr.io/nvclab/gamehub-v2:${IMAGE_TAG:-main}
+    container_name: gamehub-v2
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: production
+      HOST: 0.0.0.0
+      PORT: "8080"
+      STATIC_DIR: /app/static
+      DATABASE_URL: postgres://${POSTGRES_USER:-gamehub}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-gamehub}
+      VALKEY_URL: redis://valkey:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/app/gamehub-api", "--healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - internal
+      - infra-ingress
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-gamehub}
+      POSTGRES_USER: ${POSTGRES_USER:-gamehub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=256MB"
+      - "-c"
+      - "max_connections=50"
+      - "-c"
+      - "effective_cache_size=512MB"
+    volumes:
+      - pg_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gamehub} -d ${POSTGRES_DB:-gamehub}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - internal
+
+  valkey:
+    image: valkey/valkey:9-alpine
+    restart: unless-stopped
+    command:
+      - "valkey-server"
+      - "--maxmemory"
+      - "256mb"
+      - "--maxmemory-policy"
+      - "volatile-lru"
+      - "--appendonly"
+      - "yes"
+      - "--appendfsync"
+      - "everysec"
+    volumes:
+      - valkey_data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    networks:
+      - internal
+
+volumes:
+  pg_data:
+  valkey_data:
+
+networks:
+  internal:
+    internal: true
+  infra-ingress:
+    external: true

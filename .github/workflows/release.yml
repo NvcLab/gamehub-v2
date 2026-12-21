@@ -1,0 +1,143 @@
+name: Release & Deploy
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: Run Full CI Suite
+    uses: ./.github/workflows/ci.yml
+
+  build-and-push:
+    name: Build & Push GHCR Image
+    needs: [ci]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      image-digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/nvclab/gamehub-v2
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix=sha-,format=short
+            type=semver,pattern={{version}}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
+
+      - name: Build and push multi-stage image with SBOM & provenance
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          sbom: true
+          provenance: mode=max
+          build-args: |
+            VITE_GLITCHTIP_DSN=${{ vars.VITE_GLITCHTIP_DSN }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Generate GitHub build provenance attestation
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ghcr.io/nvclab/gamehub-v2
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+  deploy:
+    name: Deploy to Homelab (Komodo)
+    needs: [build-and-push]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pre-deploy gate (verify idwick OIDC discovery)
+        run: |
+          echo "Checking https://id.nvclab.com/.well-known/openid-configuration..."
+          curl -fsSL --retry 3 --retry-delay 5 \
+            https://id.nvclab.com/.well-known/openid-configuration \
+            | jq -e '.issuer' >/dev/null
+          echo "idwick OIDC discovery is healthy."
+
+      - name: Trigger Komodo Stack Deploy Webhook
+        id: komodo
+        env:
+          KOMODO_DEPLOY_WEBHOOK_URL: ${{ secrets.KOMODO_DEPLOY_WEBHOOK_URL }}
+          KOMODO_WEBHOOK_SECRET: ${{ secrets.KOMODO_WEBHOOK_SECRET }}
+        run: |
+          if [ -z "${KOMODO_DEPLOY_WEBHOOK_URL}" ]; then
+            echo "triggered=false" >> "${GITHUB_OUTPUT}"
+            {
+              echo "### Komodo Deploy Skipped"
+              echo ""
+              echo "Secret \`KOMODO_DEPLOY_WEBHOOK_URL\` is not configured yet. Image \`ghcr.io/nvclab/gamehub-v2@${{ needs.build-and-push.outputs.image-digest }}\` was published to GHCR without triggering a remote deploy."
+            } >> "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+
+          if [ -n "${KOMODO_WEBHOOK_SECRET}" ]; then
+            curl -fsSL -X POST \
+              -H "Content-Type: application/json" \
+              -H "X-Komodo-Secret: ${KOMODO_WEBHOOK_SECRET}" \
+              "${KOMODO_DEPLOY_WEBHOOK_URL}"
+          else
+            curl -fsSL -X POST \
+              -H "Content-Type: application/json" \
+              "${KOMODO_DEPLOY_WEBHOOK_URL}"
+          fi
+
+          echo "triggered=true" >> "${GITHUB_OUTPUT}"
+          {
+            echo "### Komodo Deploy Triggered"
+            echo ""
+            echo "Triggered Komodo stack deploy webhook for \`ghcr.io/nvclab/gamehub-v2@${{ needs.build-and-push.outputs.image-digest }}\`."
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Post-deploy health check
+        if: steps.komodo.outputs.triggered == 'true'
+        run: |
+          echo "Waiting for https://gamehub.nvclab.com/api/v1/health..."
+          for attempt in $(seq 1 12); do
+            if body="$(curl -fsSL --max-time 5 https://gamehub.nvclab.com/api/v1/health 2>/dev/null)"; then
+              if echo "${body}" | jq -e '.status == "ok"' >/dev/null 2>&1; then
+                echo "Post-deploy health check passed on attempt ${attempt}: ${body}"
+                exit 0
+              fi
+            fi
+            echo "Attempt ${attempt}/12 not healthy yet; retrying in 5s..."
+            sleep 5
+          done
+          echo "Post-deploy health check failed after 12 attempts." >&2
+          exit 1

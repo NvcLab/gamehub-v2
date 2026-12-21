@@ -4,51 +4,76 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
-export type HealthStatus = 'ok' | 'degraded' | 'down';
+/**
+ * Individual backing dependency health status.
+ */
+export type DependencyStatus = 'ok' | 'error';
 
+/**
+ * Structured error body returned inside [`ErrorEnvelope`].
+ */
+export type ErrorBody = {
+    /**
+     * Machine-readable `snake_case` error code (e.g. `not_found`, `validation_failed`).
+     */
+    code: string;
+    /**
+     * Optional structured metadata for specific error codes (e.g. conflict details).
+     */
+    details?: unknown;
+    /**
+     * Human-readable error description safe to expose to API callers.
+     */
+    message: string;
+    /**
+     * Correlation identifier copied from the `x-request-id` header.
+     */
+    request_id?: string | null;
+};
+
+/**
+ * Unified REST API error envelope defined by `docs/API_PROTOCOL.md`.
+ */
+export type ErrorEnvelope = {
+    error: ErrorBody;
+};
+
+/**
+ * JSON payload returned by `GET /api/v1/health`.
+ */
 export type HealthResponse = {
+    postgres: DependencyStatus;
     status: HealthStatus;
-    postgres: HealthStatus;
-    valkey: HealthStatus;
+    valkey: DependencyStatus;
     version: string;
 };
 
-export type ErrorCode = 'unauthorized' | 'forbidden' | 'user_banned' | 'chat_muted' | 'server_authoritative_only' | 'not_found' | 'save_revision_conflict' | 'payload_too_large' | 'validation_failed' | 'rate_limited' | 'maintenance_mode' | 'internal_error';
+/**
+ * Overall service health status.
+ */
+export type HealthStatus = 'ok' | 'degraded';
 
-export type ErrorDetail = {
-    code: ErrorCode;
-    message: string;
-    request_id: string;
-    details?: {
-        [key: string]: unknown;
-    } | null;
-};
-
-export type ErrorEnvelope = {
-    error: ErrorDetail;
-};
-
-export type GetHealthData = {
+export type HealthCheckData = {
     body?: never;
     path?: never;
     query?: never;
     url: '/api/v1/health';
 };
 
-export type GetHealthErrors = {
+export type HealthCheckErrors = {
     /**
-     * One or more dependencies unhealthy
+     * One or more dependencies are degraded
      */
-    503: ErrorEnvelope;
+    503: HealthResponse;
 };
 
-export type GetHealthError = GetHealthErrors[keyof GetHealthErrors];
+export type HealthCheckError = HealthCheckErrors[keyof HealthCheckErrors];
 
-export type GetHealthResponses = {
+export type HealthCheckResponses = {
     /**
-     * All dependencies healthy
+     * All dependencies are healthy
      */
     200: HealthResponse;
 };
 
-export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
+export type HealthCheckResponse = HealthCheckResponses[keyof HealthCheckResponses];

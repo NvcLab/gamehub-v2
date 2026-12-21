@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createGameHubApiClient, getHealth, type HealthResponse } from '../index.js';
+import { createGameHubApiClient, type HealthResponse, healthCheck } from '../index.js';
 
 describe('@gamehub/api-client', () => {
   it('creates a configured client and calls GET /api/v1/health', async () => {
@@ -22,7 +22,7 @@ describe('@gamehub/api-client', () => {
       fetch: mockFetch,
     });
 
-    const result = await getHealth({ client });
+    const result = await healthCheck({ client });
 
     expect(mockFetch).toHaveBeenCalledTimes(1);
     const firstArg = mockFetch.mock.calls[0]?.[0];

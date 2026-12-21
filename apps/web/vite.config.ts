@@ -2,20 +2,19 @@ import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import topLevelAwait from 'vite-plugin-top-level-await';
 import wasm from 'vite-plugin-wasm';
 
 const apiProxyTarget = process.env.VITE_API_PROXY_TARGET ?? 'http://127.0.0.1:8080';
 
 export default defineConfig({
-  plugins: [tailwindcss(), react(), wasm(), topLevelAwait()],
+  plugins: [tailwindcss(), react(), wasm()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
     },
   },
   worker: {
-    plugins: () => [wasm(), topLevelAwait()],
+    plugins: () => [wasm()],
   },
   server: {
     host: '0.0.0.0',
