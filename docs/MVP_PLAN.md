@@ -57,7 +57,7 @@
 **Цель:** полная мета-прогрессия, встроенная в каждый завершённый заезд/матч.
 
 1. **Backend (`modules/daily`, `modules/progression`):**
-   - SQLx-миграция 0003: `daily_challenges`, `achievements` (`one_shot`/`tiered`/`secret`), `user_achievements`, `seasonal_xp`, `notifications`.
+   - SQLx-миграция 0003: `daily_challenges`, `achievements` (`one_shot`/`tiered`/`secret`), `user_achievements`, `seasonal_xp`, `user_unlocks` (единый инвентарь рамок/титулов/бейджей/кубков), `notifications` + внутренняя шина `DomainEvent` (`core/events.rs`).
    - Детерминированный генератор сида дня (`HMAC-SHA256`), эндпоинты `GET /api/v1/daily/today`, `GET /api/v1/daily/{date}/leaderboard`, `GET /api/v1/daily/archive/{date}` (тренировочный сид без рейтинга).
    - Движок **вечного + сезонного XP/уровней** (порог `>= 15s` против фарма, дневной soft-cap, косметические награды по уровням, **сезонный лидерборд по уровню/XP** в Valkey `ZSET`, расчёт серий + автоматическое списание `streak_freezes_left`).
    - Модульный движок ачивок: парсинг декларативных `achievements[]` из `games/*/game.json` + платформенные ачивки, расчёт `%` редкости (кэш Valkey 10 мин), опциональный Rust-хук и автопроверка после `GameRun` / `MatchOutcome`.
@@ -98,7 +98,7 @@
 
 1. **Backend (`modules/realtime`, `modules/social`, `modules/rating`):**
    - SQLx-миграция 0004: `friendships`, `pvp_matches`, `match_participants`, `pvp_ratings`, `pvp_rating_history`, `ai_brain_states`, `notification_channels`, `user_reports`.
-   - **Единый мультиплексированный `/ws`** (авторизация по атомарному `GETDEL` 15с `ws_ticket` или `guest_id` + HMAC `guest_seat_token`, проверка `Origin`, `max_message_size`, bounded send-queue, multi-tab safe `presence:user:{id}:conns`, мгновенный разрыв при бане).
+   - **Единый мультиплексированный `/ws`** (версионированный конверт `v: 1` с `reload_required`, авторизация по атомарному `GETDEL` 15с `ws_ticket` или `guest_id` + HMAC `guest_seat_token`, проверка `Origin`, `max_message_size`, bounded send-queue, multi-tab safe `presence:user:{id}:conns`, мгновенный разрыв при бане).
    - Универсальный `RoomEngine` на `tokio` + Valkey (`RoomPhase`: Lobby/Active/RoundEnd/Finished, смена игры/режима прямо в комнате с переводом лишних в очередь зрителей, передача хоста, кик/бан, Ready Check, таймеры через `room:timers` ZSET, `room:*` state в `postcard` + fencing lock + `seq` + типизированный `project_state` Fog of War + реконнект 60с + рематч + rate-limited мини-чат с NFC/`aho-corasick` фильтром и эмодзи).
    - Публичные лобби (`lobby:public:*`) и очередь Quick Match (`matchmaking:*`), OG-карточки для `/join/$code`.
    - Друзья (`modules/social` + чёрный список + H2H-статистика из `match_participants` в `/profile` и `/u/$username`) и короткие ссылки `/join/{code}`.

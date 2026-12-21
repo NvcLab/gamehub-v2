@@ -240,7 +240,7 @@ gamehub-v2/
 ## 5. Авторизация и профиль (`idwick`)
 
 - **Никаких локальных паролей, OAuth-провайдеров, сброса паролей или кастомного 2FA.**
-- **Frontend:** `@idwick/sdk` (OIDC Authorization Code + PKCE). Управление профилем, Passkeys и 2FA полностью делегировано на `id.nvclab.com`.
+- **Frontend:** тонкий `AuthAdapter` поверх `@idwick/sdk` (OIDC Authorization Code + PKCE; изоляция за адаптером оставляет чистый шов для будущего входа через **Telegram Mini App** поверх `idwick-sdk` `/internal/auth/telegram-miniapp`). Управление профилем, Passkeys и 2FA полностью делегировано на `id.nvclab.com`.
 - **Backend (`apps/api/src/core/auth.rs`):**
   - Валидация Bearer JWT через **`idwick-sdk` (`0.5.1`, `features = ["axum"]`)** (`id.nvclab.com`).
   - Локальная проекция `users`: при первом валидном токене upsert по `idwick_sub` (`username`, `display_name`, `avatar_url`).
@@ -267,6 +267,7 @@ gamehub-v2/
 - `achievements`: `id` (slug PK), `game_slug` (nullable для платформенных), `kind` (`one_shot` | `tiered` | `secret`), `tiers_json` (ступеньки I/II/III для `tiered`), `xp_reward`, `icon`, `rule_json` (декларативное правило из `game.json`), `locales_json`.
 - `user_achievements`: `(user_id, achievement_id)` PK, `tier_unlocked` (`smallint`), `progress_value` (`bigint`), `unlocked_at`.
 - `seasonal_xp`: `(user_id, season_id)` PK, `xp` (int), `level` (int), `updated_at` (питает сезонный лидерборд по уровню/XP в Valkey `ZSET` и сохраняет значки прошлых сезонов в профиле).
+- `user_unlocks`: `(user_id, kind, item_id)` PK, `source` (`level` | `achievement` | `redeem_code` | `tournament` | `admin` | `rewarded_ad`), `metadata_json`, `unlocked_at` — единый инвентарь косметики и наград (рамки аватара, титулы, акценты карточки, памятные кубки и значки сезонов).
 - `pvp_matches`: `id` (UUID PK, уникальный на каждую партию ≠ `room_code`), `room_code`, `game_slug`, `mode_id`, `is_ranked` (bool — `true` только для Quick Match и публичных лобби), `winner_seat` (`smallint` nullable), `started_at`, `finished_at`.
 - `match_participants`: `(match_id, seat)` PK, `user_id` (UUID nullable для гостей), `guest_label`, `placement` (`smallint`), `score`, `rating_before`, `rating_delta` (основа для честного H2H и матчей 3..8 игроков).
 - `pvp_ratings`: `(user_id, game_slug, mode_id, season_id)` PK, `strategy` (`glicko2_1v1` | `glicko2_ffa` | `openskill_team` | `seasonal_points`), `rating` (`double precision`, единая числовая шкала для Valkey `ZSET` и Quick Match), `params_json` (JSONB: `{rd, volatility}` для Glicko-2, `{mu, sigma}` для OpenSkill, `{}` для `seasonal_points`), `matches_played`, `wins`, `losses`, `draws`, `updated_at`.
@@ -286,6 +287,7 @@ gamehub-v2/
 Никакого состояния комнат исключительно в RAM процесса:
 - **Единый мультиплексированный WebSocket (`/ws`):**
   - Один сокет на клиента (авторизованный через 15с `ws_ticket` в `ws_ticket:{id}` или гость только на время комнаты).
+  - Версионированный конверт протокола (`{ v: 1, type, seq?, payload }`) — при несовместимом релизе клиент получает `reload_required`, а новые каналы (турнирная сетка, spectate, ивенты) добавляются обратно совместимо.
   - Внутри одного соединения мультиплексируются каналы: персональный `ws:user:{user_id}` (presence, инвайты, друзья, ачивки) + динамическая подписка `subscribe`/`unsubscribe` на комнату `ws:room:{code}`.
 - **Primary Rank Index лидербордов (`ZSET`):**
   - Ключи `lb:{slug}:{mode}:{season}:{device}:{all_time|weekly:YYYY-Www|daily:YYYY-MM-DD}` — хранят `(score, user_id)` с учётом `sort_order` (`ZREVRANK` для `desc`, `ZRANK` для `asc`, напр. `tetris sprint`).
@@ -478,6 +480,16 @@ export interface GameSDK {
 3. **`server_authoritative`** (`tic-tac-toe` и все PvP/AI-игры): клиентский `POST /runs/submit` всегда отклоняется (`403 server_authoritative_only`); `GameRun`, лидерборд и Glicko-2 пишутся сервером.
 
 Подозрительные/отклонённые заезды пишутся в `game_runs` с `anticheat_status` + `anticheat_reason`, не попадают в лидерборд и отправляются в очередь `/admin/anticheat`.
+
+### 7.4 Внутренняя шина доменных событий (`core/events.rs`)
+Чтобы будущие модули (Турниры, Weekly Quests, Клубы, Лента активности) подключались без правки кода `runs` и `realtime`, ключевые действия публикуют типизированный `DomainEvent`:
+- `RunVerified { user_id, run_id, game_slug, mode_id, score, is_daily, metadata }`
+- `MatchFinished { match_id, game_slug, mode_id, is_ranked, outcome }`
+- `LevelUp { user_id, new_level, is_seasonal }`
+- `AchievementUnlocked { user_id, achievement_id, tier }`
+- `FriendAccepted { user_a_id, user_b_id }`
+
+Обработчики прогрессии (XP, ачивки, `user_unlocks`, уведомления, а в v2.1 — турниры и квесты) подписываются на эти события независимо друг от друга.
 
 ---
 
