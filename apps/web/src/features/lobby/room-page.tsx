@@ -70,7 +70,13 @@ export function RoomPage() {
       }
 
       const wsUrl = `${wsProto}//${window.location.host}/ws${params.toString() ? `?${params.toString()}` : ''}`;
-      const socket = new WebSocket(wsUrl);
+      let socket: WebSocket;
+      try {
+        socket = new WebSocket(wsUrl);
+      } catch {
+        setConnecting(false);
+        return;
+      }
       wsRef.current = socket;
 
       socket.onopen = () => {

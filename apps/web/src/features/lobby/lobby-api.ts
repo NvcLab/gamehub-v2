@@ -102,11 +102,15 @@ export async function leaveQuickMatch(guestSessionId?: string): Promise<void> {
 export async function fetchWsTicket(): Promise<string | null> {
   const token = useAuthStore.getState().accessToken;
   if (!token) return null;
-  const res = await fetch('/api/v1/ws/ticket', {
-    method: 'POST',
-    headers: authHeaders(),
-  });
-  if (!res.ok) return null;
-  const data = (await res.json()) as { ticket?: string };
-  return data.ticket ?? null;
+  try {
+    const res = await fetch('/api/v1/ws/ticket', {
+      method: 'POST',
+      headers: authHeaders(),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { ticket?: string };
+    return data.ticket ?? null;
+  } catch {
+    return null;
+  }
 }

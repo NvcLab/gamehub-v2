@@ -48,8 +48,8 @@ describe('LeaderboardsPage (/leaderboards)', () => {
             username: 'speedster',
             display_name: 'Speedster',
             score: mode === 'sprint' ? 42_350 : 18_400,
-            rating: mode === 'gomoku_ranked' ? 1742 : null,
-            rating_rd: mode === 'gomoku_ranked' ? 45 : null,
+            rating: mode === 'classic_3x3' ? 1742 : null,
+            rating_rd: mode === 'classic_3x3' ? 45 : null,
             device: 'desktop',
           },
         ],
@@ -95,7 +95,7 @@ describe('LeaderboardsPage (/leaderboards)', () => {
     await waitFor(() => {
       expect(fetchLbSpy).toHaveBeenLastCalledWith(
         'tic-tac-toe',
-        'gomoku_ranked',
+        'classic_3x3',
         expect.objectContaining({
           scope: 'all',
           device: 'mobile',
