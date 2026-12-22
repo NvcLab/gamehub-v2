@@ -11,7 +11,7 @@ import {
   type SaveConflictResolution,
   type SaveManager,
 } from '@gamehub/game-sdk';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import {
   ArrowLeft,
@@ -133,6 +133,7 @@ export function GamePlayerPage({
   onModeChange,
 }: GamePlayerPageProps) {
   const { locale, t } = useI18n();
+  const queryClient = useQueryClient();
   const themePreference = useThemeStore((state) => state.theme);
   const resolvedTheme = resolveTheme(
     themePreference,
@@ -416,6 +417,7 @@ export function GamePlayerPage({
         ? createAuthenticatedRunsAdapter(slug, {
             defaultModeId: activeMode.id,
             challengeRunId: challenge ?? null,
+            deviceType: detectDeviceType(),
           })
         : undefined);
 
@@ -481,6 +483,8 @@ export function GamePlayerPage({
           setSummary(payload);
           setChallengeCopied(false);
           setChallengeShareUrl(null);
+          void queryClient.invalidateQueries({ queryKey: ['leaderboard-preview'] });
+          void queryClient.invalidateQueries({ queryKey: ['leaderboard'] });
           setRecentRuns((prev) => [
             {
               runId: payload.runId ?? `local-${Date.now()}`,
@@ -521,6 +525,7 @@ export function GamePlayerPage({
     locale,
     login,
     mobileControlsLayout,
+    queryClient,
     reducedMotion,
     resolvedTheme,
     runsOverride,

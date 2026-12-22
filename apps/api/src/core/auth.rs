@@ -93,7 +93,7 @@ impl VerifiedIdentity {
         }
     }
 
-    /// Fills any missing profile fields from an `idwick` `/oauth/userinfo` response.
+    /// Fills any missing profile fields and RBAC roles from an `idwick` `/oauth/userinfo` response.
     pub fn merge_userinfo(&mut self, info: UserInfoResponse) {
         if self.username.is_none() {
             self.username = clean_optional_string(info.preferred_username);
@@ -109,6 +109,29 @@ impl VerifiedIdentity {
         }
         if self.zoneinfo.is_none() {
             self.zoneinfo = clean_optional_string(info.zoneinfo);
+        }
+        for role in info.roles {
+            let trimmed = role.trim();
+            if !trimmed.is_empty() && !self.roles.iter().any(|existing| existing == trimmed) {
+                self.roles.push(trimmed.to_owned());
+            }
+        }
+        if let Some(single_role) = info.role {
+            let trimmed = single_role.trim();
+            if !trimmed.is_empty() && !self.roles.iter().any(|existing| existing == trimmed) {
+                self.roles.push(trimmed.to_owned());
+            }
+        }
+        for key in ["client_roles", "user_client_roles"] {
+            if let Some(Value::Array(items)) = info.extra.get(key) {
+                for item in items.iter().filter_map(Value::as_str) {
+                    let trimmed = item.trim();
+                    if !trimmed.is_empty() && !self.roles.iter().any(|existing| existing == trimmed)
+                    {
+                        self.roles.push(trimmed.to_owned());
+                    }
+                }
+            }
         }
     }
 
@@ -219,6 +242,7 @@ impl TokenVerifier for IdwickTokenVerifier {
                     if identity.username.is_none()
                         || identity.display_name.is_none()
                         || identity.locale.is_none()
+                        || identity.roles.is_empty()
                     {
                         let secret_token = SecretString::from(token.to_owned());
                         match self.client.userinfo(&secret_token).await {

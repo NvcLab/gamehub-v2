@@ -2109,3 +2109,109 @@ async fn live_pg18_and_valkey9_runs_lifecycle_and_playtime() -> Result<(), Box<d
 
     Ok(())
 }
+
+#[tokio::test]
+async fn submit_run_accepts_raw_ghr1_replay_compresses_it_and_updates_leaderboard()
+-> Result<(), Box<dyn Error>> {
+    let harness = build_harness(false)?;
+    let user = register_user(
+        &harness,
+        "ghr1-tok",
+        "sub-ghr1-player",
+        "ghr1_player",
+        UserRole::User,
+        json!({}),
+    )?;
+
+    // 1. Start a Snake run (with mobile device_type)
+    let start_req = Request::builder()
+        .method(Method::POST)
+        .uri("/api/v1/runs/start")
+        .header(AUTHORIZATION, "Bearer ghr1-tok")
+        .header(CONTENT_TYPE, "application/json")
+        .body(Body::from(
+            json!({
+                "game_slug": "snake",
+                "mode_id": "classic",
+                "device_type": "mobile"
+            })
+            .to_string(),
+        ))?;
+    let start_resp = harness.router.clone().oneshot(start_req).await?;
+    assert_eq!(start_resp.status(), StatusCode::OK);
+    let start_bytes = start_resp.into_body().collect().await?.to_bytes();
+    let started: StartRunResponse = serde_json::from_slice(&start_bytes)?;
+
+    // 2. Build raw uncompressed GHR1 replay (matching @gamehub/game-sdk ReplayRecorder.encode())
+    let mut raw_ghr1 = Vec::new();
+    raw_ghr1.extend_from_slice(b"GHR1");
+    raw_ghr1.push(1); // format version
+    raw_ghr1.push(1); // engine version
+    let seed_bytes = started.seed.as_bytes();
+    let seed_len = u8::try_from(seed_bytes.len())?;
+    raw_ghr1.push(seed_len);
+    raw_ghr1.extend_from_slice(seed_bytes);
+    raw_ghr1.push(0); // 0 events -> deterministic snake score = 0
+
+    // 3. Submit raw GHR1 base64 (uncompressed)
+    let submit_req = Request::builder()
+        .method(Method::POST)
+        .uri("/api/v1/runs/submit")
+        .header(AUTHORIZATION, "Bearer ghr1-tok")
+        .header(CONTENT_TYPE, "application/json")
+        .body(Body::from(
+            json!({
+                "run_token": started.run_token,
+                "score": 0,
+                "duration_ms": 6200,
+                "replay_blob": STANDARD.encode(&raw_ghr1),
+                "metadata": { "apples": 0 }
+            })
+            .to_string(),
+        ))?;
+    let submit_resp = harness.router.clone().oneshot(submit_req).await?;
+    let submit_status = submit_resp.status();
+    let submit_bytes = submit_resp.into_body().collect().await?.to_bytes();
+    assert_eq!(
+        submit_status,
+        StatusCode::OK,
+        "submit failed: {}",
+        String::from_utf8_lossy(&submit_bytes)
+    );
+    let submitted: SubmitRunResponse = serde_json::from_slice(&submit_bytes)?;
+    assert_eq!(submitted.anticheat_status, AnticheatStatus::Verified);
+    assert!(submitted.is_new_best);
+    assert_eq!(submitted.rank, Some(1));
+    assert_eq!(submitted.total_players, Some(1));
+
+    // 4. Verify the run appears in GET /api/v1/leaderboards/snake/classic
+    let lb_req = Request::builder()
+        .method(Method::GET)
+        .uri("/api/v1/leaderboards/snake/classic?device=mobile&period=all_time&scope=all")
+        .header(AUTHORIZATION, "Bearer ghr1-tok")
+        .body(Body::empty())?;
+    let lb_resp = harness.router.clone().oneshot(lb_req).await?;
+    assert_eq!(lb_resp.status(), StatusCode::OK);
+    let lb_bytes = lb_resp.into_body().collect().await?.to_bytes();
+    let lb: Value = serde_json::from_slice(&lb_bytes)?;
+    assert_eq!(lb["total_players"], json!(1));
+    assert_eq!(lb["entries"][0]["user_id"], json!(user.id.to_string()));
+    assert_eq!(lb["entries"][0]["is_me"], json!(true));
+    assert_eq!(lb["me"]["rank"], json!(1));
+
+    // 5. Verify stored replay blob is normalized to zstd (magic 28 B5 2F FD)
+    let replay_req = Request::builder()
+        .method(Method::GET)
+        .uri(format!("/api/v1/runs/{}/replay", submitted.run_id))
+        .header(AUTHORIZATION, "Bearer ghr1-tok")
+        .body(Body::empty())?;
+    let replay_resp = harness.router.clone().oneshot(replay_req).await?;
+    assert_eq!(replay_resp.status(), StatusCode::OK);
+    let replay_bytes = replay_resp.into_body().collect().await?.to_bytes();
+    assert!(
+        replay_bytes.starts_with(&[0x28, 0xB5, 0x2F, 0xFD]),
+        "expected zstd-compressed stored replay"
+    );
+
+    Ok(())
+}

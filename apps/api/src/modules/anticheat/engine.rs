@@ -7,6 +7,9 @@ use crate::core::error::AppError;
 use crate::modules::anticheat::decompress::{MAX_DECODED_REPLAY_BYTES, decompress_zstd_bounded};
 use crate::modules::anticheat::validator::{ValidationInput, ValidationVerdict, ValidatorRegistry};
 
+/// Raw binary magic header emitted by `@gamehub/game-sdk`'s `ReplayRecorder` (`"GHR1"`).
+const GHR1_MAGIC: &[u8; 4] = b"GHR1";
+
 /// Default maximum concurrent CPU-bound replay validations.
 pub const DEFAULT_MAX_CONCURRENT_VALIDATIONS: usize = 4;
 
@@ -62,8 +65,21 @@ impl AnticheatEngine {
         tokio::task::spawn_blocking(move || {
             let _permit = permit;
             if let Some(compressed) = compressed_replay {
-                let decoded = decompress_zstd_bounded(&compressed, MAX_DECODED_REPLAY_BYTES)?;
-                let parsed_log = ReplayLog::decode_postcard(&decoded).ok();
+                let decoded = if compressed.starts_with(GHR1_MAGIC) {
+                    if compressed.len() > MAX_DECODED_REPLAY_BYTES {
+                        return Err(AppError::payload_too_large(format!(
+                            "Raw replay exceeds {MAX_DECODED_REPLAY_BYTES} byte limit"
+                        )));
+                    }
+                    compressed
+                } else {
+                    decompress_zstd_bounded(&compressed, MAX_DECODED_REPLAY_BYTES)?
+                };
+                let parsed_log = if decoded.starts_with(GHR1_MAGIC) {
+                    None
+                } else {
+                    ReplayLog::decode_postcard(&decoded).ok()
+                };
                 input.decoded_replay = Some(decoded);
                 input.replay_log = parsed_log;
             }
@@ -183,6 +199,28 @@ mod tests {
             .await?;
         assert_eq!(verdict.status, AnticheatStatus::Verified);
         assert_eq!(verdict.computed_score, Some(500));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn accepts_raw_uncompressed_ghr1_replay_within_size_limit()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let engine = AnticheatEngine::new();
+        // Minimal valid GHR1 envelope: magic "GHR1", version 1, engine 1, seed "seed-1", 0 events
+        let mut raw_ghr1 = Vec::new();
+        raw_ghr1.extend_from_slice(b"GHR1");
+        raw_ghr1.push(1); // format version
+        raw_ghr1.push(1); // engine version
+        raw_ghr1.push(6); // seed len
+        raw_ghr1.extend_from_slice(b"seed-1");
+        raw_ghr1.push(0); // event count
+
+        let mut input = base_input("snake");
+        input.claimed_score = 0;
+
+        let verdict = engine.verify_submission(input, Some(raw_ghr1)).await?;
+        assert_eq!(verdict.status, AnticheatStatus::Verified);
+        assert_eq!(verdict.computed_score, Some(0));
         Ok(())
     }
 }

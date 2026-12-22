@@ -54,13 +54,11 @@ function mapGameActionToCode(action: GameAction): number | null {
       return ACTION_MOVE_RIGHT;
     case 'down':
       return ACTION_SOFT_DROP;
-    case 'up':
     case 'rotate_cw':
       return ACTION_ROTATE_CW;
     case 'rotate_ccw':
       return ACTION_ROTATE_CCW;
     case 'hard_drop':
-    case 'primary':
       return ACTION_HARD_DROP;
     case 'hold':
     case 'secondary':

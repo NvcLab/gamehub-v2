@@ -21,7 +21,9 @@ use crate::modules::achievements::{
     AchievementEvaluationSummary, RunAchievementInput, UnlockedAchievementDto,
     evaluate_run_achievements_for_state,
 };
-use crate::modules::anticheat::{AnticheatStrategy, ValidationInput};
+use crate::modules::anticheat::{
+    AnticheatStrategy, MAX_DECODED_REPLAY_BYTES, ValidationInput, compress_zstd,
+};
 use crate::modules::catalog::GameCatalogDetail;
 use crate::modules::leaderboards::RecordScoreParams;
 use crate::modules::progression::{
@@ -37,17 +39,21 @@ use crate::modules::runs::token_store::{
     generate_run_seed, generate_run_token,
 };
 
-/// Maximum accepted raw JSON body size for `POST /api/v1/runs/submit` (192 KiB).
+/// Maximum accepted raw JSON body size for `POST /api/v1/runs/submit` (256 KiB).
 ///
-/// Accommodates a 64 KiB base64-encoded replay (~88 KiB) plus metadata while cleanly rejecting
-/// oversized bodies with `413 payload_too_large`.
-const MAX_SUBMIT_JSON_BODY_BYTES: usize = 192 * 1024;
+/// Accommodates either a 64 KiB zstd-compressed replay or a 128 KiB raw SDK `"GHR1"` replay
+/// base64-encoded (~175 KiB) plus 32 KiB metadata while cleanly rejecting oversized bodies
+/// with `413 payload_too_large`.
+const MAX_SUBMIT_JSON_BODY_BYTES: usize = 256 * 1024;
 
 /// Maximum serialized size of `metadata` attached to a run submission (32 KiB).
 const MAX_RUN_METADATA_BYTES: usize = 32 * 1024;
 
-/// Maximum base64 character length that can decode to `<= 65_536` bytes.
-const MAX_REPLAY_B64_LEN: usize = MAX_REPLAY_BLOB_BYTES.div_ceil(3) * 4;
+/// Binary magic header emitted by `@gamehub/game-sdk`'s uncompressed `ReplayRecorder` (`"GHR1"`).
+const GHR1_MAGIC: &[u8; 4] = b"GHR1";
+
+/// Maximum base64 character length that can decode to `<= 128 KiB` (raw `"GHR1"` replay limit).
+const MAX_REPLAY_B64_LEN: usize = MAX_DECODED_REPLAY_BYTES.div_ceil(3) * 4;
 
 /// Starts a solo or Daily run, returning a one-time 4-hour `run_token` and deterministic `seed`.
 #[utoipa::path(
@@ -772,7 +778,7 @@ fn decode_replay_blob(encoded: Option<&str>) -> Result<Option<Vec<u8>>, AppError
 
     if raw.len() > MAX_REPLAY_B64_LEN {
         return Err(AppError::payload_too_large(
-            "Replay blob exceeds 64 KiB compressed limit",
+            "Replay blob exceeds maximum allowed size",
         ));
     }
 
@@ -782,6 +788,24 @@ fn decode_replay_blob(encoded: Option<&str>) -> Result<Option<Vec<u8>>, AppError
         .or_else(|_| URL_SAFE.decode(raw))
         .or_else(|_| STANDARD_NO_PAD.decode(raw))
         .map_err(|_| AppError::validation_failed("replay_blob must be valid base64"))?;
+
+    // Browser `@gamehub/game-sdk` emits raw uncompressed `"GHR1"` binary replays.
+    // Enforce the 128 KiB decoded cap and normalize to zstd so stored blobs and
+    // `GET /api/v1/runs/{run_id}/replay` are uniformly zstd-compressed.
+    if decoded.starts_with(GHR1_MAGIC) {
+        if decoded.len() > MAX_DECODED_REPLAY_BYTES {
+            return Err(AppError::payload_too_large(
+                "Replay blob exceeds 128 KiB decoded limit",
+            ));
+        }
+        let compressed = compress_zstd(&decoded, 3)?;
+        if compressed.len() > MAX_REPLAY_BLOB_BYTES {
+            return Err(AppError::payload_too_large(
+                "Replay blob exceeds 64 KiB compressed limit",
+            ));
+        }
+        return Ok(Some(compressed));
+    }
 
     if decoded.len() > MAX_REPLAY_BLOB_BYTES {
         return Err(AppError::payload_too_large(
