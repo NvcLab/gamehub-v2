@@ -175,8 +175,8 @@ export function MvpGamesGrid({ remoteOverrides }: MvpGamesGridProps) {
           <p className="text-sm text-muted-foreground">{t('games.sectionSubtitle')}</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 sm:w-64 sm:flex-none">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+          <div className="relative w-full sm:w-64 sm:flex-none">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
@@ -191,7 +191,7 @@ export function MvpGamesGrid({ remoteOverrides }: MvpGamesGridProps) {
               placeholder={t('games.searchPlaceholder')}
               aria-label={t('games.searchAria')}
               data-testid="catalog-search-input"
-              className="h-9 pl-9 pr-9 text-sm"
+              className="h-10 sm:h-9 w-full pl-9 pr-9 text-sm"
             />
             {query.length > 0 ? (
               <button
@@ -206,7 +206,7 @@ export function MvpGamesGrid({ remoteOverrides }: MvpGamesGridProps) {
             ) : null}
           </div>
 
-          <div className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs text-muted-foreground">
+          <div className="inline-flex h-10 sm:h-9 w-full sm:w-auto items-center justify-between sm:justify-start gap-1.5 rounded-lg border border-border bg-surface px-3 sm:px-2.5 text-xs text-muted-foreground">
             <ArrowUpDown className="size-3.5 shrink-0" aria-hidden="true" />
             <label htmlFor="catalog-sort-select" className="sr-only">
               {t('games.sort.label')}
