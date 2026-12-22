@@ -422,6 +422,30 @@ impl RoomManager {
         out
     }
 
+    /// Lists all active rooms (both public and private) for staff inspection.
+    pub async fn list_all_rooms(&self) -> Vec<RoomSummary> {
+        let handles: Vec<Arc<Mutex<RoomInstance>>> =
+            self.rooms.read().await.values().cloned().collect();
+        let mut out = Vec::with_capacity(handles.len());
+        for handle in handles {
+            let guard = handle.lock().await;
+            out.push(guard.summary());
+        }
+        out.sort_by_key(|a| std::cmp::Reverse(a.created_at));
+        out
+    }
+
+    /// Force-closes an active room by code, returning its last summary if it existed.
+    pub async fn force_close_room(&self, code: &str) -> Option<RoomSummary> {
+        let normalized = code.trim().to_ascii_uppercase();
+        let removed = self.rooms.write().await.remove(&normalized)?;
+        let mut guard = removed.lock().await;
+        let summary = guard.summary();
+        guard.phase = RoomPhase::Finished;
+        let _ = guard.tx.send(RoomBroadcast::StateChanged);
+        Some(summary)
+    }
+
     /// Joins Quick Match queue or pairs immediately with another waiting player.
     pub async fn join_matchmaking(
         &self,

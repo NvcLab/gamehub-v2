@@ -1,3 +1,5 @@
+pub mod settings;
+
 use axum::extract::{Path, Query, State};
 use axum::routing::{delete, get, patch, post};
 use axum::{Json, Router};
@@ -15,6 +17,9 @@ use crate::core::state::AppState;
 
 const DEFAULT_LIMIT: i64 = 50;
 const MAX_LIMIT: i64 = 100;
+const MIN_XP_MULTIPLIER: f32 = 0.25;
+const MAX_XP_MULTIPLIER: f32 = 5.0;
+const MAX_STREAK_FREEZES: i16 = 99;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AdminOverviewResponse {
@@ -51,6 +56,7 @@ pub struct AdminUserRow {
     pub leaderboard_banned: bool,
     pub xp: i64,
     pub level: i32,
+    pub streak_freezes_left: i16,
     pub created_at: DateTime<Utc>,
     pub last_seen_at: DateTime<Utc>,
 }
@@ -65,6 +71,19 @@ pub struct UpdateUserSanctionsRequest {
     pub is_banned: Option<bool>,
     pub leaderboard_banned: Option<bool>,
     pub banned_until: Option<Option<DateTime<Utc>>>,
+    pub reason: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct UpdateUserRoleRequest {
+    pub role: UserRole,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct UpdateUserProgressionRequest {
+    pub xp: Option<i64>,
+    pub level: Option<i32>,
+    pub streak_freezes_left: Option<i16>,
     pub reason: Option<String>,
 }
 
@@ -102,6 +121,8 @@ pub struct AdminGameRow {
     pub is_enabled: bool,
     pub is_featured: bool,
     pub sort_order: i32,
+    pub xp_multiplier: f32,
+    pub disabled_modes: Vec<String>,
     pub updated_at: DateTime<Utc>,
 }
 
@@ -115,6 +136,8 @@ pub struct UpdateAdminGameRequest {
     pub is_enabled: Option<bool>,
     pub is_featured: Option<bool>,
     pub sort_order: Option<i32>,
+    pub xp_multiplier: Option<f32>,
+    pub disabled_modes: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
@@ -143,6 +166,12 @@ pub struct CreateAnnouncementRequest {
     pub ends_at: Option<DateTime<Utc>>,
 }
 
+#[derive(Debug, Clone, Deserialize)]
+pub struct UpdateAnnouncementRequest {
+    pub is_active: Option<bool>,
+    pub ends_at: Option<Option<DateTime<Utc>>>,
+}
+
 fn default_announcement_kind() -> String {
     "info".to_owned()
 }
@@ -166,11 +195,24 @@ pub struct AuditLogsResponse {
 
 pub fn router() -> Router<AppState> {
     Router::new()
+        .route(
+            "/api/v1/platform/config",
+            get(settings::get_public_platform_config),
+        )
         .route("/api/v1/admin/overview", get(get_overview))
+        .route(
+            "/api/v1/admin/settings",
+            get(settings::get_admin_settings).patch(settings::update_admin_settings),
+        )
         .route("/api/v1/admin/users", get(list_users))
         .route(
             "/api/v1/admin/users/{id}/sanctions",
             patch(update_user_sanctions),
+        )
+        .route("/api/v1/admin/users/{id}/role", patch(update_user_role))
+        .route(
+            "/api/v1/admin/users/{id}/progression",
+            patch(update_user_progression),
         )
         .route("/api/v1/admin/runs/flagged", get(list_flagged_runs))
         .route("/api/v1/admin/runs/{id}/review", post(review_flagged_run))
@@ -182,7 +224,12 @@ pub fn router() -> Router<AppState> {
         )
         .route(
             "/api/v1/admin/announcements/{id}",
-            delete(delete_announcement),
+            patch(update_announcement).delete(delete_announcement),
+        )
+        .route("/api/v1/admin/rooms", get(settings::list_admin_rooms))
+        .route(
+            "/api/v1/admin/rooms/{code}",
+            delete(settings::force_close_admin_room),
         )
         .route("/api/v1/admin/audit-logs", get(list_audit_logs))
 }
@@ -191,7 +238,7 @@ fn clamp_limit(limit: Option<i64>) -> i64 {
     limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT)
 }
 
-async fn write_audit_log(
+pub(crate) async fn write_audit_log(
     state: &AppState,
     actor_id: Uuid,
     action: &str,
@@ -296,7 +343,7 @@ async fn list_users(
     let users = if let Some(search) = pattern {
         sqlx::query_as::<_, AdminUserRow>(
             "SELECT id, username, display_name, role, is_banned, banned_until,
-                    leaderboard_banned, xp, level, created_at, last_seen_at
+                    leaderboard_banned, xp, level, streak_freezes_left, created_at, last_seen_at
              FROM users
              WHERE username ILIKE $1 OR display_name ILIKE $1
              ORDER BY last_seen_at DESC
@@ -309,7 +356,7 @@ async fn list_users(
     } else {
         sqlx::query_as::<_, AdminUserRow>(
             "SELECT id, username, display_name, role, is_banned, banned_until,
-                    leaderboard_banned, xp, level, created_at, last_seen_at
+                    leaderboard_banned, xp, level, streak_freezes_left, created_at, last_seen_at
              FROM users
              ORDER BY last_seen_at DESC
              LIMIT $1",
@@ -340,7 +387,7 @@ async fn update_user_sanctions(
 
     let current = sqlx::query_as::<_, AdminUserRow>(
         "SELECT id, username, display_name, role, is_banned, banned_until,
-                leaderboard_banned, xp, level, created_at, last_seen_at
+                leaderboard_banned, xp, level, streak_freezes_left, created_at, last_seen_at
          FROM users WHERE id = $1",
     )
     .bind(target_id)
@@ -364,7 +411,7 @@ async fn update_user_sanctions(
          SET is_banned = $2, leaderboard_banned = $3, banned_until = $4
          WHERE id = $1
          RETURNING id, username, display_name, role, is_banned, banned_until,
-                   leaderboard_banned, xp, level, created_at, last_seen_at",
+                   leaderboard_banned, xp, level, streak_freezes_left, created_at, last_seen_at",
     )
     .bind(target_id)
     .bind(next_is_banned)
@@ -387,6 +434,128 @@ async fn update_user_sanctions(
             "is_banned": next_is_banned,
             "leaderboard_banned": next_lb_banned,
             "banned_until": next_banned_until,
+            "reason": req.reason,
+        }),
+    )
+    .await?;
+
+    Ok(Json(updated))
+}
+
+async fn update_user_role(
+    State(state): State<AppState>,
+    AdminUser(actor): AdminUser,
+    Path(target_id): Path<Uuid>,
+    Json(req): Json<UpdateUserRoleRequest>,
+) -> Result<Json<AdminUserRow>, AppError> {
+    if target_id == actor.id && req.role != UserRole::Admin {
+        return Err(AppError::validation_failed(
+            "Administrators cannot demote their own account",
+        ));
+    }
+
+    let updated = sqlx::query_as::<_, AdminUserRow>(
+        "UPDATE users
+         SET role = $2
+         WHERE id = $1
+         RETURNING id, username, display_name, role, is_banned, banned_until,
+                   leaderboard_banned, xp, level, streak_freezes_left, created_at, last_seen_at",
+    )
+    .bind(target_id)
+    .bind(req.role)
+    .fetch_optional(&state.pg)
+    .await
+    .map_err(|err| {
+        tracing::error!(error = %err, %target_id, "admin update user role failed");
+        AppError::internal("Failed to update user role")
+    })?
+    .ok_or_else(|| AppError::not_found("User not found"))?;
+
+    write_audit_log(
+        &state,
+        actor.id,
+        "user.role.updated",
+        "user",
+        &target_id.to_string(),
+        json!({ "role": req.role }),
+    )
+    .await?;
+
+    Ok(Json(updated))
+}
+
+async fn update_user_progression(
+    State(state): State<AppState>,
+    AdminUser(actor): AdminUser,
+    Path(target_id): Path<Uuid>,
+    Json(req): Json<UpdateUserProgressionRequest>,
+) -> Result<Json<AdminUserRow>, AppError> {
+    if let Some(xp) = req.xp
+        && xp < 0
+    {
+        return Err(AppError::validation_failed("xp must be non-negative"));
+    }
+    if let Some(level) = req.level
+        && level < 1
+    {
+        return Err(AppError::validation_failed("level must be at least 1"));
+    }
+    if let Some(freezes) = req.streak_freezes_left
+        && !(0..=MAX_STREAK_FREEZES).contains(&freezes)
+    {
+        return Err(AppError::validation_failed(
+            "streak_freezes_left must be between 0 and 99",
+        ));
+    }
+
+    let current = sqlx::query_as::<_, AdminUserRow>(
+        "SELECT id, username, display_name, role, is_banned, banned_until,
+                leaderboard_banned, xp, level, streak_freezes_left, created_at, last_seen_at
+         FROM users WHERE id = $1",
+    )
+    .bind(target_id)
+    .fetch_optional(&state.pg)
+    .await
+    .map_err(|err| {
+        tracing::error!(error = %err, %target_id, "admin fetch user for progression failed");
+        AppError::internal("Failed to load user")
+    })?
+    .ok_or_else(|| AppError::not_found("User not found"))?;
+
+    let next_xp = req.xp.unwrap_or(current.xp);
+    let next_level = req.level.unwrap_or(current.level);
+    let next_freezes = req
+        .streak_freezes_left
+        .unwrap_or(current.streak_freezes_left);
+
+    let updated = sqlx::query_as::<_, AdminUserRow>(
+        "UPDATE users
+         SET xp = $2, level = $3, streak_freezes_left = $4
+         WHERE id = $1
+         RETURNING id, username, display_name, role, is_banned, banned_until,
+                   leaderboard_banned, xp, level, streak_freezes_left, created_at, last_seen_at",
+    )
+    .bind(target_id)
+    .bind(next_xp)
+    .bind(next_level)
+    .bind(next_freezes)
+    .fetch_one(&state.pg)
+    .await
+    .map_err(|err| {
+        tracing::error!(error = %err, %target_id, "admin update user progression failed");
+        AppError::internal("Failed to update user progression")
+    })?;
+
+    write_audit_log(
+        &state,
+        actor.id,
+        "user.progression.updated",
+        "user",
+        &target_id.to_string(),
+        json!({
+            "xp": next_xp,
+            "level": next_level,
+            "streak_freezes_left": next_freezes,
             "reason": req.reason,
         }),
     )
@@ -482,7 +651,8 @@ async fn list_admin_games(
     ModeratorUser(_actor): ModeratorUser,
 ) -> Result<Json<AdminGamesResponse>, AppError> {
     let games = sqlx::query_as::<_, AdminGameRow>(
-        "SELECT slug, version, category, accent, is_enabled, is_featured, sort_order, updated_at
+        "SELECT slug, version, category, accent, is_enabled, is_featured,
+                sort_order, xp_multiplier, disabled_modes, updated_at
          FROM games
          ORDER BY sort_order ASC, slug ASC",
     )
@@ -496,6 +666,15 @@ async fn list_admin_games(
     Ok(Json(AdminGamesResponse { games }))
 }
 
+fn clamp_xp_multiplier(raw: f32) -> Result<f32, AppError> {
+    if !raw.is_finite() {
+        return Err(AppError::validation_failed(
+            "xp_multiplier must be a finite number",
+        ));
+    }
+    Ok(raw.clamp(MIN_XP_MULTIPLIER, MAX_XP_MULTIPLIER))
+}
+
 async fn update_admin_game(
     State(state): State<AppState>,
     AdminUser(actor): AdminUser,
@@ -504,7 +683,8 @@ async fn update_admin_game(
 ) -> Result<Json<AdminGameRow>, AppError> {
     let clean_slug = slug.trim();
     let current = sqlx::query_as::<_, AdminGameRow>(
-        "SELECT slug, version, category, accent, is_enabled, is_featured, sort_order, updated_at
+        "SELECT slug, version, category, accent, is_enabled, is_featured,
+                sort_order, xp_multiplier, disabled_modes, updated_at
          FROM games WHERE slug = $1",
     )
     .bind(clean_slug)
@@ -519,17 +699,30 @@ async fn update_admin_game(
     let next_enabled = req.is_enabled.unwrap_or(current.is_enabled);
     let next_featured = req.is_featured.unwrap_or(current.is_featured);
     let next_sort = req.sort_order.unwrap_or(current.sort_order);
+    let next_xp_multiplier = match req.xp_multiplier {
+        Some(raw) => clamp_xp_multiplier(raw)?,
+        None => current.xp_multiplier,
+    };
+    let next_disabled_modes = req.disabled_modes.unwrap_or(current.disabled_modes);
 
     let updated = sqlx::query_as::<_, AdminGameRow>(
         "UPDATE games
-         SET is_enabled = $2, is_featured = $3, sort_order = $4, updated_at = now()
+         SET is_enabled = $2,
+             is_featured = $3,
+             sort_order = $4,
+             xp_multiplier = $5,
+             disabled_modes = $6,
+             updated_at = now()
          WHERE slug = $1
-         RETURNING slug, version, category, accent, is_enabled, is_featured, sort_order, updated_at",
+         RETURNING slug, version, category, accent, is_enabled, is_featured,
+                   sort_order, xp_multiplier, disabled_modes, updated_at",
     )
     .bind(clean_slug)
     .bind(next_enabled)
     .bind(next_featured)
     .bind(next_sort)
+    .bind(next_xp_multiplier)
+    .bind(&next_disabled_modes)
     .fetch_one(&state.pg)
     .await
     .map_err(|err| {
@@ -547,6 +740,8 @@ async fn update_admin_game(
             "is_enabled": next_enabled,
             "is_featured": next_featured,
             "sort_order": next_sort,
+            "xp_multiplier": next_xp_multiplier,
+            "disabled_modes": next_disabled_modes,
         }),
     )
     .await?;
@@ -629,6 +824,68 @@ async fn create_announcement(
     Ok(Json(created))
 }
 
+async fn update_announcement(
+    State(state): State<AppState>,
+    AdminUser(actor): AdminUser,
+    Path(id): Path<Uuid>,
+    Json(req): Json<UpdateAnnouncementRequest>,
+) -> Result<Json<AnnouncementRow>, AppError> {
+    let current = sqlx::query_as::<_, AnnouncementRow>(
+        "SELECT id, title, body, kind, is_active, starts_at, ends_at, created_at
+         FROM platform_announcements WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_optional(&state.pg)
+    .await
+    .map_err(|err| {
+        tracing::error!(error = %err, %id, "admin fetch announcement failed");
+        AppError::internal("Failed to load announcement")
+    })?
+    .ok_or_else(|| AppError::not_found("Announcement not found"))?;
+
+    let next_active = req.is_active.unwrap_or(current.is_active);
+    let next_ends_at = match req.ends_at {
+        Some(explicit) => explicit,
+        None => current.ends_at,
+    };
+
+    if let Some(ends_at) = next_ends_at
+        && ends_at <= current.starts_at
+    {
+        return Err(AppError::validation_failed(
+            "ends_at must be after starts_at",
+        ));
+    }
+
+    let updated = sqlx::query_as::<_, AnnouncementRow>(
+        "UPDATE platform_announcements
+         SET is_active = $2, ends_at = $3
+         WHERE id = $1
+         RETURNING id, title, body, kind, is_active, starts_at, ends_at, created_at",
+    )
+    .bind(id)
+    .bind(next_active)
+    .bind(next_ends_at)
+    .fetch_one(&state.pg)
+    .await
+    .map_err(|err| {
+        tracing::error!(error = %err, %id, "admin update_announcement failed");
+        AppError::internal("Failed to update announcement")
+    })?;
+
+    write_audit_log(
+        &state,
+        actor.id,
+        "announcement.updated",
+        "announcement",
+        &id.to_string(),
+        json!({ "is_active": next_active, "ends_at": next_ends_at }),
+    )
+    .await?;
+
+    Ok(Json(updated))
+}
+
 async fn delete_announcement(
     State(state): State<AppState>,
     AdminUser(actor): AdminUser,
@@ -685,4 +942,18 @@ async fn list_audit_logs(
     })?;
 
     Ok(Json(AuditLogsResponse { logs }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clamp_xp_multiplier_bounds_and_rejects_non_finite() {
+        assert_eq!(clamp_xp_multiplier(0.05).ok(), Some(MIN_XP_MULTIPLIER));
+        assert_eq!(clamp_xp_multiplier(1.5).ok(), Some(1.5));
+        assert_eq!(clamp_xp_multiplier(12.0).ok(), Some(MAX_XP_MULTIPLIER));
+        assert!(clamp_xp_multiplier(f32::NAN).is_err());
+        assert!(clamp_xp_multiplier(f32::INFINITY).is_err());
+    }
 }

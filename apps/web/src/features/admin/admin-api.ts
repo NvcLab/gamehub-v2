@@ -20,6 +20,33 @@ export interface AdminOverview {
   readonly active_announcements: number;
 }
 
+export interface PlatformFeatureFlags {
+  readonly guest_play: boolean;
+  readonly pvp_rooms: boolean;
+  readonly quick_match: boolean;
+  readonly room_chat: boolean;
+  readonly daily_challenges: boolean;
+  readonly replays: boolean;
+}
+
+export interface PlatformLimits {
+  readonly max_active_rooms_per_user: number;
+  readonly chat_cooldown_ms: number;
+  readonly max_chat_length: number;
+}
+
+export interface PlatformSettingsConfig {
+  readonly maintenance_mode: boolean;
+  readonly maintenance_message: string;
+  readonly feature_flags: PlatformFeatureFlags;
+  readonly limits: PlatformLimits;
+  readonly updated_at?: string | null;
+}
+
+export interface PlatformPublicConfig extends PlatformSettingsConfig {
+  readonly announcements: readonly AdminAnnouncementRow[];
+}
+
 export interface AdminUserRow {
   readonly id: string;
   readonly username: string;
@@ -30,6 +57,7 @@ export interface AdminUserRow {
   readonly leaderboard_banned: boolean;
   readonly xp: number;
   readonly level: number;
+  readonly streak_freezes_left?: number;
   readonly created_at: string;
   readonly last_seen_at: string;
 }
@@ -55,6 +83,8 @@ export interface AdminGameRow {
   readonly is_enabled: boolean;
   readonly is_featured: boolean;
   readonly sort_order: number;
+  readonly xp_multiplier?: number;
+  readonly disabled_modes?: readonly string[];
   readonly updated_at: string;
 }
 
@@ -66,6 +96,20 @@ export interface AdminAnnouncementRow {
   readonly is_active: boolean;
   readonly starts_at: string;
   readonly ends_at: string | null;
+  readonly created_at: string;
+}
+
+export interface AdminRoomRow {
+  readonly code: string;
+  readonly game_slug: string;
+  readonly mode_id: string;
+  readonly is_public: boolean;
+  readonly is_ranked: boolean;
+  readonly phase: 'waiting' | 'playing' | 'finished';
+  readonly player_count: number;
+  readonly max_players: number;
+  readonly spectator_count: number;
+  readonly host_name: string;
   readonly created_at: string;
 }
 
@@ -94,8 +138,36 @@ async function adminFetchJson<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
+export async function fetchPlatformConfig(signal?: AbortSignal): Promise<PlatformPublicConfig> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/platform/config`, {
+    method: 'GET',
+    signal,
+    headers: { Accept: 'application/json' },
+  });
+  if (!response.ok) {
+    throw new Error(`Platform config request failed (${response.status})`);
+  }
+  return (await response.json()) as PlatformPublicConfig;
+}
+
 export function fetchAdminOverview(signal?: AbortSignal): Promise<AdminOverview> {
   return adminFetchJson<AdminOverview>('/api/v1/admin/overview', { signal });
+}
+
+export function fetchAdminSettings(signal?: AbortSignal): Promise<PlatformSettingsConfig> {
+  return adminFetchJson<PlatformSettingsConfig>('/api/v1/admin/settings', { signal });
+}
+
+export function patchAdminSettings(body: {
+  readonly maintenance_mode?: boolean;
+  readonly maintenance_message?: string;
+  readonly feature_flags?: PlatformFeatureFlags;
+  readonly limits?: PlatformLimits;
+}): Promise<PlatformSettingsConfig> {
+  return adminFetchJson<PlatformSettingsConfig>('/api/v1/admin/settings', {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  });
 }
 
 export function fetchAdminUsers(
@@ -111,10 +183,36 @@ export function patchAdminUserSanctions(
   body: {
     readonly is_banned?: boolean;
     readonly leaderboard_banned?: boolean;
+    readonly banned_until?: string | null;
     readonly reason?: string;
   },
 ): Promise<AdminUserRow> {
   return adminFetchJson(`/api/v1/admin/users/${encodeURIComponent(userId)}/sanctions`, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  });
+}
+
+export function patchAdminUserRole(
+  userId: string,
+  role: 'user' | 'moderator' | 'admin',
+): Promise<AdminUserRow> {
+  return adminFetchJson(`/api/v1/admin/users/${encodeURIComponent(userId)}/role`, {
+    method: 'PATCH',
+    body: JSON.stringify({ role }),
+  });
+}
+
+export function patchAdminUserProgression(
+  userId: string,
+  body: {
+    readonly xp?: number;
+    readonly level?: number;
+    readonly streak_freezes_left?: number;
+    readonly reason?: string;
+  },
+): Promise<AdminUserRow> {
+  return adminFetchJson(`/api/v1/admin/users/${encodeURIComponent(userId)}/progression`, {
     method: 'PATCH',
     body: JSON.stringify(body),
   });
@@ -149,6 +247,8 @@ export function patchAdminGame(
     readonly is_enabled?: boolean;
     readonly is_featured?: boolean;
     readonly sort_order?: number;
+    readonly xp_multiplier?: number;
+    readonly disabled_modes?: readonly string[];
   },
 ): Promise<AdminGameRow> {
   return adminFetchJson(`/api/v1/admin/games/${encodeURIComponent(slug)}`, {
@@ -174,8 +274,35 @@ export function createAdminAnnouncement(body: {
   });
 }
 
+export function patchAdminAnnouncement(
+  id: string,
+  body: {
+    readonly is_active?: boolean;
+    readonly ends_at?: string | null;
+  },
+): Promise<AdminAnnouncementRow> {
+  return adminFetchJson(`/api/v1/admin/announcements/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  });
+}
+
 export function deleteAdminAnnouncement(id: string): Promise<{ readonly deleted: boolean }> {
   return adminFetchJson(`/api/v1/admin/announcements/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export function fetchAdminRooms(
+  signal?: AbortSignal,
+): Promise<{ readonly rooms: readonly AdminRoomRow[] }> {
+  return adminFetchJson('/api/v1/admin/rooms', { signal });
+}
+
+export function forceCloseAdminRoom(
+  code: string,
+): Promise<{ readonly closed: boolean; readonly code: string }> {
+  return adminFetchJson(`/api/v1/admin/rooms/${encodeURIComponent(code)}`, {
     method: 'DELETE',
   });
 }

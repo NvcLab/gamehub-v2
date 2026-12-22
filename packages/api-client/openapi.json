@@ -1405,8 +1405,8 @@
         "tags": [
           "runs"
         ],
-        "summary": "Streams raw compressed `zstd` replay bytes (`application/octet-stream`) for a run.",
-        "description": "Other users' Daily Challenge replays are hidden until `00:00 UTC` of the following day.",
+        "summary": "Streams decompressed raw replay bytes (`application/octet-stream`) for a run.",
+        "description": "Stored blobs are normalized to `zstd` and decompressed with a strict 128 KiB cap before\nstreaming. Legacy or pre-decoded `\"GHR1\"` blobs are returned as-is.\nOther users' Daily Challenge replays are hidden until `00:00 UTC` of the following day.",
         "operationId": "get_run_replay",
         "parameters": [
           {
@@ -1422,7 +1422,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Compressed zstd replay payload",
+            "description": "Decompressed raw GHR1 replay payload",
             "content": {
               "application/octet-stream": {}
             }
@@ -2295,6 +2295,12 @@
               "null"
             ]
           },
+          "device": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "display_name": {
             "type": "string"
           },
@@ -2310,6 +2316,27 @@
             "format": "int64",
             "description": "Exact 1-based rank on the leaderboard (`#1` is the best score).",
             "minimum": 0
+          },
+          "rating": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "rating_rd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "run_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "score": {
             "type": "integer",
