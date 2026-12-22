@@ -29,11 +29,18 @@ use crate::modules::catalog::dto::{
 };
 use crate::modules::catalog::handlers as catalog_handlers;
 use crate::modules::catalog::manifest::ModeSortOrder;
+use crate::modules::leaderboards::dto::{
+    LeaderboardDeviceFilter, LeaderboardEntryDto, LeaderboardMeDto, LeaderboardPeriod,
+    LeaderboardResponse, LeaderboardScope,
+};
+use crate::modules::leaderboards::handlers as leaderboards_handlers;
 use crate::modules::runs::dto::{
     PlaytimeResponse, RecordPlaytimeRequest, RunDetailResponse, StartRunRequest, StartRunResponse,
     SubmitRunRequest, SubmitRunResponse,
 };
 use crate::modules::runs::handlers as runs_handlers;
+use crate::modules::saves::dto::{DeleteGameSaveResponse, GameSaveResponse, PutGameSaveRequest};
+use crate::modules::saves::handlers as saves_handlers;
 use crate::routes::health::{DependencyStatus, HealthResponse, HealthStatus};
 use crate::routes::{health, static_files};
 
@@ -76,12 +83,23 @@ const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self' 'wa
         RunDetailResponse,
         RecordPlaytimeRequest,
         PlaytimeResponse,
+        LeaderboardDeviceFilter,
+        LeaderboardPeriod,
+        LeaderboardScope,
+        LeaderboardEntryDto,
+        LeaderboardMeDto,
+        LeaderboardResponse,
+        PutGameSaveRequest,
+        GameSaveResponse,
+        DeleteGameSaveResponse,
     )),
     tags(
         (name = "system", description = "Platform health and operational endpoints"),
         (name = "auth", description = "Authentication, Telegram Mini App exchange, WebSocket tickets, and user profile"),
         (name = "catalog", description = "Public platform bootstrap and game catalog endpoints"),
-        (name = "runs", description = "Solo/Daily run lifecycle, anti-cheat replay verification, and playtime tracking")
+        (name = "runs", description = "Solo/Daily run lifecycle, anti-cheat replay verification, and playtime tracking"),
+        (name = "leaderboards", description = "Valkey 9 ZSET O(log N) game leaderboards"),
+        (name = "saves", description = "Cloud game saves with optimistic revision locking")
     )
 )]
 struct ApiDoc;
@@ -101,6 +119,12 @@ fn api_openapi_router() -> OpenApiRouter<AppState> {
         .routes(routes!(runs_handlers::get_run))
         .routes(routes!(runs_handlers::get_run_replay))
         .routes(routes!(runs_handlers::record_playtime))
+        .routes(routes!(leaderboards_handlers::get_leaderboard))
+        .routes(routes!(
+            saves_handlers::get_game_save,
+            saves_handlers::put_game_save,
+            saves_handlers::delete_game_save
+        ))
 }
 
 /// Builds the complete `OpenAPI` 3.1 specification without connecting to `PostgreSQL`, `Valkey`,

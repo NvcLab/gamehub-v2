@@ -14,6 +14,7 @@ use gamehub_api::core::db::run_migrations;
 use gamehub_api::core::state::AppState;
 use gamehub_api::core::telemetry::init_telemetry;
 use gamehub_api::modules::catalog::{PgCatalogRepository, sync_manifests_from_dir};
+use gamehub_api::modules::leaderboards::warmup_leaderboards;
 
 const PG_MAX_CONNECTIONS: u32 = 20;
 const PG_ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
@@ -88,6 +89,31 @@ async fn main() -> anyhow::Result<()> {
         .bind_addr()
         .context("failed to resolve bind socket address")?;
     let state = AppState::new(config, pg, valkey.clone(), idwick);
+
+    match warmup_leaderboards(
+        state.leaderboards.repo.as_ref(),
+        state.leaderboards.store.as_ref(),
+        state.catalog_repo.as_ref(),
+    )
+    .await
+    {
+        Ok(summary) => {
+            tracing::info!(
+                keys_warmed = summary.keys_warmed,
+                all_time_entries = summary.all_time_entries,
+                weekly_entries = summary.weekly_entries,
+                daily_entries = summary.daily_entries,
+                "leaderboard cold-start warmup complete"
+            );
+        }
+        Err(err) => {
+            tracing::warn!(
+                error = %err,
+                "leaderboard cold-start warmup failed; continuing startup"
+            );
+        }
+    }
+
     let router = build_router(state);
 
     let listener = tokio::net::TcpListener::bind(bind_addr)

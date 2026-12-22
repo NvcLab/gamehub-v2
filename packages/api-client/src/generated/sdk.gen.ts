@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateWsTicketData, CreateWsTicketErrors, CreateWsTicketResponses, GetBootstrapData, GetBootstrapErrors, GetBootstrapResponses, GetGameData, GetGameErrors, GetGameResponses, GetMeData, GetMeErrors, GetMeResponses, HealthCheckData, HealthCheckErrors, HealthCheckResponses, ListGamesData, ListGamesErrors, ListGamesResponses, PatchMeProfileData, PatchMeProfileErrors, PatchMeProfileResponses, TelegramMiniappAuthData, TelegramMiniappAuthErrors, TelegramMiniappAuthResponses } from './types.gen';
+import type { CreateWsTicketData, CreateWsTicketErrors, CreateWsTicketResponses, DeleteGameSaveData, DeleteGameSaveErrors, DeleteGameSaveResponses, GetBootstrapData, GetBootstrapErrors, GetBootstrapResponses, GetGameData, GetGameErrors, GetGameResponses, GetGameSaveData, GetGameSaveErrors, GetGameSaveResponses, GetLeaderboardData, GetLeaderboardErrors, GetLeaderboardResponses, GetMeData, GetMeErrors, GetMeResponses, GetRunData, GetRunErrors, GetRunReplayData, GetRunReplayErrors, GetRunReplayResponses, GetRunResponses, HealthCheckData, HealthCheckErrors, HealthCheckResponses, ListGamesData, ListGamesErrors, ListGamesResponses, PatchMeProfileData, PatchMeProfileErrors, PatchMeProfileResponses, PutGameSaveData, PutGameSaveErrors, PutGameSaveResponses, RecordPlaytimeData, RecordPlaytimeErrors, RecordPlaytimeResponses, StartRunData, StartRunErrors, StartRunResponses, SubmitRunData, SubmitRunErrors, SubmitRunResponses, TelegramMiniappAuthData, TelegramMiniappAuthErrors, TelegramMiniappAuthResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -49,9 +49,55 @@ export const listGames = <ThrowOnError extends boolean = false>(options?: Option
 export const getGame = <ThrowOnError extends boolean = false>(options: Options<GetGameData, ThrowOnError>): RequestResult<GetGameResponses, GetGameErrors, ThrowOnError> => (options.client ?? client).get<GetGameResponses, GetGameErrors, ThrowOnError>({ url: '/api/v1/games/{slug}', ...options });
 
 /**
+ * Records active playtime for an authenticated user in `user_game_stats`, enforcing
+ * `1 <= delta_sec <= 60` and `delta_sec <= wall_clock_elapsed` (max once per 60s).
+ */
+export const recordPlaytime = <ThrowOnError extends boolean = false>(options: Options<RecordPlaytimeData, ThrowOnError>): RequestResult<RecordPlaytimeResponses, RecordPlaytimeErrors, ThrowOnError> => (options.client ?? client).post<RecordPlaytimeResponses, RecordPlaytimeErrors, ThrowOnError>({
+    url: '/api/v1/games/{slug}/playtime',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Deletes the authenticated user's cloud save for a game.
+ */
+export const deleteGameSave = <ThrowOnError extends boolean = false>(options: Options<DeleteGameSaveData, ThrowOnError>): RequestResult<DeleteGameSaveResponses, DeleteGameSaveErrors, ThrowOnError> => (options.client ?? client).delete<DeleteGameSaveResponses, DeleteGameSaveErrors, ThrowOnError>({ url: '/api/v1/games/{slug}/save', ...options });
+
+/**
+ * Loads the authenticated user's cloud save for a game, including server-computed `elapsed_sec`
+ * for offline progression.
+ */
+export const getGameSave = <ThrowOnError extends boolean = false>(options: Options<GetGameSaveData, ThrowOnError>): RequestResult<GetGameSaveResponses, GetGameSaveErrors, ThrowOnError> => (options.client ?? client).get<GetGameSaveResponses, GetGameSaveErrors, ThrowOnError>({ url: '/api/v1/games/{slug}/save', ...options });
+
+/**
+ * Persists a cloud save with optimistic revision locking (`expected_revision`).
+ *
+ * Returns `409 save_revision_conflict` containing server revision metadata and payload when the
+ * server save has advanced past `expected_revision` and `force` is `false`.
+ */
+export const putGameSave = <ThrowOnError extends boolean = false>(options: Options<PutGameSaveData, ThrowOnError>): RequestResult<PutGameSaveResponses, PutGameSaveErrors, ThrowOnError> => (options.client ?? client).put<PutGameSaveResponses, PutGameSaveErrors, ThrowOnError>({
+    url: '/api/v1/games/{slug}/save',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Checks liveness of `apps/api`, `PostgreSQL` 18 (`SELECT 1`), and `Valkey` 9 (`PING`).
  */
 export const healthCheck = <ThrowOnError extends boolean = false>(options?: Options<HealthCheckData, ThrowOnError>): RequestResult<HealthCheckResponses, HealthCheckErrors, ThrowOnError> => (options?.client ?? client).get<HealthCheckResponses, HealthCheckErrors, ThrowOnError>({ url: '/api/v1/health', ...options });
+
+/**
+ * Returns ranked leaderboard entries for a game mode (`all_time`, `weekly`, or `daily`;
+ * `all`, `desktop`, or `mobile`; `all`, `friends`, or `around_me`) backed by `O(log N)` Valkey 9
+ * Sorted Sets.
+ */
+export const getLeaderboard = <ThrowOnError extends boolean = false>(options: Options<GetLeaderboardData, ThrowOnError>): RequestResult<GetLeaderboardResponses, GetLeaderboardErrors, ThrowOnError> => (options.client ?? client).get<GetLeaderboardResponses, GetLeaderboardErrors, ThrowOnError>({ url: '/api/v1/leaderboards/{slug}/{mode}', ...options });
 
 /**
  * Returns the authenticated user's profile, role, progression, sanctions, and unlocks.
@@ -69,6 +115,43 @@ export const patchMeProfile = <ThrowOnError extends boolean = false>(options: Op
         ...options.headers
     }
 });
+
+/**
+ * Starts a solo or Daily run, returning a one-time 4-hour `run_token` and deterministic `seed`.
+ */
+export const startRun = <ThrowOnError extends boolean = false>(options: Options<StartRunData, ThrowOnError>): RequestResult<StartRunResponses, StartRunErrors, ThrowOnError> => (options.client ?? client).post<StartRunResponses, StartRunErrors, ThrowOnError>({
+    url: '/api/v1/runs/start',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Submits a completed solo/Daily run, atomically consuming `run_token` via `GETDEL`, running
+ * bounded `zstd` decompression and `GameValidator` verification, and updating `best_scores`.
+ */
+export const submitRun = <ThrowOnError extends boolean = false>(options: Options<SubmitRunData, ThrowOnError>): RequestResult<SubmitRunResponses, SubmitRunErrors, ThrowOnError> => (options.client ?? client).post<SubmitRunResponses, SubmitRunErrors, ThrowOnError>({
+    url: '/api/v1/runs/submit',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Returns public details for a verified run, enforcing owner privacy preferences.
+ */
+export const getRun = <ThrowOnError extends boolean = false>(options: Options<GetRunData, ThrowOnError>): RequestResult<GetRunResponses, GetRunErrors, ThrowOnError> => (options.client ?? client).get<GetRunResponses, GetRunErrors, ThrowOnError>({ url: '/api/v1/runs/{run_id}', ...options });
+
+/**
+ * Streams raw compressed `zstd` replay bytes (`application/octet-stream`) for a run.
+ *
+ * Other users' Daily Challenge replays are hidden until `00:00 UTC` of the following day.
+ */
+export const getRunReplay = <ThrowOnError extends boolean = false>(options: Options<GetRunReplayData, ThrowOnError>): RequestResult<GetRunReplayResponses, GetRunReplayErrors, ThrowOnError> => (options.client ?? client).get<GetRunReplayResponses, GetRunReplayErrors, ThrowOnError>({ url: '/api/v1/runs/{run_id}/replay', ...options });
 
 /**
  * Issues a one-time 15-second `CSPRNG` ticket for WebSocket upgrade (`/ws?ticket=...`).

@@ -40,6 +40,7 @@ use gamehub_api::modules::anticheat::{
 use gamehub_api::modules::catalog::{
     CatalogFuture, CatalogRepository, ModeSortOrder, ParsedGameManifest, SyncSummary,
 };
+use gamehub_api::modules::leaderboards::LeaderboardServices;
 use gamehub_api::modules::runs::{
     InsertRunParams, PLAYTIME_MIN_INTERVAL_SEC, PgRunsRepository, PlaytimeResponse,
     PlaytimeTracker, RUN_TOKEN_TTL_SECS, RunDetailResponse, RunTokenPayload, RunTokenStore,
@@ -736,7 +737,8 @@ fn build_harness(with_custom_validator: bool) -> Result<TestHarness, Box<dyn Err
     let state = AppState::new(cfg, pg, valkey, idwick)
         .with_auth_services(auth_services)
         .with_catalog_repo(Arc::clone(&catalog_repo) as Arc<dyn CatalogRepository>)
-        .with_runs_services(runs_services);
+        .with_runs_services(runs_services)
+        .with_leaderboard_services(LeaderboardServices::in_memory());
 
     let router = build_router(state);
 

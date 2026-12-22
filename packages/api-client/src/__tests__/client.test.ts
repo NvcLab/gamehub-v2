@@ -2,13 +2,20 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   type BootstrapResponse,
   createGameHubApiClient,
+  type DeleteGameSaveResponse,
+  deleteGameSave,
   type GameCatalogDetail,
+  type GameSaveResponse,
   type GamesListResponse,
   getBootstrap,
   getGame,
+  getGameSave,
+  getLeaderboard,
   type HealthResponse,
   healthCheck,
+  type LeaderboardResponse,
   listGames,
+  putGameSave,
 } from '../index.js';
 
 describe('@gamehub/api-client', () => {
@@ -128,5 +135,90 @@ describe('@gamehub/api-client', () => {
   it('supports simple string baseUrl factory overload', () => {
     const client = createGameHubApiClient('https://gamehub.nvclab.com');
     expect(client.getConfig().baseUrl).toBe('https://gamehub.nvclab.com');
+  });
+
+  it('calls GET /api/v1/leaderboards/{slug}/{mode} and cloud save endpoints', async () => {
+    const lbPayload: LeaderboardResponse = {
+      game_slug: 'tetris',
+      mode_id: 'sprint',
+      season_id: 1,
+      sort_order: 'asc',
+      device: 'all',
+      period: 'all_time',
+      period_key: 'all_time',
+      scope: 'all',
+      total_players: 1,
+      entries: [
+        {
+          rank: 1,
+          user_id: '0194b7d2-0000-7000-8000-000000000001',
+          username: 'alice',
+          display_name: 'Alice',
+          level: 5,
+          score: 38500,
+          is_me: false,
+        },
+      ],
+    };
+    const savePayload: GameSaveResponse = {
+      schema_version: 1,
+      revision: 2,
+      device_label: 'Desktop Chrome',
+      payload_json: { level: 4 },
+      updated_at: '2026-12-22T00:00:00Z',
+      elapsed_sec: 45,
+    };
+    const deletePayload: DeleteGameSaveResponse = { deleted: true };
+
+    const mockFetch = vi.fn<typeof fetch>(async (input) => {
+      const req = input instanceof Request ? input : new Request(String(input));
+      if (req.url.includes('/api/v1/leaderboards/tetris/sprint')) {
+        return new Response(JSON.stringify(lbPayload), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (req.url.endsWith('/api/v1/games/tetris/save') && req.method === 'DELETE') {
+        return new Response(JSON.stringify(deletePayload), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify(savePayload), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+
+    const client = createGameHubApiClient({
+      baseUrl: 'https://gamehub.nvclab.com',
+      fetch: mockFetch,
+    });
+
+    const lb = await getLeaderboard({
+      client,
+      path: { slug: 'tetris', mode: 'sprint' },
+      query: { device: 'all', period: 'all_time', scope: 'all', limit: 25 },
+    });
+    expect(lb.data).toEqual(lbPayload);
+
+    const saved = await putGameSave({
+      client,
+      path: { slug: 'tetris' },
+      body: {
+        schema_version: 1,
+        expected_revision: 1,
+        device_label: 'Desktop Chrome',
+        payload_json: { level: 4 },
+      },
+    });
+    expect(saved.data).toEqual(savePayload);
+
+    const fetched = await getGameSave({ client, path: { slug: 'tetris' } });
+    expect(fetched.data).toEqual(savePayload);
+
+    const removed = await deleteGameSave({ client, path: { slug: 'tetris' } });
+    expect(removed.data).toEqual(deletePayload);
+    expect(mockFetch).toHaveBeenCalledTimes(4);
   });
 });

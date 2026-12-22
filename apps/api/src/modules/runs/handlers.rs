@@ -18,6 +18,7 @@ use crate::core::models_runs::{AnticheatStatus, MAX_REPLAY_BLOB_BYTES};
 use crate::core::state::AppState;
 use crate::modules::anticheat::{AnticheatStrategy, ValidationInput};
 use crate::modules::catalog::GameCatalogDetail;
+use crate::modules::leaderboards::RecordScoreParams;
 use crate::modules::runs::dto::{
     PlaytimeResponse, RecordPlaytimeRequest, RunDetailResponse, StartRunRequest, StartRunResponse,
     SubmitRunRequest, SubmitRunResponse,
@@ -266,15 +267,14 @@ pub async fn submit_run(
         })
         .await?;
 
-    let is_new_best = if verdict.status == AnticheatStatus::Verified && !user.leaderboard_banned {
-        state
-            .runs
-            .repo
-            .upsert_best_score(&persisted, mode.sort_order)
-            .await?
-    } else {
-        false
-    };
+    let (is_new_best, rank, total_players) = record_verified_run_standing(
+        &state,
+        &persisted,
+        verdict.status,
+        user.leaderboard_banned,
+        mode.sort_order,
+    )
+    .await?;
 
     Ok(Json(SubmitRunResponse {
         run_id: persisted.id,
@@ -282,7 +282,48 @@ pub async fn submit_run(
         anticheat_reason: persisted.anticheat_reason,
         is_new_best,
         score: persisted.score,
+        rank,
+        total_players,
     }))
+}
+
+async fn record_verified_run_standing(
+    state: &AppState,
+    persisted: &crate::core::models_runs::GameRunRecord,
+    status: AnticheatStatus,
+    leaderboard_banned: bool,
+    sort_order: crate::modules::catalog::ModeSortOrder,
+) -> Result<(bool, Option<u64>, Option<u64>), AppError> {
+    if status != AnticheatStatus::Verified || leaderboard_banned {
+        return Ok((false, None, None));
+    }
+
+    let is_new_best = state
+        .runs
+        .repo
+        .upsert_best_score(persisted, sort_order)
+        .await?;
+    let snapshot = state
+        .leaderboards
+        .store
+        .record_verified_score(RecordScoreParams {
+            game_slug: persisted.game_slug.clone(),
+            mode_id: persisted.mode_id.clone(),
+            season_id: persisted.season_id,
+            device_type: persisted.device_type,
+            user_id: persisted.user_id,
+            score: persisted.score,
+            sort_order,
+            recorded_at: persisted.created_at,
+            daily_date: persisted.daily_date,
+        })
+        .await?;
+
+    Ok((
+        is_new_best,
+        Some(snapshot.rank),
+        Some(snapshot.total_players),
+    ))
 }
 
 fn parse_submit_request(body: &[u8]) -> Result<(SubmitRunRequest, Value), AppError> {

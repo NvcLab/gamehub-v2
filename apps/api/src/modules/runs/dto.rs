@@ -52,6 +52,10 @@ pub struct SubmitRunResponse {
     pub anticheat_reason: Option<String>,
     pub is_new_best: bool,
     pub score: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rank: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub total_players: Option<u64>,
 }
 
 /// Public run details returned by `GET /api/v1/runs/{run_id}`.

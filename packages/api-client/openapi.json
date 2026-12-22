@@ -198,6 +198,291 @@
         }
       }
     },
+    "/api/v1/games/{slug}/playtime": {
+      "post": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Records active playtime for an authenticated user in `user_game_stats`, enforcing\n`1 <= delta_sec <= 60` and `delta_sec <= wall_clock_elapsed` (max once per 60s).",
+        "operationId": "record_playtime",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "Unique game slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordPlaytimeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Playtime recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaytimeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account is banned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Game not found or disabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "delta_sec out of allowed range (1..=60)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Playtime delta exceeds wall-clock elapsed or reporting rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/games/{slug}/save": {
+      "get": {
+        "tags": [
+          "saves"
+        ],
+        "summary": "Loads the authenticated user's cloud save for a game, including server-computed `elapsed_sec`\nfor offline progression.",
+        "operationId": "get_game_save",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "Unique kebab-case game slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Persisted cloud save with elapsed offline seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameSaveResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Game or cloud save not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "saves"
+        ],
+        "summary": "Persists a cloud save with optimistic revision locking (`expected_revision`).",
+        "description": "Returns `409 save_revision_conflict` containing server revision metadata and payload when the\nserver save has advanced past `expected_revision` and `force` is `false`.",
+        "operationId": "put_game_save",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "Unique kebab-case game slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutGameSaveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Cloud save stored with incremented revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameSaveResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Game not found or disabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision conflict with newer cloud save",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Cloud save payload exceeds 256 KiB limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid cloud save request parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "saves"
+        ],
+        "summary": "Deletes the authenticated user's cloud save for a game.",
+        "operationId": "delete_game_save",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "Unique kebab-case game slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cloud save deletion result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteGameSaveResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Game not found or disabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/health": {
       "get": {
         "tags": [
@@ -222,6 +507,135 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/leaderboards/{slug}/{mode}": {
+      "get": {
+        "tags": [
+          "leaderboards"
+        ],
+        "summary": "Returns ranked leaderboard entries for a game mode (`all_time`, `weekly`, or `daily`;\n`all`, `desktop`, or `mobile`; `all`, `friends`, or `around_me`) backed by `O(log N)` Valkey 9\nSorted Sets.",
+        "operationId": "get_leaderboard",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "Unique kebab-case game slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "path",
+            "description": "Mode identifier declared in game.json",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "device",
+            "in": "query",
+            "description": "Device filter (`all`, `desktop`, or `mobile`). Defaults to `all`.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/LeaderboardDeviceFilter"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "description": "Time bucket (`all_time`, `weekly`, or `daily`). Defaults to `all_time`.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/LeaderboardPeriod"
+            }
+          },
+          {
+            "name": "season",
+            "in": "query",
+            "description": "Optional season identifier. Defaults to the game's `current_season_id`.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "description": "Audience scope (`all`, `friends`, or `around_me`). Defaults to `all`.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/LeaderboardScope"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximum number of entries to return (`1..=100`, default `50`).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ranked leaderboard slice",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaderboardResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required for around_me or friends scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Game or mode not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid leaderboard query parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Leaderboard store temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -340,6 +754,271 @@
         }
       }
     },
+    "/api/v1/runs/start": {
+      "post": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Starts a solo or Daily run, returning a one-time 4-hour `run_token` and deterministic `seed`.",
+        "operationId": "start_run",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Run token and seed issued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartRunResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Game is server-authoritative only or user is banned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Game, mode, or challenge run not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid run start parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Session store temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/submit": {
+      "post": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Submits a completed solo/Daily run, atomically consuming `run_token` via `GETDEL`, running\nbounded `zstd` decompression and `GameValidator` verification, and updating `best_scores`.",
+        "operationId": "submit_run",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Run validated and persisted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmitRunResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, reused, or foreign run_token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Game is server-authoritative only or user is banned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Game or mode not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Replay exceeds 64 KiB compressed or 128 KiB decoded limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid submission payload or duplicate replay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Session store temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{run_id}": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Returns public details for a verified run, enforcing owner privacy preferences.",
+        "operationId": "get_run",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "description": "Unique run identifier (UUIDv7)",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified run details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetailResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Run not found, unverified, or private",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{run_id}/replay": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Streams raw compressed `zstd` replay bytes (`application/octet-stream`) for a run.",
+        "description": "Other users' Daily Challenge replays are hidden until `00:00 UTC` of the following day.",
+        "operationId": "get_run_replay",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "description": "Unique run identifier (UUIDv7)",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Compressed zstd replay payload",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "403": {
+            "description": "Daily replay is hidden until 00:00 UTC the next day",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Run or replay not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ws/ticket": {
       "post": {
         "tags": [
@@ -394,6 +1073,15 @@
   },
   "components": {
     "schemas": {
+      "AnticheatStatus": {
+        "type": "string",
+        "description": "Server-side anti-cheat verdict stored as the `PostgreSQL` `anticheat_status` enum.",
+        "enum": [
+          "verified",
+          "flagged",
+          "rejected"
+        ]
+      },
       "BootstrapResponse": {
         "type": "object",
         "description": "Public platform bootstrap response returned by `GET /api/v1/bootstrap`.",
@@ -430,12 +1118,32 @@
           }
         }
       },
+      "DeleteGameSaveResponse": {
+        "type": "object",
+        "description": "Response body returned by `DELETE /api/v1/games/{slug}/save`.",
+        "required": [
+          "deleted"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          }
+        }
+      },
       "DependencyStatus": {
         "type": "string",
         "description": "Individual backing dependency health status.",
         "enum": [
           "ok",
           "error"
+        ]
+      },
+      "DeviceType": {
+        "type": "string",
+        "description": "Device form factor stored as the `PostgreSQL` `device_type` enum.",
+        "enum": [
+          "desktop",
+          "mobile"
         ]
       },
       "ErrorBody": {
@@ -714,6 +1422,41 @@
           }
         }
       },
+      "GameSaveResponse": {
+        "type": "object",
+        "description": "Response body returned by `GET /api/v1/games/{slug}/save` and `PUT /api/v1/games/{slug}/save`.",
+        "required": [
+          "schema_version",
+          "revision",
+          "device_label",
+          "payload_json",
+          "updated_at",
+          "elapsed_sec"
+        ],
+        "properties": {
+          "device_label": {
+            "type": "string"
+          },
+          "elapsed_sec": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Server-computed seconds elapsed since `updated_at` (`>= 0`), used for offline progress."
+          },
+          "payload_json": {},
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "schema_version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "GamesListResponse": {
         "type": "object",
         "description": "Response wrapper returned by `GET /api/v1/games`.",
@@ -759,6 +1502,171 @@
         "enum": [
           "ok",
           "degraded"
+        ]
+      },
+      "LeaderboardDeviceFilter": {
+        "type": "string",
+        "description": "Device bucket filter for leaderboard queries.",
+        "enum": [
+          "all",
+          "desktop",
+          "mobile"
+        ]
+      },
+      "LeaderboardEntryDto": {
+        "type": "object",
+        "description": "A single ranked row returned by `GET /api/v1/leaderboards/{slug}/{mode}`.",
+        "required": [
+          "rank",
+          "user_id",
+          "username",
+          "display_name",
+          "level",
+          "score",
+          "is_me"
+        ],
+        "properties": {
+          "avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "is_me": {
+            "type": "boolean"
+          },
+          "level": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Exact 1-based rank on the leaderboard (`#1` is the best score).",
+            "minimum": 0
+          },
+          "score": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "LeaderboardMeDto": {
+        "type": "object",
+        "description": "Authenticated caller's exact standing on the requested leaderboard.",
+        "required": [
+          "rank",
+          "total_players",
+          "score"
+        ],
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Exact 1-based rank (`#N of total_players`).",
+            "minimum": 0
+          },
+          "score": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_players": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "LeaderboardPeriod": {
+        "type": "string",
+        "description": "Time window bucket for leaderboard queries.",
+        "enum": [
+          "all_time",
+          "weekly",
+          "daily"
+        ]
+      },
+      "LeaderboardResponse": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/leaderboards/{slug}/{mode}`.",
+        "required": [
+          "game_slug",
+          "mode_id",
+          "season_id",
+          "sort_order",
+          "device",
+          "period",
+          "period_key",
+          "scope",
+          "total_players",
+          "entries"
+        ],
+        "properties": {
+          "device": {
+            "$ref": "#/components/schemas/LeaderboardDeviceFilter"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaderboardEntryDto"
+            }
+          },
+          "game_slug": {
+            "type": "string"
+          },
+          "me": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LeaderboardMeDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mode_id": {
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/LeaderboardPeriod"
+          },
+          "period_key": {
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/LeaderboardScope"
+          },
+          "season_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sort_order": {
+            "$ref": "#/components/schemas/ModeSortOrder"
+          },
+          "total_players": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "LeaderboardScope": {
+        "type": "string",
+        "description": "Audience scope for leaderboard queries.",
+        "enum": [
+          "all",
+          "friends",
+          "around_me"
         ]
       },
       "MaintenanceModeStatus": {
@@ -865,6 +1773,33 @@
           "desc"
         ]
       },
+      "PlaytimeResponse": {
+        "type": "object",
+        "description": "Response body returned by `POST /api/v1/games/{slug}/playtime`.",
+        "required": [
+          "game_slug",
+          "playtime_sec",
+          "sessions_count",
+          "last_played_at"
+        ],
+        "properties": {
+          "game_slug": {
+            "type": "string"
+          },
+          "last_played_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "playtime_sec": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sessions_count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "PublicAdsConfig": {
         "type": "object",
         "description": "Strictly allowlisted public ad configuration returned by `GET /api/v1/bootstrap`.\n\nAny server-only keys (API secrets, webhook tokens, signing keys) present in\n`platform_settings.ads_config` are deliberately omitted.",
@@ -912,6 +1847,272 @@
           },
           "issuer": {
             "type": "string"
+          }
+        }
+      },
+      "PutGameSaveRequest": {
+        "type": "object",
+        "description": "Request body for `PUT /api/v1/games/{slug}/save`.",
+        "required": [
+          "schema_version",
+          "expected_revision",
+          "payload_json"
+        ],
+        "properties": {
+          "device_label": {
+            "type": "string",
+            "description": "Optional human-readable device identifier (e.g. `\"Desktop Chrome\"`, `\"iPhone Safari\"`)."
+          },
+          "expected_revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Last revision known by the client (`0` for initial creation)."
+          },
+          "force": {
+            "type": "boolean",
+            "description": "When `true`, bypasses optimistic revision check and forcibly overwrites the server save."
+          },
+          "payload_json": {
+            "description": "Arbitrary JSON save payload (`<= 256 KiB` serialized)."
+          },
+          "schema_version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Game-defined save schema version (`>= 1`)."
+          }
+        }
+      },
+      "RecordPlaytimeRequest": {
+        "type": "object",
+        "description": "Request body for `POST /api/v1/games/{slug}/playtime`.",
+        "required": [
+          "delta_sec"
+        ],
+        "properties": {
+          "delta_sec": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RunDetailResponse": {
+        "type": "object",
+        "description": "Public run details returned by `GET /api/v1/runs/{run_id}`.",
+        "required": [
+          "run_id",
+          "user_id",
+          "game_slug",
+          "mode_id",
+          "engine_version",
+          "season_id",
+          "device_type",
+          "score",
+          "duration_ms",
+          "is_daily",
+          "seed",
+          "metadata",
+          "anticheat_status",
+          "has_replay",
+          "created_at"
+        ],
+        "properties": {
+          "anticheat_status": {
+            "$ref": "#/components/schemas/AnticheatStatus"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "daily_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "device_type": {
+            "$ref": "#/components/schemas/DeviceType"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "engine_version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "game_slug": {
+            "type": "string"
+          },
+          "has_replay": {
+            "type": "boolean"
+          },
+          "is_daily": {
+            "type": "boolean"
+          },
+          "metadata": {},
+          "mode_id": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "score": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "season_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "seed": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "StartRunRequest": {
+        "type": "object",
+        "description": "Request body for `POST /api/v1/runs/start`.",
+        "required": [
+          "game_slug",
+          "mode_id"
+        ],
+        "properties": {
+          "challenge_run_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "daily_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "device_type": {
+            "$ref": "#/components/schemas/DeviceType"
+          },
+          "game_slug": {
+            "type": "string"
+          },
+          "is_daily": {
+            "type": "boolean"
+          },
+          "mode_id": {
+            "type": "string"
+          }
+        }
+      },
+      "StartRunResponse": {
+        "type": "object",
+        "description": "Response body returned by `POST /api/v1/runs/start`.",
+        "required": [
+          "run_token",
+          "seed",
+          "engine_version",
+          "expires_in_sec"
+        ],
+        "properties": {
+          "engine_version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "expires_in_sec": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "run_token": {
+            "type": "string"
+          },
+          "seed": {
+            "type": "string"
+          }
+        }
+      },
+      "SubmitRunRequest": {
+        "type": "object",
+        "description": "Request body for `POST /api/v1/runs/submit`.",
+        "required": [
+          "run_token",
+          "score",
+          "duration_ms"
+        ],
+        "properties": {
+          "duration_ms": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "metadata": {},
+          "replay_blob": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional `zstd`-compressed `postcard` replay encoded in base64 (decoded binary <= 64 KiB)."
+          },
+          "run_token": {
+            "type": "string"
+          },
+          "score": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "SubmitRunResponse": {
+        "type": "object",
+        "description": "Response body returned by `POST /api/v1/runs/submit`.",
+        "required": [
+          "run_id",
+          "anticheat_status",
+          "is_new_best",
+          "score"
+        ],
+        "properties": {
+          "anticheat_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "anticheat_status": {
+            "$ref": "#/components/schemas/AnticheatStatus"
+          },
+          "is_new_best": {
+            "type": "boolean"
+          },
+          "rank": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "score": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_players": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
           }
         }
       },
@@ -1001,6 +2202,18 @@
     {
       "name": "catalog",
       "description": "Public platform bootstrap and game catalog endpoints"
+    },
+    {
+      "name": "runs",
+      "description": "Solo/Daily run lifecycle, anti-cheat replay verification, and playtime tracking"
+    },
+    {
+      "name": "leaderboards",
+      "description": "Valkey 9 ZSET O(log N) game leaderboards"
+    },
+    {
+      "name": "saves",
+      "description": "Cloud game saves with optimistic revision locking"
     }
   ]
 }
