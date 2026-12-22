@@ -3,7 +3,18 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AppProviders } from '@/app/providers';
 import { router } from '@/app/router';
+import { AppErrorBoundary } from '@/components/app-error-boundary';
+import { initClientTelemetry } from '@/lib/telemetry';
 import './index.css';
+
+initClientTelemetry();
+
+// Register lightweight PWA service worker in production builds.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
 
 // Recover seamlessly when a new deployment replaces hashed Vite JS/CSS chunks
 // while a user still has an older tab open.
@@ -28,8 +39,10 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <AppProviders>
-      <RouterProvider router={router} />
-    </AppProviders>
+    <AppErrorBoundary>
+      <AppProviders>
+        <RouterProvider router={router} />
+      </AppProviders>
+    </AppErrorBoundary>
   </StrictMode>,
 );
