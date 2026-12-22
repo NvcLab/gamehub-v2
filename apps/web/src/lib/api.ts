@@ -249,16 +249,30 @@ export async function fetchLeaderboard(
     throw new Error(`Leaderboard unavailable (${response.status})`);
   }
 
-  const body = (await response.json()) as Partial<LeaderboardResponse>;
+  const body = (await response.json()) as Partial<LeaderboardResponse> & {
+    readonly game_slug?: string;
+    readonly mode_id?: string;
+    readonly me?: {
+      readonly rank?: number;
+      readonly total_players?: number;
+      readonly score?: number;
+    } | null;
+    readonly entries?: ReadonlyArray<LeaderboardEntry & { readonly is_me?: boolean }>;
+  };
   return {
-    slug: body.slug ?? slug,
-    mode: body.mode ?? mode,
+    slug: body.game_slug ?? body.slug ?? slug,
+    mode: body.mode_id ?? body.mode ?? mode,
     scope: body.scope ?? params.scope,
     device: body.device ?? params.device,
     period: body.period ?? params.period,
     total_players: typeof body.total_players === 'number' ? body.total_players : 0,
-    current_user_rank: body.current_user_rank ?? null,
-    entries: Array.isArray(body.entries) ? body.entries : [],
+    current_user_rank: body.me?.rank ?? body.current_user_rank ?? null,
+    entries: Array.isArray(body.entries)
+      ? body.entries.map((entry) => ({
+          ...entry,
+          is_current_user: entry.is_me ?? entry.is_current_user ?? false,
+        }))
+      : [],
   };
 }
 
@@ -311,6 +325,7 @@ export function createAuthenticatedRunsAdapter(
   options: {
     readonly defaultModeId: string;
     readonly challengeRunId?: string | null;
+    readonly deviceType?: 'desktop' | 'mobile';
     readonly getAccessToken?: () => string | null;
   },
 ): GameRuns {
@@ -336,6 +351,7 @@ export function createAuthenticatedRunsAdapter(
         body: JSON.stringify({
           game_slug: slug,
           mode_id: modeId ?? options.defaultModeId,
+          device_type: options.deviceType,
           challenge_run_id: options.challengeRunId ?? undefined,
         }),
       });
@@ -378,6 +394,11 @@ export function createAuthenticatedRunsAdapter(
       });
 
       if (!response.ok) {
+        const errorText = await response.text().catch(() => '');
+        console.warn(
+          `[GameHub] Failed to submit run (${response.status}):`,
+          errorText.slice(0, 300),
+        );
         return null;
       }
 
