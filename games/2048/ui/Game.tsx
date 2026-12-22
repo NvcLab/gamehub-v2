@@ -66,6 +66,8 @@ export default function Game2048({ sdk }: GameComponentProps) {
   const [hasSavedProgress, setHasSavedProgress] = useState(false);
 
   const engineRef = useRef<Engine2048Handle | null>(null);
+  const phaseRef = useRef<RunPhase>('loading');
+  const pausedRef = useRef<boolean>(false);
   const snapshotRef = useRef<Snapshot2048 | null>(null);
   const runTokenRef = useRef<string | null>(null);
   const activeSeedRef = useRef<string>('');
@@ -136,6 +138,7 @@ export default function Game2048({ sdk }: GameComponentProps) {
       sdk.replay.record(finalSnap.moves, ACTION_FINISH, 0);
       sdk.replay.stop?.();
       sdk.hud.setPlaying(false);
+      phaseRef.current = 'gameover';
       setPhase('gameover');
       setShowWonBanner(false);
 
@@ -217,6 +220,8 @@ export default function Game2048({ sdk }: GameComponentProps) {
       finishDispatchedRef.current = false;
       wonAcknowledgedRef.current = false;
       moveHistoryRef.current = [];
+      pausedRef.current = false;
+      phaseRef.current = 'loading';
       setPaused(false);
       setSubmitting(false);
       setShowWonBanner(false);
@@ -347,9 +352,11 @@ export default function Game2048({ sdk }: GameComponentProps) {
       engineRef.current = handle;
 
       const snap = handle.snapshot();
+      const nextPhase: RunPhase = snap.game_over ? 'gameover' : 'playing';
       snapshotRef.current = snap;
+      phaseRef.current = nextPhase;
       setSnapshot(snap);
-      setPhase(snap.game_over ? 'gameover' : 'playing');
+      setPhase(nextPhase);
       sdk.hud.setPlaying(!snap.game_over);
       syncHudFromSnapshot(snap);
 
@@ -376,7 +383,7 @@ export default function Game2048({ sdk }: GameComponentProps) {
   const executeMove = useCallback(
     (direction: MoveDirection) => {
       const engine = engineRef.current;
-      if (!engine || engine.isGameOver() || paused || phase !== 'playing') {
+      if (!engine || engine.isGameOver() || pausedRef.current || phaseRef.current !== 'playing') {
         return;
       }
 
@@ -415,7 +422,7 @@ export default function Game2048({ sdk }: GameComponentProps) {
         persistProgress(snap);
       }
     },
-    [finalizeRun, paused, persistProgress, phase, sdk, syncHudFromSnapshot],
+    [finalizeRun, persistProgress, sdk, syncHudFromSnapshot],
   );
 
   // Subscribe to SDK keyboard actions (`KeyboardEvent.code` via InputManager) & HUD lifecycle.
@@ -448,6 +455,7 @@ export default function Game2048({ sdk }: GameComponentProps) {
       } else {
         lastActiveMsRef.current = now;
       }
+      pausedRef.current = nextPaused;
       setPaused(nextPaused);
     });
 

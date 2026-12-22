@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { createGameSdkRuntime, parseGameManifest, ReplayRecorder } from '@gamehub/game-sdk';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import manifestJson from '../../game.json';
@@ -117,9 +117,11 @@ describe('Game2048 UI component', () => {
     expect(onMetricsChange).toHaveBeenCalled();
 
     // Dispatch SDK directional actions via InputManager
-    runtime.sdk.input.triggerAction?.('left', true);
-    runtime.sdk.input.triggerAction?.('down', true);
-    runtime.sdk.input.triggerAction?.('right', true);
+    act(() => {
+      runtime.sdk.input.triggerAction?.('left', true);
+      runtime.sdk.input.triggerAction?.('down', true);
+      runtime.sdk.input.triggerAction?.('right', true);
+    });
 
     await waitFor(() => {
       expect(screen.getByTestId('game-2048-saved-indicator')).toBeInTheDocument();
