@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   buildGameCatalog,
   filterCatalogGames,
+  getCatalogCategoryCounts,
   mergeCatalogWithRemote,
+  sortCatalogGames,
   WAVE_1_SHOWCASE_GAMES,
 } from '@/lib/game-catalog';
 
@@ -127,5 +129,31 @@ describe('Auto-discovered game catalog', () => {
     expect(merged[0]?.sortOrder).toBe(1);
     expect(merged[0]?.category).toBe('puzzle');
     expect(merged[0]?.modeCount).toBe(1);
+  });
+
+  it('computes category counts, filters by capabilities/favorites, and sorts cleanly for large libraries', () => {
+    const counts = getCatalogCategoryCounts(WAVE_1_SHOWCASE_GAMES);
+    expect(counts.all).toBe(4);
+    expect(counts.arcade).toBe(2);
+    expect(counts.puzzle).toBe(1);
+    expect(counts.pvp).toBe(1);
+
+    const cloudGames = filterCatalogGames(WAVE_1_SHOWCASE_GAMES, {
+      query: '',
+      filter: 'all',
+      locale: 'en',
+      capabilities: { saves: true },
+    });
+    expect(cloudGames.map((g) => g.slug)).toEqual(['2048']);
+
+    const sortedAz = sortCatalogGames(WAVE_1_SHOWCASE_GAMES, 'az', 'en');
+    expect(sortedAz[0]?.slug).toBe('2048');
+
+    const recentMap = new Map<string, number>([
+      ['tic-tac-toe', 200],
+      ['2048', 100],
+    ]);
+    const sortedRecent = sortCatalogGames(WAVE_1_SHOWCASE_GAMES, 'recent', 'en', recentMap);
+    expect(sortedRecent.slice(0, 2).map((g) => g.slug)).toEqual(['tic-tac-toe', '2048']);
   });
 });

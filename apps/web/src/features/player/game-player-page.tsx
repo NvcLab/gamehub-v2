@@ -48,6 +48,7 @@ import { buildShareUrl } from '@/lib/link-resolver';
 import { getTelegramWebApp, isTelegramMiniApp } from '@/lib/telegram';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
+import { useLibraryStore } from '@/stores/library-store';
 import { useI18n } from '@/stores/locale-store';
 import { toSdkColorblindPalette, usePreferencesStore } from '@/stores/preferences-store';
 import { resolveTheme, useThemeStore } from '@/stores/theme-store';
@@ -214,6 +215,12 @@ export function GamePlayerPage({
     }
     return modes[0] ?? DEFAULT_FALLBACK_MODE;
   }, [mode, modes, selectedModeLocal]);
+
+  useEffect(() => {
+    if (slug) {
+      useLibraryStore.getState().recordRecentGame(slug, activeMode.id);
+    }
+  }, [activeMode.id, slug]);
 
   const { data: challengeInfo } = useQuery({
     queryKey: ['challenge-run', challenge],

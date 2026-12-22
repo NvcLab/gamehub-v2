@@ -40,6 +40,7 @@ export interface AuthState {
   handleOidcCallback: (search: string) => Promise<string>;
   refreshSession: () => Promise<string | null>;
   logout: (options?: LogoutOptions) => Promise<void>;
+  clearError: () => void;
   setGuestDisplayName: (displayName: string) => void;
   getAccountManagementUrl: () => string;
   getAdapterForTesting: () => AuthAdapter;
@@ -50,6 +51,7 @@ let activeAdapter: AuthAdapter | null = null;
 let initializeInFlight: Promise<void> | null = null;
 let oidcBootstrapInFlight: Promise<BootstrapResponse | null> | null = null;
 let oidcBootstrapResolved = false;
+let hasCustomAdapterOverride = false;
 
 function resolveAdapter(override?: AuthAdapter): AuthAdapter {
   if (override) {
@@ -167,6 +169,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   initialize: async (adapterOverride) => {
     if (adapterOverride) {
       activeAdapter = adapterOverride;
+      hasCustomAdapterOverride = true;
       initializeInFlight = null;
       oidcBootstrapInFlight = null;
       oidcBootstrapResolved = false;
@@ -178,6 +181,14 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
 
     if (initializeInFlight) {
       return initializeInFlight;
+    }
+
+    const currentStatus = get().status;
+    if (
+      !adapterOverride &&
+      (currentStatus === 'authenticating' || currentStatus === 'authenticated')
+    ) {
+      return;
     }
 
     const adapter = resolveAdapter(adapterOverride);
@@ -241,7 +252,9 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   login: (returnTo) => get().loginWithOidc(returnTo),
 
   loginWithOidc: async (returnTo) => {
-    if (oidcBootstrapInFlight) {
+    if (!oidcBootstrapResolved && !hasCustomAdapterOverride && !hasExplicitOidcClientIdOverride()) {
+      await get().syncRuntimeOidcBootstrap();
+    } else if (oidcBootstrapInFlight) {
       await oidcBootstrapInFlight;
     }
     const adapter = resolveAdapter();
@@ -259,7 +272,9 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   },
 
   handleOidcCallback: async (search) => {
-    if (oidcBootstrapInFlight) {
+    if (!oidcBootstrapResolved && !hasCustomAdapterOverride && !hasExplicitOidcClientIdOverride()) {
+      await get().syncRuntimeOidcBootstrap();
+    } else if (oidcBootstrapInFlight) {
       await oidcBootstrapInFlight;
     }
     const adapter = resolveAdapter();
@@ -346,6 +361,18 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     });
   },
 
+  clearError: () => {
+    set((state) => ({
+      error: null,
+      status:
+        state.status === 'error'
+          ? state.mode === 'guest'
+            ? 'guest'
+            : 'authenticated'
+          : state.status,
+    }));
+  },
+
   setGuestDisplayName: (displayName) => {
     const adapter = resolveAdapter();
     const guest = adapter.setGuestDisplayName(displayName);
@@ -364,6 +391,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     initializeInFlight = null;
     oidcBootstrapInFlight = null;
     oidcBootstrapResolved = false;
+    hasCustomAdapterOverride = Boolean(adapterOverride);
     activeAdapter = adapterOverride ?? null;
     const guest = adapterOverride ? adapterOverride.getGuestIdentity() : getOrCreateGuestIdentity();
     set({

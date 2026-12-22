@@ -8,6 +8,7 @@ import { createAppRouter } from '@/app/router';
 import * as apiModule from '@/lib/api';
 import { createAuthAdapter } from '@/lib/auth-adapter';
 import { useAuthStore } from '@/stores/auth-store';
+import { useLibraryStore } from '@/stores/library-store';
 import { useLocaleStore } from '@/stores/locale-store';
 import { DEFAULT_USER_PREFERENCES, usePreferencesStore } from '@/stores/preferences-store';
 import { useThemeStore } from '@/stores/theme-store';
@@ -20,6 +21,7 @@ describe('HomePage & AppShell integration', () => {
     useLocaleStore.setState({ locale: 'en' });
     useThemeStore.setState({ theme: 'dark' });
     usePreferencesStore.setState({ ...DEFAULT_USER_PREFERENCES });
+    useLibraryStore.getState().resetLibraryState();
     const adapter = createAuthAdapter({ getTelegramWebApp: () => null });
     useAuthStore.getState().resetForTesting(adapter);
     vi.spyOn(apiModule, 'fetchHealth').mockResolvedValue({
@@ -192,5 +194,68 @@ describe('HomePage & AppShell integration', () => {
     await waitFor(() => {
       expect(screen.queryByTestId('guest-signin-banner')).not.toBeInTheDocument();
     });
+  });
+
+  it('supports scalable multi-game discovery: favorites shelf, list view toggle, sort, capability filter, and Ctrl+K command palette', async () => {
+    const user = userEvent.setup();
+    const router = createAppRouter(createMemoryHistory({ initialEntries: ['/'] }));
+    const queryClient = createAppQueryClient();
+
+    render(
+      <AppProviders queryClient={queryClient}>
+        <RouterProvider router={router} />
+      </AppProviders>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('game-card-snake')).toBeInTheDocument();
+    });
+
+    // Pin Snake as favorite -> Pinned favorites shelf appears immediately
+    expect(screen.queryByTestId('home-favorites-shelf')).not.toBeInTheDocument();
+    await user.click(screen.getByTestId('favorite-game-snake'));
+    expect(screen.getByTestId('home-favorites-shelf')).toBeInTheDocument();
+
+    // Filter by favorites only -> only Snake remains
+    await user.click(screen.getByTestId('catalog-cap-favoritesOnly'));
+    expect(screen.getByTestId('game-card-snake')).toBeInTheDocument();
+    expect(screen.queryByTestId('game-card-2048')).not.toBeInTheDocument();
+
+    // Unfilter favorites and switch to compact list density
+    await user.click(screen.getByTestId('catalog-cap-favoritesOnly'));
+    await user.click(screen.getByTestId('catalog-view-list'));
+    expect(screen.getByTestId('catalog-list')).toBeInTheDocument();
+
+    // Open Command Palette via topbar search trigger and filter to 2048
+    await user.click(screen.getByTestId('topbar-search-trigger'));
+    const paletteInput = await screen.findByTestId('command-palette-input');
+    await user.type(paletteInput, '2048');
+    expect(screen.getByTestId('command-palette-game-2048')).toBeInTheDocument();
+    expect(screen.queryByTestId('command-palette-game-snake')).not.toBeInTheDocument();
+  });
+
+  it('surfaces OIDC sign-in errors visibly in the top auth error banner', async () => {
+    const user = userEvent.setup();
+    const failingAdapter = createAuthAdapter({
+      getTelegramWebApp: () => null,
+      oidcSdk: {
+        fetchDiscovery: vi.fn().mockRejectedValue(new Error('OIDC discovery CORS blocked')),
+      },
+    });
+    useAuthStore.getState().resetForTesting(failingAdapter);
+
+    const router = createAppRouter(createMemoryHistory({ initialEntries: ['/'] }));
+    const queryClient = createAppQueryClient();
+
+    render(
+      <AppProviders queryClient={queryClient} authAdapter={failingAdapter}>
+        <RouterProvider router={router} />
+      </AppProviders>,
+    );
+
+    await user.click(await screen.findByTestId('sign-in-button'));
+
+    const alertBanner = await screen.findByTestId('auth-error-banner');
+    expect(alertBanner).toHaveTextContent('OIDC discovery CORS blocked');
   });
 });

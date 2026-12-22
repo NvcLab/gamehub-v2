@@ -484,5 +484,38 @@ describe('Unified AuthAdapter & AuthStore (Guest / Telegram Mini App / OIDC PKCE
       expect(useAuthStore.getState().serverProfile?.streak_freezes_left).toBe(2);
       expect(useAuthStore.getState().user?.role).toBe('moderator');
     });
+
+    it('awaits runtime /api/v1/bootstrap before handleOidcCallback even when initialize has not run yet', async () => {
+      const fetchBootstrapSpy = vi.spyOn(apiModule, 'fetchBootstrap').mockResolvedValue({
+        maintenance_mode: { enabled: false, message_en: '', message_ru: '' },
+        feature_flags: {
+          daily_enabled: true,
+          pvp_enabled: true,
+          guest_play_enabled: true,
+          social_enabled: true,
+        },
+        banner: null,
+        ads_config: { provider: 'disabled', rewarded_enabled: false },
+        oidc: {
+          issuer: 'https://id.nvclab.com',
+          client_id: 'gamehub',
+        },
+        current_season_id: 1,
+        ws_protocol_version: 1,
+      });
+
+      useAuthStore.getState().resetForTesting();
+      expect(useAuthStore.getState().getAdapterForTesting().clientId).toBe(
+        DEFAULT_IDWICK_CLIENT_ID,
+      );
+
+      // Simulate full-page load directly into /auth/callback before AuthProvider.initialize() runs.
+      await expect(
+        useAuthStore.getState().handleOidcCallback('?code=abc&state=missing-tx'),
+      ).rejects.toThrow(/missing or already consumed/i);
+
+      expect(fetchBootstrapSpy).toHaveBeenCalledTimes(1);
+      expect(useAuthStore.getState().getAdapterForTesting().clientId).toBe('gamehub');
+    });
   });
 });

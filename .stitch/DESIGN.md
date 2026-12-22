@@ -51,3 +51,10 @@ Strictly scoped to game catalog cards, Daily tiles, achievement showcase rails, 
 - **Immersive Game Stage (`/games/$slug`):** Hides main navigation completely; renders a collapsible 44px top HUD and reserves `calc(100dvh - 44px)` for the playable canvas and mobile touch tray (`touch-action: none`).
 - **PvP Room (`<RoomShell />`):** 75% playable board / 25% collapsible chat & players rail on desktop; stacked opponent strip, full-width square board, player strip, and expandable chat drawer on mobile.
 - **Admin Control Center (`/admin`):** Fixed 240px left vertical rail with 7 role-gated tabs, central data queue, and 420px right-hand isolated WASM Replay Inspector drawer.
+
+## 6. Scalable Multi-Game Discovery (50–100+ Games)
+Validated across 4 additional Stitch screens (Desktop Dark `9fda37564c19450e8a3e87a4e8d76386`, Desktop Light `a412350c25064eb8b6a246ac6c472b58`, Mobile Dark `db198b1f1089493aab4827f4056efc57`, Mobile Light `2274538a377d4bd6bd8d71db851802fc`):
+- **Global Command Palette (`Ctrl K` / `⌘K`):** Topbar search trigger opens instant bilingual (EN/RU) jump search across games, modes, tags, and hub sections.
+- **Compact Split Action Strip:** Tight above-the-fold hub header paired with a live Daily Challenge spotlight and UTC midnight countdown (`HH:MM:SS`).
+- **Personal Shelves:** Horizontal snap-scroll mobile / 4-column desktop rows for **Continue playing** and **Pinned favorites**, rendered only when populated.
+- **High-Density Catalog Browser:** Scrollable genre tabs with live monospaced counts, capability toggles (`Daily`, `Cloud saves`, `PvP`, `Solo`, `Favorites`), Sort selector (`Featured`, `Playable first`, `Recently played`, `A–Z`), Desktop `Grid` / `Compact List` density switch, and 16-item client pagination (`Show more`).
