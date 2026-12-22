@@ -427,6 +427,37 @@ export function createAuthenticatedRunsAdapter(
   };
 }
 
+export async function recordGamePlaytime(
+  slug: string,
+  deltaSec: number,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  const token = useAuthStore.getState().accessToken;
+  const clamped = Math.min(60, Math.max(1, Math.floor(deltaSec)));
+  if (!token || clamped <= 0) {
+    return false;
+  }
+
+  try {
+    const response = await fetch(
+      buildApiUrl(`/api/v1/games/${encodeURIComponent(slug)}/playtime`),
+      {
+        method: 'POST',
+        signal,
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ delta_sec: clamped }),
+      },
+    );
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function fetchDailyToday(signal?: AbortSignal): Promise<DailyTodayResponse> {
   const response = await getDailyToday({
     client: apiClient,

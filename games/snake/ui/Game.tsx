@@ -66,6 +66,11 @@ export default function SnakeGame({ sdk }: GameComponentProps) {
 
   const engineRef = useRef<SnakeEngineHandle | null>(null);
   const snapshotRef = useRef<SnakeSnapshot | null>(null);
+  const prevSnapshotRef = useRef<SnakeSnapshot | null>(null);
+  const phaseRef = useRef<RunPhase>('loading');
+  const pausedRef = useRef<boolean>(false);
+  phaseRef.current = phase;
+  pausedRef.current = paused;
   const runTokenRef = useRef<string | null>(null);
   const startedAtMsRef = useRef<number>(0);
   const elapsedPlayMsRef = useRef<number>(0);
@@ -111,12 +116,19 @@ export default function SnakeGame({ sdk }: GameComponentProps) {
       }
       const settings = sdk.settings.get<SnakeSettings>();
       const { cssWidth, cssHeight } = canvasSizeRef.current;
+      const stepMs = Math.max(1, snap.tick_interval_ms);
+      const interpAlpha =
+        phaseRef.current === 'playing' && !pausedRef.current && !snap.game_over
+          ? Math.max(0, Math.min(1, tickAccumulatorMsRef.current / stepMs))
+          : 1;
       renderSnakeBoard(canvas, cssWidth, cssHeight, snap, {
         theme: sdk.env.theme,
         colorblindPalette: sdk.env.colorblindPalette,
         reducedMotion: sdk.env.reducedMotion,
         showGrid: settings.gridLines ?? true,
         nowMs,
+        prevSnapshot: prevSnapshotRef.current,
+        interpAlpha,
       });
     },
     [sdk],
@@ -221,6 +233,7 @@ export default function SnakeGame({ sdk }: GameComponentProps) {
     const generation = runGenerationRef.current + 1;
     runGenerationRef.current = generation;
     finishDispatchedRef.current = false;
+    prevSnapshotRef.current = null;
     tickAccumulatorMsRef.current = 0;
     elapsedPlayMsRef.current = 0;
     startedAtMsRef.current = Date.now();
@@ -373,6 +386,7 @@ export default function SnakeGame({ sdk }: GameComponentProps) {
         !engine.isGameOver()
       ) {
         const prevApples = currentSnap.apples;
+        prevSnapshotRef.current = currentSnap;
         tickAccumulatorMsRef.current -= currentSnap.tick_interval_ms;
         stepsProcessed += 1;
 
