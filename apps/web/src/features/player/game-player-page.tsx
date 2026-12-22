@@ -37,6 +37,7 @@ import {
   fetchGamesCatalog,
   fetchLeaderboard,
   type RecentRunItem,
+  recordGamePlaytime,
 } from '@/lib/api';
 import {
   type CatalogGameMode,
@@ -223,6 +224,35 @@ export function GamePlayerPage({
       useLibraryStore.getState().recordRecentGame(slug, activeMode.id);
     }
   }, [activeMode.id, slug]);
+
+  // Track active playtime for authenticated players (reports 60s chunks while tab is visible & unpaused).
+  useEffect(() => {
+    const isAuthenticated = (authMode === 'oidc' || authMode === 'telegram_miniapp') && accessToken;
+    if (!slug || !isAuthenticated || moduleState !== 'ready') {
+      return;
+    }
+
+    let activeSeconds = 0;
+    const interval = window.setInterval(() => {
+      if (isPaused || (typeof document !== 'undefined' && document.visibilityState !== 'visible')) {
+        return;
+      }
+      activeSeconds += 1;
+      if (activeSeconds >= 60) {
+        const delta = activeSeconds;
+        activeSeconds = 0;
+        void recordGamePlaytime(slug, delta).then((ok) => {
+          if (ok) {
+            void useAuthStore.getState().syncServerProfile();
+          }
+        });
+      }
+    }, 1000);
+
+    return () => {
+      window.clearInterval(interval);
+    };
+  }, [accessToken, authMode, isPaused, moduleState, slug]);
 
   const { data: challengeInfo } = useQuery({
     queryKey: ['challenge-run', challenge],

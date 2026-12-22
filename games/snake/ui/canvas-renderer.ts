@@ -7,6 +7,8 @@ export interface SnakeRenderOptions {
   readonly reducedMotion: boolean;
   readonly showGrid?: boolean;
   readonly nowMs?: number;
+  readonly prevSnapshot?: SnakeSnapshot | null;
+  readonly interpAlpha?: number;
 }
 
 interface BoardPalette {
@@ -292,63 +294,82 @@ export function renderSnakeBoard(
     ctx.restore();
   }
 
-  // Smooth rounded connected emerald snake body with gradient/depth and soft tail taper
+  // Smooth 60 FPS sub-tick interpolated emerald snake body with gradient/depth and soft tail taper
   const total = snapshot.snake.length;
   const basePad = Math.max(1.5, Math.min(cellW, cellH) * 0.1);
+  const alpha = options.reducedMotion ? 1 : Math.max(0, Math.min(1, options.interpAlpha ?? 1));
+  const prevSnake = options.prevSnapshot?.snake;
+
+  const interpPos = (index: number): { readonly gx: number; readonly gy: number } => {
+    const curr = snapshot.snake[index];
+    if (!curr) {
+      return { gx: 0, gy: 0 };
+    }
+    if (alpha >= 1 || !prevSnake || prevSnake.length === 0) {
+      return { gx: curr.x, gy: curr.y };
+    }
+    const prev = prevSnake[index] ?? prevSnake[prevSnake.length - 1];
+    if (!prev) {
+      return { gx: curr.x, gy: curr.y };
+    }
+    const dx = curr.x - prev.x;
+    const dy = curr.y - prev.y;
+    // Do not streak across the board on wrap-around portal transitions
+    if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+      return { gx: curr.x, gy: curr.y };
+    }
+    return {
+      gx: prev.x + dx * alpha,
+      gy: prev.y + dy * alpha,
+    };
+  };
+
   const segRect = (index: number) => {
-    const seg = snapshot.snake[index];
+    const { gx, gy } = interpPos(index);
     const progress = total > 1 ? index / (total - 1) : 0;
     // Soft tail taper on the final ~30% of the snake
     const taperRatio = progress > 0.7 ? (progress - 0.7) / 0.3 : 0;
     const extraPad = taperRatio * Math.min(cellW, cellH) * 0.14;
     const pad = basePad + extraPad;
-    const x = offsetX + (seg?.x ?? 0) * cellW + pad;
-    const y = offsetY + (seg?.y ?? 0) * cellH + pad;
+    const x = offsetX + gx * cellW + pad;
+    const y = offsetY + gy * cellH + pad;
     const w = Math.max(3, cellW - pad * 2);
     const h = Math.max(3, cellH - pad * 2);
-    return { x, y, w, h, progress };
+    return { x, y, w, h, cx: x + w / 2, cy: y + h / 2, gx, gy, progress };
   };
 
-  // Pass 1: Connected body bridges + rounded segments (tail -> head)
+  // Pass 1: Continuous smooth body connectors + rounded segments (tail -> head)
   for (let i = total - 1; i >= 0; i -= 1) {
     const seg = snapshot.snake[i];
     if (!seg) {
       continue;
     }
     const isHead = i === 0;
-    const { x, y, w, h, progress } = segRect(i);
+    const box = segRect(i);
+    const { x, y, w, h, progress } = box;
     const segColor = isHead
       ? palette.snakeHead
       : lerpColor(palette.snakeBodyStart, palette.snakeBodyEnd, progress);
 
-    // Draw connecting bridge to the next segment (towards head) if directly adjacent
+    // Draw smooth rounded connector to the next segment (towards head) if adjacent (not across wrap portal)
     if (i > 0) {
-      const prev = snapshot.snake[i - 1];
-      if (prev && Math.abs(prev.x - seg.x) + Math.abs(prev.y - seg.y) === 1) {
-        const prevBox = segRect(i - 1);
+      const nextBox = segRect(i - 1);
+      const distCells = Math.hypot(nextBox.gx - box.gx, nextBox.gy - box.gy);
+      if (distCells <= 1.5) {
         const bridgeColor = lerpColor(
           palette.snakeBodyStart,
           palette.snakeBodyEnd,
           Math.max(0, progress - 0.5 / Math.max(1, total - 1)),
         );
-        ctx.fillStyle = bridgeColor;
-        if (prev.x !== seg.x) {
-          const bx = Math.min(x + w / 2, prevBox.x + prevBox.w / 2);
-          const bw = Math.abs(prevBox.x + prevBox.w / 2 - (x + w / 2));
-          const by = Math.max(y, prevBox.y);
-          const bh = Math.min(y + h, prevBox.y + prevBox.h) - by;
-          if (bh > 0 && bw > 0) {
-            ctx.fillRect(bx, by, bw, bh);
-          }
-        } else {
-          const by = Math.min(y + h / 2, prevBox.y + prevBox.h / 2);
-          const bh = Math.abs(prevBox.y + prevBox.h / 2 - (y + h / 2));
-          const bx = Math.max(x, prevBox.x);
-          const bw = Math.min(x + w, prevBox.x + prevBox.w) - bx;
-          if (bw > 0 && bh > 0) {
-            ctx.fillRect(bx, by, bw, bh);
-          }
-        }
+        ctx.save();
+        ctx.strokeStyle = bridgeColor;
+        ctx.lineWidth = Math.min(w, h, nextBox.w, nextBox.h);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(box.cx, box.cy);
+        ctx.lineTo(nextBox.cx, nextBox.cy);
+        ctx.stroke();
+        ctx.restore();
       }
     }
 
