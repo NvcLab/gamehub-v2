@@ -574,6 +574,12 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
   const settings = sdk.settings.get<TetrisSettings>();
   const showControlsHint = settings.showControlsHint !== false;
   const isMobile = sdk.env.device === 'mobile';
+  const mobileLayout = sdk.env.mobileControlsLayout ?? 'swipe_only';
+  const showTouchControls = isMobile && mobileLayout !== 'swipe_only';
+  const boardHeight = showTouchControls
+    ? 'min(calc(100dvh - 15.5rem), calc((100vw - 11.5rem) * 2))'
+    : 'min(calc(100dvh - 6.5rem), calc((100vw - 11.5rem) * 2))';
+  const boardWidth = `calc(${boardHeight} / 2)`;
 
   return (
     <div
@@ -581,10 +587,10 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
       data-mode={mode}
       data-phase={phase}
       data-runtime={runtimeKind}
-      className="flex h-full w-full max-w-full flex-col items-center justify-center gap-3 overflow-x-hidden px-2 py-2 sm:px-4 sm:py-3"
+      className="flex h-full w-full max-w-full flex-col items-center justify-center gap-2 overflow-hidden px-2 py-2 sm:px-3"
     >
       {/* Main Arena Row: Hold | Playfield | Next 5 */}
-      <div className="flex w-full max-w-[540px] items-start justify-center gap-2 sm:gap-4">
+      <div className="flex w-full items-start justify-center gap-2 sm:gap-4">
         {/* Hold + Telemetry Sidebar */}
         <aside
           aria-label={t('hud.hold')}
@@ -634,7 +640,10 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
         </aside>
 
         {/* Central 10x20 HiDPI Playfield */}
-        <div className="relative aspect-[1/2] w-[200px] max-w-[270px] shrink-0 overflow-hidden rounded-xl border border-violet-500/35 bg-surface shadow-xl sm:w-[260px]">
+        <div
+          style={{ width: boardWidth, height: boardHeight }}
+          className="relative shrink-0 overflow-hidden rounded-xl border border-violet-500/35 bg-surface shadow-xl"
+        >
           <HiDpiCanvas
             canvasRef={canvasRef}
             onResize={handleCanvasResize}
@@ -730,11 +739,15 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
         </aside>
       </div>
 
-      {/* Mobile Touch Controls */}
-      {isMobile && (
+      {/* Optional Mobile Touch Controls (controlled globally in Settings) */}
+      {showTouchControls && (
         <div
           data-testid="tetris-mobile-controls"
-          className="flex w-full max-w-[420px] items-center justify-between gap-3 pt-1"
+          className={
+            mobileLayout === 'dpad_left'
+              ? 'flex w-full max-w-[420px] items-center justify-between gap-3 pt-1'
+              : 'flex w-full max-w-[420px] flex-row-reverse items-center justify-between gap-3 pt-1'
+          }
         >
           <TouchDPad
             onAction={handleDPadAction}

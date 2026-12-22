@@ -73,7 +73,7 @@ describe('LeaderboardsPage (/leaderboards)', () => {
 
     // Switch to Tetris -> 40-Line Sprint (time_ms, asc)
     await user.click(screen.getByTestId('lb-game-tetris'));
-    await user.click(screen.getByTestId('lb-mode-sprint_40'));
+    await user.click(screen.getByTestId('lb-mode-sprint'));
 
     await waitFor(() => {
       expect(screen.getByTestId('lb-score-column-header')).toHaveTextContent('Best time');

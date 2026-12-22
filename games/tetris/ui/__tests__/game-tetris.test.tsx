@@ -242,6 +242,7 @@ describe('TetrisGame UI & ReplayView', () => {
         device: 'mobile',
         theme: 'light',
         colorblindPalette: 'deuteranopia',
+        mobileControlsLayout: 'dpad_right',
       },
       runs: {
         async start() {
