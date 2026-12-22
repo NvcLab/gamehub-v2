@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateWsTicketData, CreateWsTicketErrors, CreateWsTicketResponses, DeleteGameSaveData, DeleteGameSaveErrors, DeleteGameSaveResponses, GetBootstrapData, GetBootstrapErrors, GetBootstrapResponses, GetGameData, GetGameErrors, GetGameResponses, GetGameSaveData, GetGameSaveErrors, GetGameSaveResponses, GetLeaderboardData, GetLeaderboardErrors, GetLeaderboardResponses, GetMeData, GetMeErrors, GetMeResponses, GetRunData, GetRunErrors, GetRunReplayData, GetRunReplayErrors, GetRunReplayResponses, GetRunResponses, HealthCheckData, HealthCheckErrors, HealthCheckResponses, ListGamesData, ListGamesErrors, ListGamesResponses, PatchMeProfileData, PatchMeProfileErrors, PatchMeProfileResponses, PutGameSaveData, PutGameSaveErrors, PutGameSaveResponses, RecordPlaytimeData, RecordPlaytimeErrors, RecordPlaytimeResponses, StartRunData, StartRunErrors, StartRunResponses, SubmitRunData, SubmitRunErrors, SubmitRunResponses, TelegramMiniappAuthData, TelegramMiniappAuthErrors, TelegramMiniappAuthResponses } from './types.gen';
+import type { CreateWsTicketData, CreateWsTicketErrors, CreateWsTicketResponses, DeleteGameSaveData, DeleteGameSaveErrors, DeleteGameSaveResponses, GetBootstrapData, GetBootstrapErrors, GetBootstrapResponses, GetDailyArchiveData, GetDailyArchiveErrors, GetDailyArchiveResponses, GetDailyTodayData, GetDailyTodayErrors, GetDailyTodayResponses, GetGameData, GetGameErrors, GetGameResponses, GetGameSaveData, GetGameSaveErrors, GetGameSaveResponses, GetLeaderboardData, GetLeaderboardErrors, GetLeaderboardResponses, GetMeData, GetMeErrors, GetMeResponses, GetRunData, GetRunErrors, GetRunReplayData, GetRunReplayErrors, GetRunReplayResponses, GetRunResponses, GetSeasonLeaderboardData, GetSeasonLeaderboardErrors, GetSeasonLeaderboardResponses, HealthCheckData, HealthCheckErrors, HealthCheckResponses, ListGamesData, ListGamesErrors, ListGamesResponses, PatchMeProfileData, PatchMeProfileErrors, PatchMeProfileResponses, PutGameSaveData, PutGameSaveErrors, PutGameSaveResponses, RecordPlaytimeData, RecordPlaytimeErrors, RecordPlaytimeResponses, StartRunData, StartRunErrors, StartRunResponses, SubmitRunData, SubmitRunErrors, SubmitRunResponses, TelegramMiniappAuthData, TelegramMiniappAuthErrors, TelegramMiniappAuthResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -36,6 +36,19 @@ export const telegramMiniappAuth = <ThrowOnError extends boolean = false>(option
  * version).
  */
 export const getBootstrap = <ThrowOnError extends boolean = false>(options?: Options<GetBootstrapData, ThrowOnError>): RequestResult<GetBootstrapResponses, GetBootstrapErrors, ThrowOnError> => (options?.client ?? client).get<GetBootstrapResponses, GetBootstrapErrors, ThrowOnError>({ url: '/api/v1/bootstrap', ...options });
+
+/**
+ * Returns today's UTC Daily Challenges, UTC midnight reset countdown, caller's daily standing,
+ * and streak/freeze summary.
+ */
+export const getDailyToday = <ThrowOnError extends boolean = false>(options?: Options<GetDailyTodayData, ThrowOnError>): RequestResult<GetDailyTodayResponses, GetDailyTodayErrors, ThrowOnError> => (options?.client ?? client).get<GetDailyTodayResponses, GetDailyTodayErrors, ThrowOnError>({ url: '/api/v1/daily/today', ...options });
+
+/**
+ * Returns practice-only deterministic seeds for a strictly past UTC date (`date < today_utc`).
+ *
+ * Today's live seeds and future dates are rejected with `422 validation_failed`.
+ */
+export const getDailyArchive = <ThrowOnError extends boolean = false>(options: Options<GetDailyArchiveData, ThrowOnError>): RequestResult<GetDailyArchiveResponses, GetDailyArchiveErrors, ThrowOnError> => (options.client ?? client).get<GetDailyArchiveResponses, GetDailyArchiveErrors, ThrowOnError>({ url: '/api/v1/daily/{date}/archive', ...options });
 
 /**
  * Lists all enabled games ordered by featured status, sort order, and slug, with admin-disabled
@@ -91,6 +104,12 @@ export const putGameSave = <ThrowOnError extends boolean = false>(options: Optio
  * Checks liveness of `apps/api`, `PostgreSQL` 18 (`SELECT 1`), and `Valkey` 9 (`PING`).
  */
 export const healthCheck = <ThrowOnError extends boolean = false>(options?: Options<HealthCheckData, ThrowOnError>): RequestResult<HealthCheckResponses, HealthCheckErrors, ThrowOnError> => (options?.client ?? client).get<HealthCheckResponses, HealthCheckErrors, ThrowOnError>({ url: '/api/v1/health', ...options });
+
+/**
+ * Returns the global seasonal XP & level leaderboard (`lb:platform:season:{season_id}:xp`) with
+ * automatic cold-start warmup from `seasonal_xp` and optional caller standing.
+ */
+export const getSeasonLeaderboard = <ThrowOnError extends boolean = false>(options?: Options<GetSeasonLeaderboardData, ThrowOnError>): RequestResult<GetSeasonLeaderboardResponses, GetSeasonLeaderboardErrors, ThrowOnError> => (options?.client ?? client).get<GetSeasonLeaderboardResponses, GetSeasonLeaderboardErrors, ThrowOnError>({ url: '/api/v1/leaderboards/platform/season', ...options });
 
 /**
  * Returns ranked leaderboard entries for a game mode (`all_time`, `weekly`, or `daily`;

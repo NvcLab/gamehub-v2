@@ -11,10 +11,12 @@ use gamehub_api::app::{build_openapi, build_router};
 use gamehub_api::cli::{Cli, run_healthcheck};
 use gamehub_api::core::config::AppConfig;
 use gamehub_api::core::db::run_migrations;
+use gamehub_api::core::models::platform_setting_keys;
 use gamehub_api::core::state::AppState;
 use gamehub_api::core::telemetry::init_telemetry;
 use gamehub_api::modules::catalog::{PgCatalogRepository, sync_manifests_from_dir};
 use gamehub_api::modules::leaderboards::warmup_leaderboards;
+use gamehub_api::modules::progression::{GlobalSeasonConfig, warmup_seasonal_leaderboard};
 
 const PG_MAX_CONNECTIONS: u32 = 20;
 const PG_ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
@@ -89,7 +91,30 @@ async fn main() -> anyhow::Result<()> {
         .bind_addr()
         .context("failed to resolve bind socket address")?;
     let state = AppState::new(config, pg, valkey.clone(), idwick);
+    warmup_startup_leaderboards(&state).await;
 
+    let router = build_router(state);
+
+    let listener = tokio::net::TcpListener::bind(bind_addr)
+        .await
+        .with_context(|| format!("failed to bind TCP listener on {bind_addr}"))?;
+
+    tracing::info!(addr = %bind_addr, "gamehub-api listening");
+
+    axum::serve(listener, router)
+        .with_graceful_shutdown(shutdown_signal())
+        .await
+        .context("HTTP server exited with error")?;
+
+    if let Err(err) = valkey.quit().await {
+        tracing::warn!(error = %err, "failed to close Valkey connection cleanly");
+    }
+
+    tracing::info!("gamehub-api shut down cleanly");
+    Ok(())
+}
+
+async fn warmup_startup_leaderboards(state: &AppState) {
     match warmup_leaderboards(
         state.leaderboards.repo.as_ref(),
         state.leaderboards.store.as_ref(),
@@ -114,25 +139,35 @@ async fn main() -> anyhow::Result<()> {
         }
     }
 
-    let router = build_router(state);
-
-    let listener = tokio::net::TcpListener::bind(bind_addr)
-        .await
-        .with_context(|| format!("failed to bind TCP listener on {bind_addr}"))?;
-
-    tracing::info!(addr = %bind_addr, "gamehub-api listening");
-
-    axum::serve(listener, router)
-        .with_graceful_shutdown(shutdown_signal())
-        .await
-        .context("HTTP server exited with error")?;
-
-    if let Err(err) = valkey.quit().await {
-        tracing::warn!(error = %err, "failed to close Valkey connection cleanly");
+    match state.catalog_repo.get_platform_settings().await {
+        Ok(settings) => {
+            let season_cfg = GlobalSeasonConfig::from_setting(
+                settings.get(platform_setting_keys::CURRENT_GLOBAL_SEASON),
+            );
+            match warmup_seasonal_leaderboard(state, season_cfg.id).await {
+                Ok(entries) => {
+                    tracing::info!(
+                        season_id = season_cfg.id,
+                        entries,
+                        "seasonal XP leaderboard cold-start warmup complete"
+                    );
+                }
+                Err(err) => {
+                    tracing::warn!(
+                        error = %err,
+                        season_id = season_cfg.id,
+                        "seasonal XP leaderboard warmup failed; continuing startup"
+                    );
+                }
+            }
+        }
+        Err(err) => {
+            tracing::warn!(
+                error = %err,
+                "failed to load platform_settings for seasonal warmup; continuing startup"
+            );
+        }
     }
-
-    tracing::info!("gamehub-api shut down cleanly");
-    Ok(())
 }
 
 async fn shutdown_signal() {

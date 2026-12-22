@@ -13,6 +13,8 @@ const DEFAULT_DEV_IDWICK_ISSUER: &str = "https://id.nvclab.com";
 const DEFAULT_DEV_IDWICK_AUDIENCE: &str = "gamehub-dev";
 const DEFAULT_DEV_SEAT_TOKEN_SECRET: &str = "gamehub-dev-only-seat-token-key-do-not-use-in-prod";
 const MIN_PROD_SEAT_TOKEN_SECRET_LEN: usize = 32;
+const DEFAULT_DEV_DAILY_SECRET: &str = "gamehub-dev-only-daily-hmac-key-do-not-use-in-prod";
+const MIN_PROD_DAILY_SECRET_LEN: usize = 32;
 const DEFAULT_STATIC_DIR: &str = "static";
 const DEFAULT_GAMES_DIR: &str = "games";
 
@@ -77,6 +79,7 @@ pub struct AppConfig {
     pub idwick_internal_api_key: Option<SecretString>,
     pub admin_subs: Vec<String>,
     pub seat_token_secret: SecretString,
+    pub daily_secret: SecretString,
     pub telegram_bot_id: Option<String>,
     pub glitchtip_dsn: Option<String>,
     pub infisical_api_url: Option<String>,
@@ -123,6 +126,7 @@ impl fmt::Debug for AppConfig {
             )
             .field("admin_subs", &self.admin_subs)
             .field("seat_token_secret", &"[REDACTED]")
+            .field("daily_secret", &"[REDACTED]")
             .field("telegram_bot_id", &self.telegram_bot_id)
             .field(
                 "glitchtip_dsn",
@@ -162,22 +166,8 @@ impl AppConfig {
             None => AppEnv::Development,
         };
 
-        let host = get("HOST").unwrap_or_else(|| DEFAULT_HOST.to_owned());
-        host.parse::<IpAddr>()
-            .map_err(|err| ConfigError::InvalidValue {
-                var: "HOST",
-                reason: format!("invalid IP address '{host}': {err}"),
-            })?;
-
-        let port = match get("PORT") {
-            Some(raw) => raw
-                .parse::<u16>()
-                .map_err(|err| ConfigError::InvalidValue {
-                    var: "PORT",
-                    reason: format!("expected valid TCP port, got '{raw}': {err}"),
-                })?,
-            None => DEFAULT_PORT,
-        };
+        let host = parse_host(get("HOST"))?;
+        let port = parse_port(get("PORT"))?;
 
         let public_origin = match get("PUBLIC_ORIGIN") {
             Some(raw) => raw.trim_end_matches('/').to_owned(),
@@ -232,6 +222,7 @@ impl AppConfig {
             .unwrap_or_default();
 
         let seat_token_secret = parse_seat_token_secret(app_env, get("SEAT_TOKEN_SECRET"))?;
+        let daily_secret = parse_daily_secret(app_env, get("DAILY_SECRET"))?;
 
         let telegram_bot_id = get("TELEGRAM_BOT_ID");
         let glitchtip_dsn = get("GLITCHTIP_DSN_V2").or_else(|| get("GLITCHTIP_DSN"));
@@ -257,6 +248,7 @@ impl AppConfig {
             idwick_internal_api_key,
             admin_subs,
             seat_token_secret,
+            daily_secret,
             telegram_bot_id,
             glitchtip_dsn,
             infisical_api_url: kms.api_url,
@@ -346,6 +338,7 @@ impl AppConfig {
             idwick_internal_api_key: None,
             admin_subs: Vec::new(),
             seat_token_secret: SecretString::from(DEFAULT_DEV_SEAT_TOKEN_SECRET.to_owned()),
+            daily_secret: SecretString::from(DEFAULT_DEV_DAILY_SECRET.to_owned()),
             telegram_bot_id: Some("gamehub-test-bot".to_owned()),
             glitchtip_dsn: None,
             infisical_api_url: None,
@@ -360,6 +353,28 @@ struct ParsedKmsFields {
     api_url: Option<String>,
     key_id: Option<String>,
     token: Option<SecretString>,
+}
+
+fn parse_host(raw: Option<String>) -> Result<String, ConfigError> {
+    let host = raw.unwrap_or_else(|| DEFAULT_HOST.to_owned());
+    host.parse::<IpAddr>()
+        .map_err(|err| ConfigError::InvalidValue {
+            var: "HOST",
+            reason: format!("invalid IP address '{host}': {err}"),
+        })?;
+    Ok(host)
+}
+
+fn parse_port(raw: Option<String>) -> Result<u16, ConfigError> {
+    match raw {
+        Some(value) => value
+            .parse::<u16>()
+            .map_err(|err| ConfigError::InvalidValue {
+                var: "PORT",
+                reason: format!("expected valid TCP port, got '{value}': {err}"),
+            }),
+        None => Ok(DEFAULT_PORT),
+    }
 }
 
 fn parse_infisical_kms_fields(
@@ -392,22 +407,44 @@ fn parse_seat_token_secret(
     app_env: AppEnv,
     raw: Option<String>,
 ) -> Result<SecretString, ConfigError> {
+    parse_hmac_secret(
+        app_env,
+        raw,
+        "SEAT_TOKEN_SECRET",
+        DEFAULT_DEV_SEAT_TOKEN_SECRET,
+        MIN_PROD_SEAT_TOKEN_SECRET_LEN,
+    )
+}
+
+fn parse_daily_secret(app_env: AppEnv, raw: Option<String>) -> Result<SecretString, ConfigError> {
+    parse_hmac_secret(
+        app_env,
+        raw,
+        "DAILY_SECRET",
+        DEFAULT_DEV_DAILY_SECRET,
+        MIN_PROD_DAILY_SECRET_LEN,
+    )
+}
+
+fn parse_hmac_secret(
+    app_env: AppEnv,
+    raw: Option<String>,
+    var: &'static str,
+    dev_default: &str,
+    min_prod_len: usize,
+) -> Result<SecretString, ConfigError> {
     match raw {
         Some(value) => {
-            if app_env.is_production() && value.len() < MIN_PROD_SEAT_TOKEN_SECRET_LEN {
+            if app_env.is_production() && value.len() < min_prod_len {
                 return Err(ConfigError::InvalidValue {
-                    var: "SEAT_TOKEN_SECRET",
-                    reason: format!(
-                        "must be at least {MIN_PROD_SEAT_TOKEN_SECRET_LEN} characters in production"
-                    ),
+                    var,
+                    reason: format!("must be at least {min_prod_len} characters in production"),
                 });
             }
             Ok(SecretString::from(value))
         }
-        None if !app_env.is_production() => {
-            Ok(SecretString::from(DEFAULT_DEV_SEAT_TOKEN_SECRET.to_owned()))
-        }
-        None => Err(ConfigError::Missing("SEAT_TOKEN_SECRET")),
+        None if !app_env.is_production() => Ok(SecretString::from(dev_default.to_owned())),
+        None => Err(ConfigError::Missing(var)),
     }
 }
 
@@ -514,6 +551,7 @@ mod tests {
             ("VALKEY_URL", "redis://:redis-pass@valkey:6379"),
             ("IDWICK_INTERNAL_API_KEY", "top-secret-key"),
             ("SEAT_TOKEN_SECRET", "super-secret-seat-signing-key-value"),
+            ("DAILY_SECRET", "super-secret-daily-hmac-signing-key-value"),
             ("GLITCHTIP_DSN", "https://secret@glitchtip.example/1"),
             ("ADMIN_SUBS", " sub-1 , sub-2, , sub-1 "),
             ("TELEGRAM_BOT_ID", "bot-123"),
@@ -523,6 +561,7 @@ mod tests {
         assert!(!debug_str.contains("redis-pass"));
         assert!(!debug_str.contains("top-secret-key"));
         assert!(!debug_str.contains("super-secret-seat-signing-key-value"));
+        assert!(!debug_str.contains("super-secret-daily-hmac-signing-key-value"));
         assert!(!debug_str.contains("glitchtip.example"));
         assert_eq!(ok.admin_subs, vec!["sub-1", "sub-2"]);
         assert_eq!(ok.telegram_bot_id.as_deref(), Some("bot-123"));
@@ -557,6 +596,44 @@ mod tests {
             too_short,
             Err(ConfigError::InvalidValue {
                 var: "SEAT_TOKEN_SECRET",
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn requires_daily_secret_in_production() {
+        let missing = AppConfig::from_lookup(map_lookup(&[
+            ("APP_ENV", "production"),
+            ("PUBLIC_ORIGIN", "https://games.nvclab.com"),
+            ("DATABASE_URL", "postgresql://user:pass@db:5432/gamehub"),
+            ("VALKEY_URL", "redis://valkey:6379"),
+            ("IDWICK_ISSUER", "https://id.nvclab.com"),
+            ("IDWICK_AUDIENCE", "gamehub"),
+            (
+                "SEAT_TOKEN_SECRET",
+                "a-valid-32-plus-char-seat-token-signing-secret",
+            ),
+        ]));
+        assert!(matches!(missing, Err(ConfigError::Missing("DAILY_SECRET"))));
+
+        let too_short = AppConfig::from_lookup(map_lookup(&[
+            ("APP_ENV", "production"),
+            ("PUBLIC_ORIGIN", "https://games.nvclab.com"),
+            ("DATABASE_URL", "postgresql://user:pass@db:5432/gamehub"),
+            ("VALKEY_URL", "redis://valkey:6379"),
+            ("IDWICK_ISSUER", "https://id.nvclab.com"),
+            ("IDWICK_AUDIENCE", "gamehub"),
+            (
+                "SEAT_TOKEN_SECRET",
+                "a-valid-32-plus-char-seat-token-signing-secret",
+            ),
+            ("DAILY_SECRET", "too-short"),
+        ]));
+        assert!(matches!(
+            too_short,
+            Err(ConfigError::InvalidValue {
+                var: "DAILY_SECRET",
                 ..
             })
         ));

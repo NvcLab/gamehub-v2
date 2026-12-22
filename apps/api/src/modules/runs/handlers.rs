@@ -13,12 +13,16 @@ use uuid::Uuid;
 
 use crate::core::auth::{AuthPrincipal, AuthUser, OptionalAuth};
 use crate::core::error::{AppError, ErrorEnvelope};
+use crate::core::events::DomainEvent;
 use crate::core::models::UserRole;
 use crate::core::models_runs::{AnticheatStatus, MAX_REPLAY_BLOB_BYTES};
 use crate::core::state::AppState;
 use crate::modules::anticheat::{AnticheatStrategy, ValidationInput};
 use crate::modules::catalog::GameCatalogDetail;
 use crate::modules::leaderboards::RecordScoreParams;
+use crate::modules::progression::{
+    VerifiedRunXpParams, award_verified_run_xp, extract_min_score_for_xp,
+};
 use crate::modules::runs::dto::{
     PlaytimeResponse, RecordPlaytimeRequest, RunDetailResponse, StartRunRequest, StartRunResponse,
     SubmitRunRequest, SubmitRunResponse,
@@ -128,8 +132,7 @@ pub async fn start_run(
                 "Daily runs may only be started for the current UTC date",
             ));
         }
-        let daily_seed =
-            derive_daily_seed(&state.config.seat_token_secret, &game.slug, &mode.id, date)?;
+        let daily_seed = derive_daily_seed(&state.config.daily_secret, &game.slug, &mode.id, date)?;
         (daily_seed, Some(date))
     } else {
         if req.daily_date.is_some() {
@@ -218,27 +221,16 @@ pub async fn submit_run(
         .as_deref()
         .map(|bytes| Sha256::digest(bytes).to_vec());
 
-    let validation_input = ValidationInput {
-        game_slug: token_payload.game_slug.clone(),
-        mode_id: token_payload.mode_id.clone(),
-        engine_version: token_payload.engine_version,
-        seed: token_payload.seed.clone(),
-        claimed_score: req.score,
-        duration_ms: req.duration_ms,
-        is_daily: token_payload.is_daily,
-        device_type: token_payload.device_type,
+    let verdict = verify_submitted_run(
+        &state,
+        &token_payload,
+        &req,
         strategy,
-        metadata: metadata.clone(),
-        decoded_replay: None,
-        replay_log: None,
-        game_config: game.config_json.clone(),
-    };
-
-    let verdict = state
-        .runs
-        .anticheat
-        .verify_submission(validation_input, compressed_replay.clone())
-        .await?;
+        &metadata,
+        &game.config_json,
+        compressed_replay.clone(),
+    )
+    .await?;
 
     let effective_score = verdict.computed_score.unwrap_or(req.score);
 
@@ -276,6 +268,17 @@ pub async fn submit_run(
     )
     .await?;
 
+    let min_score_for_xp = extract_min_score_for_xp(&game.config_json, &mode.id);
+    let progression_summary = apply_verified_run_progression(
+        &state,
+        &persisted,
+        &user,
+        verdict.status,
+        is_new_best,
+        min_score_for_xp,
+    )
+    .await?;
+
     Ok(Json(SubmitRunResponse {
         run_id: persisted.id,
         anticheat_status: persisted.anticheat_status,
@@ -284,7 +287,138 @@ pub async fn submit_run(
         score: persisted.score,
         rank,
         total_players,
+        xp_gained: progression_summary.xp_gained,
+        eternal_level: progression_summary.eternal_level,
+        seasonal_level: progression_summary.seasonal_level,
+        new_unlocks: progression_summary.new_unlocks,
+        daily_streak: progression_summary.daily_streak,
+        freeze_consumed: progression_summary.freeze_consumed,
     }))
+}
+
+#[derive(Default)]
+struct RunProgressionSummary {
+    xp_gained: i64,
+    eternal_level: Option<i32>,
+    seasonal_level: Option<i32>,
+    new_unlocks: Vec<String>,
+    daily_streak: Option<i32>,
+    freeze_consumed: Option<bool>,
+}
+
+async fn apply_verified_run_progression(
+    state: &AppState,
+    persisted: &crate::core::models_runs::GameRunRecord,
+    user: &crate::core::models::UserRecord,
+    status: AnticheatStatus,
+    is_new_best: bool,
+    min_score_for_xp: Option<i64>,
+) -> Result<RunProgressionSummary, AppError> {
+    if status != AnticheatStatus::Verified {
+        return Ok(RunProgressionSummary::default());
+    }
+
+    let (is_daily_first_completion, streak_days, daily_streak, freeze_consumed) =
+        if persisted.is_daily {
+            let daily_date = persisted
+                .daily_date
+                .unwrap_or_else(|| persisted.created_at.date_naive());
+            let streak_outcome = state
+                .daily
+                .repo
+                .complete_daily_for_user(user.id, daily_date)
+                .await?;
+            (
+                streak_outcome.completed_first_today,
+                streak_outcome.state.daily_streak,
+                Some(streak_outcome.state.daily_streak),
+                Some(streak_outcome.freeze_consumed),
+            )
+        } else {
+            (false, user.daily_streak, None, None)
+        };
+
+    let xp_outcome = award_verified_run_xp(
+        state,
+        VerifiedRunXpParams {
+            user_id: user.id,
+            duration_ms: persisted.duration_ms,
+            score: persisted.score,
+            min_score_for_xp,
+            is_new_best,
+            is_daily_completion: is_daily_first_completion,
+            streak_days,
+            leaderboard_banned: user.leaderboard_banned,
+            now: persisted.created_at,
+        },
+    )
+    .await?;
+
+    state
+        .event_bus
+        .publish(DomainEvent::RunVerified {
+            run_id: persisted.id,
+            user_id: persisted.user_id,
+            game_slug: persisted.game_slug.clone(),
+            mode_id: persisted.mode_id.clone(),
+            season_id: persisted.season_id,
+            score: persisted.score,
+            duration_ms: persisted.duration_ms,
+            is_daily: persisted.is_daily,
+            daily_date: persisted.daily_date,
+            is_new_best,
+            metadata: persisted.metadata_json.clone(),
+        })
+        .await;
+
+    let (eternal_level, seasonal_level) = if xp_outcome.xp_gained > 0 {
+        (
+            Some(xp_outcome.new_eternal_level),
+            Some(xp_outcome.new_seasonal_level),
+        )
+    } else {
+        (None, None)
+    };
+
+    Ok(RunProgressionSummary {
+        xp_gained: xp_outcome.xp_gained,
+        eternal_level,
+        seasonal_level,
+        new_unlocks: xp_outcome.new_unlocks,
+        daily_streak,
+        freeze_consumed,
+    })
+}
+
+async fn verify_submitted_run(
+    state: &AppState,
+    token_payload: &RunTokenPayload,
+    req: &SubmitRunRequest,
+    strategy: AnticheatStrategy,
+    metadata: &Value,
+    game_config: &Value,
+    compressed_replay: Option<Vec<u8>>,
+) -> Result<crate::modules::anticheat::ValidationVerdict, AppError> {
+    let validation_input = ValidationInput {
+        game_slug: token_payload.game_slug.clone(),
+        mode_id: token_payload.mode_id.clone(),
+        engine_version: token_payload.engine_version,
+        seed: token_payload.seed.clone(),
+        claimed_score: req.score,
+        duration_ms: req.duration_ms,
+        is_daily: token_payload.is_daily,
+        device_type: token_payload.device_type,
+        strategy,
+        metadata: metadata.clone(),
+        decoded_replay: None,
+        replay_log: None,
+        game_config: game_config.clone(),
+    };
+    state
+        .runs
+        .anticheat
+        .verify_submission(validation_input, compressed_replay)
+        .await
 }
 
 async fn record_verified_run_standing(

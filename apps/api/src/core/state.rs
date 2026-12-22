@@ -17,7 +17,9 @@ use crate::core::events::DomainEventBus;
 use crate::core::kms::{KmsCipher, build_kms_cipher};
 use crate::modules::anticheat::AnticheatEngine;
 use crate::modules::catalog::{CatalogRepository, PgCatalogRepository};
+use crate::modules::daily::DailyServices;
 use crate::modules::leaderboards::LeaderboardServices;
+use crate::modules::progression::ProgressionServices;
 use crate::modules::runs::RunsServices;
 use crate::modules::saves::{PgSavesRepository, SavesRepository};
 
@@ -84,6 +86,8 @@ pub struct AppState {
     pub health_probe: Arc<dyn HealthProbe>,
     pub auth: AuthServices,
     pub catalog_repo: Arc<dyn CatalogRepository>,
+    pub daily: DailyServices,
+    pub progression: ProgressionServices,
     pub runs: RunsServices,
     pub leaderboards: LeaderboardServices,
     pub saves_repo: Arc<dyn SavesRepository>,
@@ -101,6 +105,8 @@ impl AppState {
         let auth = AuthServices::live(pg.clone(), valkey.clone(), idwick.clone());
         let catalog_repo: Arc<dyn CatalogRepository> =
             Arc::new(PgCatalogRepository::new(pg.clone()));
+        let daily = DailyServices::live(pg.clone());
+        let progression = ProgressionServices::live(pg.clone(), valkey.clone());
         let runs = RunsServices::live(pg.clone(), valkey.clone());
         let leaderboards = LeaderboardServices::live(pg.clone(), valkey.clone());
         let saves_repo: Arc<dyn SavesRepository> = Arc::new(PgSavesRepository::new(pg.clone()));
@@ -114,6 +120,8 @@ impl AppState {
             health_probe,
             auth,
             catalog_repo,
+            daily,
+            progression,
             runs,
             leaderboards,
             saves_repo,
@@ -133,6 +141,8 @@ impl AppState {
         let auth = AuthServices::live(pg.clone(), valkey.clone(), idwick.clone());
         let catalog_repo: Arc<dyn CatalogRepository> =
             Arc::new(PgCatalogRepository::new(pg.clone()));
+        let daily = DailyServices::live(pg.clone());
+        let progression = ProgressionServices::live(pg.clone(), valkey.clone());
         let runs = RunsServices::live(pg.clone(), valkey.clone());
         let leaderboards = LeaderboardServices::live(pg.clone(), valkey.clone());
         let saves_repo: Arc<dyn SavesRepository> = Arc::new(PgSavesRepository::new(pg.clone()));
@@ -146,6 +156,8 @@ impl AppState {
             health_probe,
             auth,
             catalog_repo,
+            daily,
+            progression,
             runs,
             leaderboards,
             saves_repo,
@@ -165,6 +177,20 @@ impl AppState {
     #[must_use]
     pub fn with_catalog_repo(mut self, catalog_repo: Arc<dyn CatalogRepository>) -> Self {
         self.catalog_repo = catalog_repo;
+        self
+    }
+
+    /// Replaces the [`DailyServices`] bundle (useful for deterministic router unit tests).
+    #[must_use]
+    pub fn with_daily_services(mut self, daily: DailyServices) -> Self {
+        self.daily = daily;
+        self
+    }
+
+    /// Replaces the [`ProgressionServices`] bundle (useful for deterministic router unit tests).
+    #[must_use]
+    pub fn with_progression_services(mut self, progression: ProgressionServices) -> Self {
+        self.progression = progression;
         self
     }
 

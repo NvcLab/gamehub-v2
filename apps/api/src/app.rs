@@ -29,11 +29,20 @@ use crate::modules::catalog::dto::{
 };
 use crate::modules::catalog::handlers as catalog_handlers;
 use crate::modules::catalog::manifest::ModeSortOrder;
+use crate::modules::daily::dto::{
+    DailyArchiveChallengeDto, DailyArchiveResponse, DailyChallengeItemDto, DailyStreakSummaryDto,
+    DailyTodayResponse,
+};
+use crate::modules::daily::handlers as daily_handlers;
 use crate::modules::leaderboards::dto::{
     LeaderboardDeviceFilter, LeaderboardEntryDto, LeaderboardMeDto, LeaderboardPeriod,
     LeaderboardResponse, LeaderboardScope,
 };
 use crate::modules::leaderboards::handlers as leaderboards_handlers;
+use crate::modules::progression::dto::{
+    SeasonLeaderboardEntryDto, SeasonLeaderboardMeDto, SeasonLeaderboardResponse,
+};
+use crate::modules::progression::handlers as progression_handlers;
 use crate::modules::runs::dto::{
     PlaytimeResponse, RecordPlaytimeRequest, RunDetailResponse, StartRunRequest, StartRunResponse,
     SubmitRunRequest, SubmitRunResponse,
@@ -89,6 +98,14 @@ const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self' 'wa
         LeaderboardEntryDto,
         LeaderboardMeDto,
         LeaderboardResponse,
+        SeasonLeaderboardEntryDto,
+        SeasonLeaderboardMeDto,
+        SeasonLeaderboardResponse,
+        DailyChallengeItemDto,
+        DailyStreakSummaryDto,
+        DailyTodayResponse,
+        DailyArchiveChallengeDto,
+        DailyArchiveResponse,
         PutGameSaveRequest,
         GameSaveResponse,
         DeleteGameSaveResponse,
@@ -98,7 +115,8 @@ const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self' 'wa
         (name = "auth", description = "Authentication, Telegram Mini App exchange, WebSocket tickets, and user profile"),
         (name = "catalog", description = "Public platform bootstrap and game catalog endpoints"),
         (name = "runs", description = "Solo/Daily run lifecycle, anti-cheat replay verification, and playtime tracking"),
-        (name = "leaderboards", description = "Valkey 9 ZSET O(log N) game leaderboards"),
+        (name = "daily", description = "Daily Challenge deterministic seeds, streaks, monthly freezes, and past practice archive"),
+        (name = "leaderboards", description = "Valkey 9 ZSET O(log N) game and seasonal platform leaderboards"),
         (name = "saves", description = "Cloud game saves with optimistic revision locking")
     )
 )]
@@ -119,6 +137,9 @@ fn api_openapi_router() -> OpenApiRouter<AppState> {
         .routes(routes!(runs_handlers::get_run))
         .routes(routes!(runs_handlers::get_run_replay))
         .routes(routes!(runs_handlers::record_playtime))
+        .routes(routes!(daily_handlers::get_daily_today))
+        .routes(routes!(daily_handlers::get_daily_archive))
+        .routes(routes!(progression_handlers::get_season_leaderboard))
         .routes(routes!(leaderboards_handlers::get_leaderboard))
         .routes(routes!(
             saves_handlers::get_game_save,
