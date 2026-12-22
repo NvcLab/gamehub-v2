@@ -170,16 +170,16 @@ export function AppShell() {
         data-testid="app-shell-topbar"
         className="sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur-md pt-[calc(var(--tg-safe-top)+var(--tg-content-safe-top))]"
       >
-        <div className="mx-auto flex h-12 md:h-14 w-full max-w-7xl items-center justify-between gap-2 px-3 sm:px-4 md:px-6">
+        <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-2 px-3 sm:px-4 md:px-6">
           <div className="flex items-center gap-2 sm:gap-3 lg:gap-5 min-w-0">
             <Link
               to="/"
               className="flex items-center gap-2 font-medium tracking-tight text-foreground hover:opacity-90 transition-opacity min-w-0 shrink"
             >
-              <span className="flex size-7 sm:size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-elevated text-foreground">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-elevated text-foreground">
                 <Gamepad2 className="size-4" aria-hidden="true" />
               </span>
-              <span className="truncate text-sm sm:text-base font-semibold tracking-tight">
+              <span className="truncate text-[15px] sm:text-base font-semibold tracking-tight">
                 {t('brand.name')}
               </span>
               <span className="hidden sm:inline font-mono text-xs text-muted-foreground shrink-0">
@@ -209,16 +209,16 @@ export function AppShell() {
             </nav>
           </div>
 
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
               aria-label={t('commandPalette.triggerAria')}
               data-testid="topbar-search-trigger"
-              className="inline-flex size-8 sm:h-9 sm:w-auto items-center justify-center gap-2 rounded-lg border border-border bg-canvas/80 sm:px-2.5 text-xs text-muted-foreground transition-colors hover:bg-elevated hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex size-9 sm:w-auto items-center justify-center gap-2 rounded-lg border border-border bg-canvas/80 sm:px-3 text-xs text-muted-foreground transition-colors hover:bg-elevated hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Search className="size-4 sm:size-3.5 shrink-0" aria-hidden="true" />
-              <span className="hidden lg:inline">{t('commandPalette.triggerLabel')}</span>
+              <Search className="size-4 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">{t('commandPalette.triggerLabel')}</span>
               <kbd className="kbd-keycap hidden lg:inline-flex">Ctrl K</kbd>
             </button>
 
@@ -255,20 +255,15 @@ export function AppShell() {
                 onClick={triggerSignIn}
                 disabled={authStatus === 'authenticating'}
                 data-testid="sign-in-button"
-                className="h-8 sm:h-9 px-2.5 sm:px-3 text-xs"
+                className="h-9 px-2.5 sm:px-3 text-xs"
               >
-                <LogIn className="size-3.5" aria-hidden="true" />
+                <LogIn className="size-4 sm:size-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">{t('auth.signIn')}</span>
               </Button>
             ) : null}
 
             {authUser ? (
-              <Button
-                variant="outline"
-                size="sm"
-                asChild
-                className="h-8 sm:h-9 px-2 sm:px-2.5 text-xs"
-              >
+              <Button variant="outline" size="sm" asChild className="h-9 px-2 sm:px-2.5 text-xs">
                 <Link to="/profile" aria-label={t('nav.profile')} data-testid="user-profile-chip">
                   {authUser.avatarUrl ? (
                     <img
@@ -293,7 +288,7 @@ export function AppShell() {
               </Button>
             )}
 
-            <Button variant="ghost" size="icon" asChild className="size-8 sm:size-9">
+            <Button variant="ghost" size="icon" asChild className="size-9">
               <Link to="/settings" aria-label={t('nav.settings')}>
                 <Settings className="size-4" aria-hidden="true" />
               </Link>
