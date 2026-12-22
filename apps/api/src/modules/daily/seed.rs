@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::fmt::Write as _;
 
 use chrono::{DateTime, Duration, NaiveDate, NaiveTime, Utc};
@@ -117,11 +118,27 @@ pub fn select_daily_candidates(games: &[GameRecord], daily_date: NaiveDate) -> V
             .then_with(|| a.1.mode_id.cmp(&b.1.mode_id))
     });
 
-    let mut selected: Vec<DailyCandidate> = scored
-        .into_iter()
-        .take(MAX_DAILY_CHALLENGES_PER_DAY)
-        .map(|(_, candidate)| candidate)
-        .collect();
+    // Prefer distinct games first so each enabled daily-eligible game (e.g. Snake, 2048, Tetris)
+    // appears in the daily rotation before a second mode from the same game is chosen.
+    let mut selected = Vec::with_capacity(MAX_DAILY_CHALLENGES_PER_DAY);
+    let mut seen_games = HashSet::with_capacity(MAX_DAILY_CHALLENGES_PER_DAY);
+    let mut overflow = Vec::new();
+
+    for (_, candidate) in scored {
+        if selected.len() < MAX_DAILY_CHALLENGES_PER_DAY
+            && seen_games.insert(candidate.game_slug.clone())
+        {
+            selected.push(candidate);
+        } else {
+            overflow.push(candidate);
+        }
+    }
+
+    if selected.len() < MAX_DAILY_CHALLENGES_PER_DAY {
+        let remaining = MAX_DAILY_CHALLENGES_PER_DAY - selected.len();
+        selected.extend(overflow.into_iter().take(remaining));
+    }
+
     selected.sort_by(|a, b| {
         a.game_slug
             .cmp(&b.game_slug)

@@ -1,5 +1,6 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::error::Error;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use axum::body::Body;
@@ -34,10 +35,14 @@ use gamehub_api::core::models_runs::{
     AnticheatStatus, DeviceType, GameRunRecord, UserGameStatsRecord,
 };
 use gamehub_api::core::state::AppState;
+use gamehub_api::modules::achievements::{
+    AchievementEvalContext, AchievementHookRegistry, AchievementsRepository,
+    InMemoryAchievementsRepository, evaluate_achievement, sync_achievements_from_dir,
+};
 use gamehub_api::modules::anticheat::{AnticheatEngine, ValidatorRegistry};
 use gamehub_api::modules::catalog::{
     CatalogFuture, CatalogRepository, ModeSortOrder, ParsedGameManifest, PgCatalogRepository,
-    SyncSummary,
+    SyncSummary, sync_manifests_from_dir,
 };
 use gamehub_api::modules::daily::{
     DailyArchiveResponse, DailyRepository, DailyServices, DailyTodayResponse,
@@ -263,9 +268,44 @@ impl InMemoryCatalogRepo {
 impl CatalogRepository for InMemoryCatalogRepo {
     fn sync_manifests<'a>(
         &'a self,
-        _manifests: &'a [ParsedGameManifest],
+        manifests: &'a [ParsedGameManifest],
     ) -> CatalogFuture<'a, SyncSummary> {
-        Box::pin(async { Ok(SyncSummary::default()) })
+        let items = manifests.to_vec();
+        Box::pin(async move {
+            let mut guard = self
+                .games
+                .lock()
+                .map_err(|_| AppError::internal("catalog poisoned"))?;
+            let now = Utc::now();
+            let mut summary = SyncSummary::default();
+            for item in items {
+                let existed = guard.contains_key(&item.slug);
+                guard.insert(
+                    item.slug.clone(),
+                    GameRecord {
+                        slug: item.slug,
+                        version: item.version,
+                        engine_version: item.engine_version,
+                        category: item.category,
+                        accent: item.accent,
+                        is_enabled: item.default_enabled,
+                        is_featured: false,
+                        sort_order: item.sort_order,
+                        current_season_id: 1,
+                        config_json: item.raw_json,
+                        admin_overrides_json: json!({}),
+                        updated_at: now,
+                    },
+                );
+                if existed {
+                    summary.updated += 1;
+                } else {
+                    summary.inserted += 1;
+                }
+                summary.total += 1;
+            }
+            Ok(summary)
+        })
     }
 
     fn list_enabled_games(&self) -> CatalogFuture<'_, Vec<GameRecord>> {
@@ -1470,5 +1510,226 @@ async fn live_pg18_and_valkey9_daily_progression_and_season_leaderboard()
 
     let _: () = valkey.del(&season_key).await?;
     let _ = valkey.quit().await;
+    Ok(())
+}
+
+async fn assert_wave1_achievements_synced_and_evaluatable(
+    games_dir: &std::path::Path,
+) -> Result<(), Box<dyn Error>> {
+    let ach_repo = InMemoryAchievementsRepository::new();
+    let ach_summary = sync_achievements_from_dir(games_dir, &ach_repo).await?;
+    assert_eq!(ach_summary.platform_count, 5);
+    assert!(
+        ach_summary.game_count >= 9,
+        "expected at least 9 Wave 1 game achievements, got {}",
+        ach_summary.game_count
+    );
+
+    let all_defs = ach_repo.list_definitions(None).await?;
+    let expected_ids = [
+        "snake_first_century",
+        "snake_apple_hunter",
+        "snake_hyper_reflex",
+        "tile_2048_forged",
+        "tile_2048_score_milestones",
+        "tile_2048_beyond_4096",
+        "tetris_first_tetris",
+        "tetris_line_clearer",
+        "tetris_sprint_sub60",
+    ];
+    for id in expected_ids {
+        assert!(
+            all_defs.iter().any(|def| def.id == id),
+            "missing synced achievement definition `{id}`"
+        );
+    }
+
+    let hooks = AchievementHookRegistry::new();
+    let now = Utc::now();
+    let user_id = Uuid::now_v7();
+    let eval_cases = [
+        (
+            "snake",
+            "classic",
+            520_i64,
+            json!({ "apples": 45 }),
+            vec![
+                "snake_first_century",
+                "snake_apple_hunter",
+                "snake_hyper_reflex",
+            ],
+        ),
+        (
+            "2048",
+            "classic",
+            36_000_i64,
+            json!({ "max_tile": 4096 }),
+            vec![
+                "tile_2048_forged",
+                "tile_2048_score_milestones",
+                "tile_2048_beyond_4096",
+            ],
+        ),
+        (
+            "tetris",
+            "sprint",
+            48_500_i64,
+            json!({ "lines": 40, "tetrises": 2 }),
+            vec![
+                "tetris_first_tetris",
+                "tetris_line_clearer",
+                "tetris_sprint_sub60",
+            ],
+        ),
+    ];
+
+    for (slug, mode_id, score, metadata, expected_unlocks) in eval_cases {
+        let ctx = AchievementEvalContext {
+            run_id: Uuid::now_v7(),
+            user_id,
+            game_slug: slug.to_owned(),
+            mode_id: mode_id.to_owned(),
+            season_id: 1,
+            score,
+            duration_ms: 48_500,
+            is_daily: true,
+            daily_date: Some(now.date_naive()),
+            is_new_best: true,
+            metadata,
+            occurred_at: now,
+            user_total_runs: 1,
+            user_total_xp: 0,
+            user_daily_streak: 1,
+        };
+        let unlocked: HashSet<String> = all_defs
+            .iter()
+            .filter(|def| def.game_slug.as_deref() == Some(slug))
+            .filter_map(|def| evaluate_achievement(def, &ctx, None, &hooks))
+            .filter(|delta| delta.newly_unlocked)
+            .map(|delta| delta.achievement_id)
+            .collect();
+        for expected_id in expected_unlocks {
+            assert!(
+                unlocked.contains(expected_id),
+                "expected `{expected_id}` to unlock for {slug}:{mode_id}"
+            );
+        }
+    }
+    Ok(())
+}
+
+async fn assert_wave1_daily_archive_rotation(
+    harness: &TestHarness,
+    today: NaiveDate,
+) -> Result<(), Box<dyn Error>> {
+    let mut observed_pairs = HashSet::new();
+    for offset in 1..=14_i64 {
+        let past_date = today - Duration::days(offset);
+        let path = format!("/api/v1/daily/{}/archive", past_date.format("%Y-%m-%d"));
+        let (status, _, bytes) = send_json(&harness.router, Method::GET, &path, None, None).await?;
+        assert_eq!(status, StatusCode::OK);
+        let archive: DailyArchiveResponse = serde_json::from_slice(&bytes)?;
+        assert_eq!(archive.date, past_date);
+        assert!(archive.is_practice);
+        assert_eq!(archive.challenges.len(), 3);
+
+        let slugs: HashSet<&str> = archive
+            .challenges
+            .iter()
+            .map(|c| c.game_slug.as_str())
+            .collect();
+        assert_eq!(
+            slugs,
+            HashSet::from(["2048", "snake", "tetris"]),
+            "archive for {past_date} must include all 3 distinct Wave 1 games"
+        );
+
+        for challenge in &archive.challenges {
+            let expected_seed = derive_daily_seed(
+                &harness.daily_secret,
+                past_date,
+                &challenge.game_slug,
+                &challenge.mode_id,
+            )?;
+            assert_eq!(challenge.seed, expected_seed);
+            observed_pairs.insert((challenge.game_slug.clone(), challenge.mode_id.clone()));
+        }
+    }
+
+    assert!(
+        observed_pairs.len() > 3,
+        "expected daily rotation to vary modes across dates, saw only {observed_pairs:?}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn wave1_games_sync_achievements_and_schedule_three_distinct_daily_games()
+-> Result<(), Box<dyn Error>> {
+    let games_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../games");
+    let harness = build_harness(false)?;
+
+    let catalog_summary =
+        sync_manifests_from_dir(&games_dir, harness.catalog_repo.as_ref()).await?;
+    assert!(
+        catalog_summary.total >= 3,
+        "expected at least 3 Wave 1 games, got {}",
+        catalog_summary.total
+    );
+
+    let enabled_games = harness.catalog_repo.list_enabled_games().await?;
+    let enabled_slugs: HashSet<&str> = enabled_games.iter().map(|g| g.slug.as_str()).collect();
+    assert!(enabled_slugs.contains("snake"));
+    assert!(enabled_slugs.contains("2048"));
+    assert!(enabled_slugs.contains("tetris"));
+
+    assert_wave1_achievements_synced_and_evaluatable(&games_dir).await?;
+
+    let (status_a, _, bytes_a) = send_json(
+        &harness.router,
+        Method::GET,
+        "/api/v1/daily/today",
+        None,
+        None,
+    )
+    .await?;
+    assert_eq!(status_a, StatusCode::OK);
+    let today_a: DailyTodayResponse = serde_json::from_slice(&bytes_a)?;
+    assert_eq!(today_a.challenges.len(), 3);
+
+    let today_slugs: HashSet<&str> = today_a
+        .challenges
+        .iter()
+        .map(|c| c.game_slug.as_str())
+        .collect();
+    assert_eq!(
+        today_slugs,
+        HashSet::from(["2048", "snake", "tetris"]),
+        "today's daily rotation must feature all 3 distinct Wave 1 games"
+    );
+
+    for challenge in &today_a.challenges {
+        let expected_seed = derive_daily_seed(
+            &harness.daily_secret,
+            today_a.date,
+            &challenge.game_slug,
+            &challenge.mode_id,
+        )?;
+        assert_eq!(challenge.seed, expected_seed);
+    }
+
+    let (status_b, _, bytes_b) = send_json(
+        &harness.router,
+        Method::GET,
+        "/api/v1/daily/today",
+        None,
+        None,
+    )
+    .await?;
+    assert_eq!(status_b, StatusCode::OK);
+    let today_b: DailyTodayResponse = serde_json::from_slice(&bytes_b)?;
+    assert_eq!(today_a.challenges, today_b.challenges);
+
+    assert_wave1_daily_archive_rotation(&harness, today_a.date).await?;
     Ok(())
 }

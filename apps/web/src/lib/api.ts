@@ -516,6 +516,70 @@ export async function markNotificationsAsRead(
   throw new Error('Failed to mark notifications as read');
 }
 
+export type ReplayFetchErrorCode = 'daily_locked' | 'not_found' | 'network';
+
+export class ReplayFetchError extends Error {
+  public readonly code: ReplayFetchErrorCode;
+  public readonly status: number;
+  public readonly availableAt: string | null;
+
+  constructor(
+    code: ReplayFetchErrorCode,
+    status: number,
+    message: string,
+    availableAt: string | null = null,
+  ) {
+    super(message);
+    this.name = 'ReplayFetchError';
+    this.code = code;
+    this.status = status;
+    this.availableAt = availableAt;
+  }
+}
+
+export async function fetchRunReplay(runId: string, signal?: AbortSignal): Promise<Uint8Array> {
+  const response = await fetch(buildApiUrl(`/api/v1/runs/${encodeURIComponent(runId)}/replay`), {
+    method: 'GET',
+    signal,
+    headers: {
+      Accept: 'application/octet-stream, application/json',
+      ...buildAuthHeaders(),
+    },
+  });
+
+  if (!response.ok) {
+    let availableAt: string | null = null;
+    let message = `Replay unavailable (${response.status})`;
+    try {
+      const body = (await response.json()) as {
+        readonly error?: {
+          readonly message?: string;
+          readonly details?: { readonly available_at?: string };
+        };
+      };
+      if (typeof body.error?.message === 'string' && body.error.message.length > 0) {
+        message = body.error.message;
+      }
+      if (typeof body.error?.details?.available_at === 'string') {
+        availableAt = body.error.details.available_at;
+      }
+    } catch {
+      // Response body may not be JSON; keep default message.
+    }
+
+    if (response.status === 403) {
+      throw new ReplayFetchError('daily_locked', response.status, message, availableAt);
+    }
+    if (response.status === 404) {
+      throw new ReplayFetchError('not_found', response.status, message);
+    }
+    throw new ReplayFetchError('network', response.status, message);
+  }
+
+  const buffer = await response.arrayBuffer();
+  return new Uint8Array(buffer);
+}
+
 export async function fetchSeasonLeaderboard(
   options?: { readonly limit?: number; readonly season?: number },
   signal?: AbortSignal,
