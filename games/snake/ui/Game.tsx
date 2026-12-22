@@ -458,13 +458,18 @@ export default function SnakeGame({ sdk }: GameComponentProps) {
   const settings = sdk.settings.get<SnakeSettings>();
   const showHint = settings.showControlsHint ?? true;
   const isMobile = sdk.env.device === 'mobile';
+  const mobileLayout = sdk.env.mobileControlsLayout ?? 'swipe_only';
+  const showTouchControls = isMobile && mobileLayout !== 'swipe_only';
+  const boardDimension = showTouchControls
+    ? 'min(calc(100vw - 1rem), calc(100dvh - 15.5rem))'
+    : 'min(calc(100vw - 1rem), calc(100dvh - 6.5rem))';
 
   return (
     <div
       data-testid="snake-game-root"
       data-snake-mode={mode}
       data-snake-runtime={runtimeKind}
-      className="flex h-full w-full max-w-full flex-col items-center justify-center gap-3 overflow-x-hidden px-3 py-2 sm:px-4"
+      className="flex h-full w-full max-w-full flex-col items-center justify-center gap-2 overflow-hidden px-2 py-2 sm:px-3"
     >
       {/* Square responsive HiDPI Canvas arena with touch swipe gestures */}
       <div
@@ -474,8 +479,8 @@ export default function SnakeGame({ sdk }: GameComponentProps) {
         onPointerCancel={() => {
           swipeOriginRef.current = null;
         }}
-        style={{ touchAction: 'none' }}
-        className="relative aspect-square w-full max-w-[min(86vw,520px)] max-h-[min(62dvh,520px)] overflow-hidden rounded-2xl border border-border bg-surface shadow-xl"
+        style={{ touchAction: 'none', width: boardDimension, height: boardDimension }}
+        className="relative shrink-0 overflow-hidden rounded-2xl border border-border bg-surface shadow-xl"
       >
         <HiDpiCanvas
           canvasRef={canvasRef}
@@ -519,7 +524,10 @@ export default function SnakeGame({ sdk }: GameComponentProps) {
       </div>
 
       {/* Compact runtime / hint bar */}
-      <div className="flex w-full max-w-[520px] flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+      <div
+        style={{ width: boardDimension }}
+        className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
+      >
         {showHint ? (
           <span className="truncate">
             {isMobile ? t('controls.hintMobile') : t('controls.hintDesktop')}
@@ -533,9 +541,15 @@ export default function SnakeGame({ sdk }: GameComponentProps) {
         </span>
       </div>
 
-      {/* Touch D-Pad rendered on mobile viewports */}
-      {isMobile && (
-        <div data-testid="snake-mobile-dpad" className="pt-1">
+      {/* Optional Touch D-Pad rendered on mobile only when enabled in Settings */}
+      {showTouchControls && (
+        <div
+          data-testid="snake-mobile-dpad"
+          style={{ width: boardDimension }}
+          className={
+            mobileLayout === 'dpad_left' ? 'flex justify-start pt-1' : 'flex justify-end pt-1'
+          }
+        >
           <TouchDPad
             onAction={handleDPadAction}
             haptics={sdk.haptics}

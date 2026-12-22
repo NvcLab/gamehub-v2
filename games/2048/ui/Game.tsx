@@ -513,15 +513,20 @@ export default function Game2048({ sdk }: GameComponentProps) {
   const settings = sdk.settings.get<Game2048Settings>();
   const showHint = settings.showControlsHint ?? true;
   const isMobile = sdk.env.device === 'mobile';
+  const mobileLayout = sdk.env.mobileControlsLayout ?? 'swipe_only';
+  const showTouchControls = isMobile && mobileLayout !== 'swipe_only';
+  const boardDimension = showTouchControls
+    ? 'min(calc(100vw - 1rem), calc(100dvh - 17.5rem))'
+    : 'min(calc(100vw - 1rem), calc(100dvh - 9.25rem))';
 
   return (
     <div
       data-testid="game-2048-root"
       data-game-mode={mode}
-      className="flex h-full w-full max-w-full flex-col items-center justify-center gap-3 overflow-x-hidden px-3 py-2 sm:px-4"
+      className="flex h-full w-full max-w-full flex-col items-center justify-center gap-2 overflow-hidden px-2 py-2 sm:px-3"
     >
       {/* Compact score & mode strip anchored with 2048 Amber rail */}
-      <div className="flex w-full max-w-[min(90vw,480px)] items-center justify-between gap-2">
+      <div style={{ width: boardDimension }} className="flex items-center justify-between gap-2">
         <div
           style={{ borderLeftColor: surface.accentBg }}
           className="flex items-center gap-2 rounded-lg border border-border border-l-[3px] bg-surface px-3 py-1.5"
@@ -575,8 +580,8 @@ export default function Game2048({ sdk }: GameComponentProps) {
         onPointerCancel={() => {
           swipeOriginRef.current = null;
         }}
-        style={{ touchAction: 'none' }}
-        className="relative aspect-square w-full max-w-[min(90vw,480px)] max-h-[min(64dvh,480px)]"
+        style={{ touchAction: 'none', width: boardDimension, height: boardDimension }}
+        className="relative shrink-0"
       >
         {snapshot ? (
           <Board2048
@@ -648,14 +653,23 @@ export default function Game2048({ sdk }: GameComponentProps) {
 
       {/* Controls hint */}
       {showHint && (
-        <p className="w-full max-w-[min(90vw,480px)] truncate text-center text-xs text-muted-foreground">
+        <p
+          style={{ width: boardDimension }}
+          className="truncate text-center text-xs text-muted-foreground"
+        >
           {isMobile ? t('controls.hintMobile') : t('controls.hintDesktop')}
         </p>
       )}
 
-      {/* Touch D-Pad rendered on mobile viewports */}
-      {isMobile && (
-        <div data-testid="game-2048-mobile-dpad" className="pt-1">
+      {/* Optional Touch D-Pad rendered on mobile only when enabled in Settings */}
+      {showTouchControls && (
+        <div
+          data-testid="game-2048-mobile-dpad"
+          style={{ width: boardDimension }}
+          className={
+            mobileLayout === 'dpad_left' ? 'flex justify-start pt-1' : 'flex justify-end pt-1'
+          }
+        >
           <TouchDPad
             onAction={handleDPadAction}
             haptics={sdk.haptics}

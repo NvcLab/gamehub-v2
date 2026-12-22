@@ -283,6 +283,75 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       return initializeInFlight;
     }
 
+    const existingSession = adapter.getSession();
+    if (existingSession?.mode === 'oidc') {
+      const freshAccessToken = adapter.getAccessToken();
+      if (freshAccessToken) {
+        applyLocaleFromIdentity(existingSession.user.locale);
+        set({
+          mode: 'oidc',
+          status: 'authenticated',
+          accessToken: freshAccessToken,
+          user: existingSession.user,
+          serverProfile: null,
+          guest,
+          error: null,
+          initialized: true,
+        });
+        if (!adapterOverride && !hasExplicitOidcClientIdOverride()) {
+          void get().syncRuntimeOidcBootstrap();
+        }
+        return;
+      }
+
+      // Expired access token with a refresh token: attempt silent refresh on boot.
+      if (existingSession.refreshToken) {
+        set({
+          status: 'initializing',
+          guest,
+          error: null,
+        });
+        initializeInFlight = (async () => {
+          try {
+            if (!adapterOverride && !hasExplicitOidcClientIdOverride()) {
+              await get().syncRuntimeOidcBootstrap();
+            }
+            const refreshed = await adapter.refreshAccessToken();
+            const restored = adapter.getSession();
+            if (refreshed && restored) {
+              applyLocaleFromIdentity(restored.user.locale);
+              set({
+                mode: 'oidc',
+                status: 'authenticated',
+                accessToken: refreshed,
+                user: restored.user,
+                serverProfile: null,
+                guest,
+                error: null,
+                initialized: true,
+              });
+              return;
+            }
+          } catch {
+            // Fall through to guest mode when refresh fails.
+          } finally {
+            initializeInFlight = null;
+          }
+          set({
+            mode: 'guest',
+            status: 'guest',
+            accessToken: null,
+            user: null,
+            serverProfile: null,
+            guest,
+            error: null,
+            initialized: true,
+          });
+        })();
+        return initializeInFlight;
+      }
+    }
+
     set({
       mode: 'guest',
       status: 'guest',

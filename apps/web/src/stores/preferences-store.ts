@@ -85,7 +85,7 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   reducedMotion: false,
   highContrast: false,
   colorblindPalette: 'default',
-  mobileControlsLayout: 'dpad_right',
+  mobileControlsLayout: 'swipe_only',
   keyBindings: cloneDefaultKeyBindings(),
   favoriteGames: [],
   privacy: { ...DEFAULT_PRIVACY_PREFERENCES },

@@ -3,6 +3,7 @@ export type GameLocale = 'en' | 'ru';
 export type GameTheme = 'dark' | 'light';
 export type GameDevice = 'desktop' | 'mobile';
 export type ColorblindPalette = 'none' | 'protanopia' | 'deuteranopia' | 'tritanopia';
+export type MobileControlsLayout = 'dpad_right' | 'dpad_left' | 'swipe_only';
 
 export const GAME_ACTIONS = [
   'up',
@@ -44,6 +45,7 @@ export interface GameEnv {
   readonly isFullscreen: boolean;
   readonly reducedMotion: boolean;
   readonly colorblindPalette: ColorblindPalette;
+  readonly mobileControlsLayout?: MobileControlsLayout;
   readonly daily: DailyContext | null;
   readonly challenge: ChallengeContext | null;
   readonly initialRoomCode: string | null;

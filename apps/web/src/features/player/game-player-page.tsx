@@ -153,6 +153,7 @@ export function GamePlayerPage({
   const hapticsEnabled = usePreferencesStore((state) => state.hapticsEnabled);
   const reducedMotion = usePreferencesStore((state) => state.reducedMotion);
   const colorblindPalette = usePreferencesStore((state) => state.colorblindPalette);
+  const mobileControlsLayout = usePreferencesStore((state) => state.mobileControlsLayout);
   const keyBindings = usePreferencesStore((state) => state.keyBindings);
   const setAudioMuted = usePreferencesStore((state) => state.setAudioMuted);
   const toggleAudioMuted = usePreferencesStore((state) => state.toggleAudioMuted);
@@ -431,6 +432,7 @@ export function GamePlayerPage({
         isFullscreen: Boolean(typeof document !== 'undefined' && document.fullscreenElement),
         reducedMotion,
         colorblindPalette: toSdkColorblindPalette(colorblindPalette),
+        mobileControlsLayout,
         challenge: challengeContext,
       },
       auth: {
@@ -518,6 +520,7 @@ export function GamePlayerPage({
     colorblindPalette,
     locale,
     login,
+    mobileControlsLayout,
     reducedMotion,
     resolvedTheme,
     runsOverride,

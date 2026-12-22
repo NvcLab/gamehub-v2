@@ -189,6 +189,7 @@ export function createGameSdkRuntime(options: CreateGameSdkRuntimeOptions): Game
     isFullscreen: options.env?.isFullscreen ?? false,
     reducedMotion: options.env?.reducedMotion ?? false,
     colorblindPalette: options.env?.colorblindPalette ?? 'none',
+    mobileControlsLayout: options.env?.mobileControlsLayout ?? 'swipe_only',
     daily: options.env?.daily ?? null,
     challenge: options.env?.challenge ?? null,
     initialRoomCode: options.env?.initialRoomCode ?? null,
