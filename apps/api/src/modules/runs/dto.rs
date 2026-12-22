@@ -5,6 +5,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::core::models_runs::{AnticheatStatus, DeviceType, GameRunRecord, UserGameStatsRecord};
+use crate::modules::achievements::dto::UnlockedAchievementDto;
 
 /// Request body for `POST /api/v1/runs/start`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -68,6 +69,8 @@ pub struct SubmitRunResponse {
     pub daily_streak: Option<i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub freeze_consumed: Option<bool>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unlocked_achievements: Vec<UnlockedAchievementDto>,
 }
 
 /// Public run details returned by `GET /api/v1/runs/{run_id}`.

@@ -5,6 +5,75 @@ export type ClientOptions = {
 };
 
 /**
+ * Public or caller-enriched achievement catalog entry returned by `GET /api/v1/achievements`.
+ */
+export type AchievementItemDto = {
+    game_slug?: string | null;
+    icon: string;
+    id: string;
+    /**
+     * `true` when `kind == "secret"` and the caller has not unlocked this achievement yet.
+     */
+    is_hidden: boolean;
+    is_secret: boolean;
+    kind: AchievementKind;
+    locales: AchievementLocalesDto;
+    progress_value: number;
+    /**
+     * Percentage (`0.0..=100.0`) of active players who have unlocked this achievement.
+     */
+    rarity_percent: number;
+    /**
+     * Declarative unlock rule; strictly omitted when `is_hidden == true`.
+     */
+    rule?: unknown;
+    tier_unlocked: number;
+    tiers?: Array<AchievementTierDto>;
+    unlocked: boolean;
+    unlocked_at?: string | null;
+    xp_reward: number;
+};
+
+/**
+ * Achievement progression style stored as the `PostgreSQL` `achievement_kind` enum.
+ */
+export type AchievementKind = 'one_shot' | 'tiered' | 'secret';
+
+/**
+ * Localized title and description for one language.
+ */
+export type AchievementLocaleDto = {
+    description: string;
+    title: string;
+};
+
+/**
+ * Bilingual EN/RU strings for an achievement.
+ */
+export type AchievementLocalesDto = {
+    en: AchievementLocaleDto;
+    ru: AchievementLocaleDto;
+};
+
+/**
+ * Tier target and reward metadata exposed for `tiered` achievements.
+ */
+export type AchievementTierDto = {
+    target: number;
+    tier: number;
+    xp_reward: number;
+};
+
+/**
+ * Response payload for `GET /api/v1/achievements`.
+ */
+export type AchievementsListResponse = {
+    items: Array<AchievementItemDto>;
+    total: number;
+    unlocked_count: number;
+};
+
+/**
  * Server-side anti-cheat verdict stored as the `PostgreSQL` `anticheat_status` enum.
  */
 export type AnticheatStatus = 'verified' | 'flagged' | 'rejected';
@@ -302,6 +371,28 @@ export type MaintenanceModeStatus = {
 };
 
 /**
+ * Request body for `POST /api/v1/notifications/read`.
+ */
+export type MarkNotificationsReadRequest = {
+    /**
+     * When `true`, marks all unread notifications for the caller as read.
+     */
+    all?: boolean;
+    /**
+     * Explicit notification UUIDs to mark as read.
+     */
+    ids?: Array<string> | null;
+};
+
+/**
+ * Response body for `POST /api/v1/notifications/read`.
+ */
+export type MarkNotificationsReadResponse = {
+    marked_read: number;
+    unread_count: number;
+};
+
+/**
  * Response payload returned by `GET /api/v1/me` and `PATCH /api/v1/me/profile`.
  */
 export type MeResponse = {
@@ -325,6 +416,30 @@ export type MeResponse = {
  * Leaderboard score ordering direction declared by a game mode in `game.json`.
  */
 export type ModeSortOrder = 'asc' | 'desc';
+
+/**
+ * Single notification row returned by `GET /api/v1/notifications`.
+ */
+export type NotificationItemDto = {
+    created_at: string;
+    id: string;
+    kind: NotificationKind;
+    payload: unknown;
+    read_at?: string | null;
+};
+
+/**
+ * Notification category stored as the `PostgreSQL` `notification_kind` enum.
+ */
+export type NotificationKind = 'invite' | 'friend_request' | 'achievement' | 'challenge' | 'announcement';
+
+/**
+ * Response payload for `GET /api/v1/notifications`.
+ */
+export type NotificationsListResponse = {
+    items: Array<NotificationItemDto>;
+    unread_count: number;
+};
 
 /**
  * Response body returned by `POST /api/v1/games/{slug}/playtime`.
@@ -509,6 +624,7 @@ export type SubmitRunResponse = {
     score: number;
     seasonal_level?: number | null;
     total_players?: number | null;
+    unlocked_achievements?: Array<UnlockedAchievementDto>;
     xp_gained?: number;
 };
 
@@ -545,6 +661,17 @@ export type TelegramMiniAppAuthResponse = {
 };
 
 /**
+ * Summary of an achievement newly unlocked or tiered up during a verified run.
+ */
+export type UnlockedAchievementDto = {
+    achievement_id: string;
+    icon: string;
+    tier: number;
+    unlock_item_id?: string | null;
+    xp_reward: number;
+};
+
+/**
  * Platform-wide RBAC role stored as the `PostgreSQL` `user_role` enum.
  */
 export type UserRole = 'user' | 'moderator' | 'admin';
@@ -562,6 +689,36 @@ export type WsTicketResponse = {
      */
     ticket: string;
 };
+
+export type ListAchievementsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Optional game slug filter (`snake`, `2048`, etc.). Omit to return all platform and game achievements.
+         */
+        game_slug?: string;
+    };
+    url: '/api/v1/achievements';
+};
+
+export type ListAchievementsErrors = {
+    /**
+     * Invalid query parameters
+     */
+    422: ErrorEnvelope;
+};
+
+export type ListAchievementsError = ListAchievementsErrors[keyof ListAchievementsErrors];
+
+export type ListAchievementsResponses = {
+    /**
+     * Achievements catalog with rarity and optional caller progress
+     */
+    200: AchievementsListResponse;
+};
+
+export type ListAchievementsResponse = ListAchievementsResponses[keyof ListAchievementsResponses];
 
 export type TelegramMiniappAuthData = {
     body: TelegramMiniAppAuthRequest;
@@ -1097,6 +1254,81 @@ export type PatchMeProfileResponses = {
 };
 
 export type PatchMeProfileResponse = PatchMeProfileResponses[keyof PatchMeProfileResponses];
+
+export type ListNotificationsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Maximum number of notifications to return (`1..=100`, default `50`).
+         */
+        limit?: number;
+        /**
+         * When `true`, returns only unread notifications (`read_at IS NULL`).
+         */
+        unread_only?: boolean;
+    };
+    url: '/api/v1/notifications';
+};
+
+export type ListNotificationsErrors = {
+    /**
+     * Missing or invalid Bearer token
+     */
+    401: ErrorEnvelope;
+    /**
+     * Account is banned
+     */
+    403: ErrorEnvelope;
+    /**
+     * Invalid query parameters
+     */
+    422: ErrorEnvelope;
+};
+
+export type ListNotificationsError = ListNotificationsErrors[keyof ListNotificationsErrors];
+
+export type ListNotificationsResponses = {
+    /**
+     * User notifications and unread count
+     */
+    200: NotificationsListResponse;
+};
+
+export type ListNotificationsResponse = ListNotificationsResponses[keyof ListNotificationsResponses];
+
+export type MarkNotificationsReadData = {
+    body: MarkNotificationsReadRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/notifications/read';
+};
+
+export type MarkNotificationsReadErrors = {
+    /**
+     * Missing or invalid Bearer token
+     */
+    401: ErrorEnvelope;
+    /**
+     * Account is banned
+     */
+    403: ErrorEnvelope;
+    /**
+     * Neither `all: true` nor a non-empty `ids` list was provided
+     */
+    422: ErrorEnvelope;
+};
+
+export type MarkNotificationsReadError = MarkNotificationsReadErrors[keyof MarkNotificationsReadErrors];
+
+export type MarkNotificationsReadResponses = {
+    /**
+     * Notifications marked as read
+     */
+    200: MarkNotificationsReadResponse;
+};
+
+export type MarkNotificationsReadResponse2 = MarkNotificationsReadResponses[keyof MarkNotificationsReadResponses];
 
 export type StartRunData = {
     body: StartRunRequest;

@@ -15,6 +15,7 @@ use crate::core::config::AppConfig;
 use crate::core::error::AppError;
 use crate::core::events::DomainEventBus;
 use crate::core::kms::{KmsCipher, build_kms_cipher};
+use crate::modules::achievements::AchievementsServices;
 use crate::modules::anticheat::AnticheatEngine;
 use crate::modules::catalog::{CatalogRepository, PgCatalogRepository};
 use crate::modules::daily::DailyServices;
@@ -88,11 +89,13 @@ pub struct AppState {
     pub catalog_repo: Arc<dyn CatalogRepository>,
     pub daily: DailyServices,
     pub progression: ProgressionServices,
+    pub achievements: AchievementsServices,
     pub runs: RunsServices,
     pub leaderboards: LeaderboardServices,
     pub saves_repo: Arc<dyn SavesRepository>,
     pub kms: Arc<dyn KmsCipher>,
     pub event_bus: Arc<DomainEventBus>,
+    achievements_overridden: bool,
 }
 
 impl AppState {
@@ -107,6 +110,7 @@ impl AppState {
             Arc::new(PgCatalogRepository::new(pg.clone()));
         let daily = DailyServices::live(pg.clone());
         let progression = ProgressionServices::live(pg.clone(), valkey.clone());
+        let achievements = AchievementsServices::live(pg.clone(), valkey.clone());
         let runs = RunsServices::live(pg.clone(), valkey.clone());
         let leaderboards = LeaderboardServices::live(pg.clone(), valkey.clone());
         let saves_repo: Arc<dyn SavesRepository> = Arc::new(PgSavesRepository::new(pg.clone()));
@@ -122,11 +126,13 @@ impl AppState {
             catalog_repo,
             daily,
             progression,
+            achievements,
             runs,
             leaderboards,
             saves_repo,
             kms,
             event_bus,
+            achievements_overridden: false,
         }
     }
 
@@ -143,6 +149,7 @@ impl AppState {
             Arc::new(PgCatalogRepository::new(pg.clone()));
         let daily = DailyServices::live(pg.clone());
         let progression = ProgressionServices::live(pg.clone(), valkey.clone());
+        let achievements = AchievementsServices::live(pg.clone(), valkey.clone());
         let runs = RunsServices::live(pg.clone(), valkey.clone());
         let leaderboards = LeaderboardServices::live(pg.clone(), valkey.clone());
         let saves_repo: Arc<dyn SavesRepository> = Arc::new(PgSavesRepository::new(pg.clone()));
@@ -158,11 +165,13 @@ impl AppState {
             catalog_repo,
             daily,
             progression,
+            achievements,
             runs,
             leaderboards,
             saves_repo,
             kms,
             event_bus,
+            achievements_overridden: false,
         }
     }
 
@@ -188,9 +197,24 @@ impl AppState {
     }
 
     /// Replaces the [`ProgressionServices`] bundle (useful for deterministic router unit tests).
+    ///
+    /// When [`Self::with_achievements_services`] has not been called, also switches `achievements`
+    /// to an empty in-memory store so unit tests with a lazy `PgPool` do not attempt live DB reads
+    /// during `POST /api/v1/runs/submit`.
     #[must_use]
     pub fn with_progression_services(mut self, progression: ProgressionServices) -> Self {
         self.progression = progression;
+        if !self.achievements_overridden {
+            self.achievements = AchievementsServices::in_memory();
+        }
+        self
+    }
+
+    /// Replaces the [`AchievementsServices`] bundle (useful for deterministic router unit tests).
+    #[must_use]
+    pub fn with_achievements_services(mut self, achievements: AchievementsServices) -> Self {
+        self.achievements = achievements;
+        self.achievements_overridden = true;
         self
     }
 

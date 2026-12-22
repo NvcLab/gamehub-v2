@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateWsTicketData, CreateWsTicketErrors, CreateWsTicketResponses, DeleteGameSaveData, DeleteGameSaveErrors, DeleteGameSaveResponses, GetBootstrapData, GetBootstrapErrors, GetBootstrapResponses, GetDailyArchiveData, GetDailyArchiveErrors, GetDailyArchiveResponses, GetDailyTodayData, GetDailyTodayErrors, GetDailyTodayResponses, GetGameData, GetGameErrors, GetGameResponses, GetGameSaveData, GetGameSaveErrors, GetGameSaveResponses, GetLeaderboardData, GetLeaderboardErrors, GetLeaderboardResponses, GetMeData, GetMeErrors, GetMeResponses, GetRunData, GetRunErrors, GetRunReplayData, GetRunReplayErrors, GetRunReplayResponses, GetRunResponses, GetSeasonLeaderboardData, GetSeasonLeaderboardErrors, GetSeasonLeaderboardResponses, HealthCheckData, HealthCheckErrors, HealthCheckResponses, ListGamesData, ListGamesErrors, ListGamesResponses, PatchMeProfileData, PatchMeProfileErrors, PatchMeProfileResponses, PutGameSaveData, PutGameSaveErrors, PutGameSaveResponses, RecordPlaytimeData, RecordPlaytimeErrors, RecordPlaytimeResponses, StartRunData, StartRunErrors, StartRunResponses, SubmitRunData, SubmitRunErrors, SubmitRunResponses, TelegramMiniappAuthData, TelegramMiniappAuthErrors, TelegramMiniappAuthResponses } from './types.gen';
+import type { CreateWsTicketData, CreateWsTicketErrors, CreateWsTicketResponses, DeleteGameSaveData, DeleteGameSaveErrors, DeleteGameSaveResponses, GetBootstrapData, GetBootstrapErrors, GetBootstrapResponses, GetDailyArchiveData, GetDailyArchiveErrors, GetDailyArchiveResponses, GetDailyTodayData, GetDailyTodayErrors, GetDailyTodayResponses, GetGameData, GetGameErrors, GetGameResponses, GetGameSaveData, GetGameSaveErrors, GetGameSaveResponses, GetLeaderboardData, GetLeaderboardErrors, GetLeaderboardResponses, GetMeData, GetMeErrors, GetMeResponses, GetRunData, GetRunErrors, GetRunReplayData, GetRunReplayErrors, GetRunReplayResponses, GetRunResponses, GetSeasonLeaderboardData, GetSeasonLeaderboardErrors, GetSeasonLeaderboardResponses, HealthCheckData, HealthCheckErrors, HealthCheckResponses, ListAchievementsData, ListAchievementsErrors, ListAchievementsResponses, ListGamesData, ListGamesErrors, ListGamesResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, MarkNotificationsReadData, MarkNotificationsReadErrors, MarkNotificationsReadResponses, PatchMeProfileData, PatchMeProfileErrors, PatchMeProfileResponses, PutGameSaveData, PutGameSaveErrors, PutGameSaveResponses, RecordPlaytimeData, RecordPlaytimeErrors, RecordPlaytimeResponses, StartRunData, StartRunErrors, StartRunResponses, SubmitRunData, SubmitRunErrors, SubmitRunResponses, TelegramMiniappAuthData, TelegramMiniappAuthErrors, TelegramMiniappAuthResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -17,6 +17,12 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
      */
     meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+/**
+ * Lists all active platform and game achievements with global rarity `%` (10m `Valkey` cache)
+ * and caller progress. Secret achievements remain strictly masked until unlocked by the caller.
+ */
+export const listAchievements = <ThrowOnError extends boolean = false>(options?: Options<ListAchievementsData, ThrowOnError>): RequestResult<ListAchievementsResponses, ListAchievementsErrors, ThrowOnError> => (options?.client ?? client).get<ListAchievementsResponses, ListAchievementsErrors, ThrowOnError>({ url: '/api/v1/achievements', ...options });
 
 /**
  * Exchanges signed `Telegram.WebApp.initData` via `idwick` and issues a Bearer session token.
@@ -128,6 +134,23 @@ export const getMe = <ThrowOnError extends boolean = false>(options?: Options<Ge
  */
 export const patchMeProfile = <ThrowOnError extends boolean = false>(options: Options<PatchMeProfileData, ThrowOnError>): RequestResult<PatchMeProfileResponses, PatchMeProfileErrors, ThrowOnError> => (options.client ?? client).patch<PatchMeProfileResponses, PatchMeProfileErrors, ThrowOnError>({
     url: '/api/v1/me/profile',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Lists the authenticated user's in-app notifications (newest first) along with the unread count.
+ */
+export const listNotifications = <ThrowOnError extends boolean = false>(options?: Options<ListNotificationsData, ThrowOnError>): RequestResult<ListNotificationsResponses, ListNotificationsErrors, ThrowOnError> => (options?.client ?? client).get<ListNotificationsResponses, ListNotificationsErrors, ThrowOnError>({ url: '/api/v1/notifications', ...options });
+
+/**
+ * Marks specified notification IDs or all unread notifications for the authenticated user as read.
+ */
+export const markNotificationsRead = <ThrowOnError extends boolean = false>(options: Options<MarkNotificationsReadData, ThrowOnError>): RequestResult<MarkNotificationsReadResponses, MarkNotificationsReadErrors, ThrowOnError> => (options.client ?? client).post<MarkNotificationsReadResponses, MarkNotificationsReadErrors, ThrowOnError>({
+    url: '/api/v1/notifications/read',
     ...options,
     headers: {
         'Content-Type': 'application/json',
