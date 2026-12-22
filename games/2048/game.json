@@ -1,0 +1,153 @@
+{
+  "slug": "2048",
+  "version": "1.0.0",
+  "engineVersion": 1,
+  "category": "puzzle",
+  "icon": "Grid2x2",
+  "accent": "amber",
+  "displayMode": "standard",
+  "defaultEnabled": true,
+  "sortOrder": 20,
+  "supportedDevices": ["desktop", "mobile"],
+  "tags": ["puzzle", "solo", "daily", "tiles", "saves", "classic", "5x5", "2048"],
+  "anticheat": {
+    "strategy": "deterministic_replay",
+    "minDurationMs": 2000,
+    "minScoreForXp": 64
+  },
+  "saves": {
+    "enabled": true,
+    "schemaVersion": 1
+  },
+  "multiplayer": {
+    "enabled": false,
+    "minPlayers": 2,
+    "maxPlayers": 2,
+    "supportsSpectators": false,
+    "supportsAi": false
+  },
+  "capabilities": {
+    "replay": true,
+    "saves": true,
+    "daily": true,
+    "challenge": true,
+    "multiplayer": false,
+    "offline": true,
+    "touchControls": true
+  },
+  "daily": {
+    "enabled": true,
+    "defaultModeId": "classic"
+  },
+  "modes": [
+    {
+      "id": "classic",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": true,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Classic 4×4",
+          "description": "Standard 4×4 board with cloud saves and shared seeds."
+        },
+        "ru": {
+          "title": "Классика 4×4",
+          "description": "Стандартное поле 4×4 с облачными сохранениями и общими сидами."
+        }
+      }
+    },
+    {
+      "id": "big",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": true,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Big 5×5",
+          "description": "Wider 5×5 board for longer runs and higher tiles."
+        },
+        "ru": {
+          "title": "Большое 5×5",
+          "description": "Поле 5×5 для долгих партий и высоких плиток."
+        }
+      }
+    }
+  ],
+  "defaultSettings": {
+    "showControlsHint": true,
+    "autoSave": true
+  },
+  "achievements": [
+    {
+      "id": "tile_2048_forged",
+      "kind": "one_shot",
+      "xpReward": 150,
+      "icon": "Crown",
+      "rule": {
+        "metric": "metadata.max_tile",
+        "op": ">=",
+        "target": 2048
+      },
+      "locales": {
+        "en": {
+          "title": "2048 reached",
+          "description": "Combine tiles to reach 2048 in a single run."
+        },
+        "ru": {
+          "title": "Плитка 2048",
+          "description": "Соберите плитку 2048 за одну партию."
+        }
+      }
+    },
+    {
+      "id": "tile_2048_score_milestones",
+      "kind": "tiered",
+      "icon": "Trophy",
+      "tiers": [
+        { "tier": 1, "target": 4096, "xpReward": 75 },
+        { "tier": 2, "target": 16384, "xpReward": 150 },
+        { "tier": 3, "target": 32768, "xpReward": 300 }
+      ],
+      "rule": {
+        "metric": "score",
+        "op": ">="
+      },
+      "locales": {
+        "en": {
+          "title": "High scorer",
+          "description": "Hit target score milestones in a single run."
+        },
+        "ru": {
+          "title": "Рекордсмен",
+          "description": "Наберите целевое число очков за одну партию."
+        }
+      }
+    },
+    {
+      "id": "tile_2048_beyond_4096",
+      "kind": "secret",
+      "secret": true,
+      "xpReward": 350,
+      "icon": "Flame",
+      "rule": {
+        "metric": "metadata.max_tile",
+        "op": ">=",
+        "target": 4096
+      },
+      "locales": {
+        "en": {
+          "title": "Beyond 2048",
+          "description": "Keep playing past 2048 and build the 4096 tile."
+        },
+        "ru": {
+          "title": "Дальше 2048",
+          "description": "Продолжите партию после 2048 и соберите плитку 4096."
+        }
+      }
+    }
+  ]
+}

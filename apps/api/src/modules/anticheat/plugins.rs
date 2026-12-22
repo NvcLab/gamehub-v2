@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use game_2048_engine::Mode2048;
 use game_core::replay::REPLAY_FORMAT_VERSION;
 use game_core::{MAX_REPLAY_EVENTS, ReplayEvent, ReplayLog};
 use snake_engine::SnakeMode;
@@ -72,6 +73,70 @@ inventory::submit! {
     ValidatorRegistration {
         slug: "snake",
         factory: || Arc::new(SnakeValidator),
+    }
+}
+
+/// Deterministic server-side replay validator for `games/2048`.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct Game2048Validator;
+
+impl GameValidator for Game2048Validator {
+    fn slug(&self) -> &'static str {
+        "2048"
+    }
+
+    fn validate(&self, input: &ValidationInput) -> ValidationVerdict {
+        if input.duration_ms < 0 {
+            return ValidationVerdict::rejected("negative_duration");
+        }
+        if input.claimed_score < 0 {
+            return ValidationVerdict::rejected("negative_score");
+        }
+
+        let Ok(mode) = Mode2048::parse(&input.mode_id) else {
+            return ValidationVerdict::rejected("invalid_2048_mode");
+        };
+
+        let log = match resolve_replay_log(input) {
+            Ok(Some(log)) => log,
+            Ok(None) => {
+                return if input.claimed_score == 0 {
+                    ValidationVerdict::verified(Some(0))
+                } else {
+                    ValidationVerdict::rejected("missing_replay_blob")
+                };
+            }
+            Err(reason) => return ValidationVerdict::rejected(reason),
+        };
+
+        let Ok(expected_engine) = u32::try_from(input.engine_version) else {
+            return ValidationVerdict::rejected("invalid_engine_version");
+        };
+        if log.engine_version != expected_engine {
+            return ValidationVerdict::rejected("engine_version_mismatch");
+        }
+
+        match game_2048_engine::replay(mode, &input.seed, &log) {
+            Ok(summary) => {
+                let replayed_score = i64::from(summary.score);
+                if replayed_score == input.claimed_score {
+                    ValidationVerdict::verified(Some(replayed_score))
+                } else {
+                    ValidationVerdict::rejected(format!(
+                        "score_mismatch:claimed={},replayed={replayed_score}",
+                        input.claimed_score
+                    ))
+                }
+            }
+            Err(err) => ValidationVerdict::rejected(format!("game_2048_replay_failed:{err}")),
+        }
+    }
+}
+
+inventory::submit! {
+    ValidatorRegistration {
+        slug: "2048",
+        factory: || Arc::new(Game2048Validator),
     }
 }
 
@@ -386,6 +451,221 @@ mod tests {
 
         let missing = engine
             .verify_submission(make_validation_input("classic", "seed-missing", 50), None)
+            .await?;
+        assert_eq!(missing.status, AnticheatStatus::Rejected);
+        assert_eq!(missing.reason.as_deref(), Some("missing_replay_blob"));
+        Ok(())
+    }
+
+    fn build_genuine_2048_run(
+        mode: Mode2048,
+        seed: &str,
+        max_moves: u32,
+    ) -> Result<(u32, ReplayLog), Box<dyn std::error::Error>> {
+        use game_2048_engine::{
+            ACTION_FINISH as FINISH_2048, ENGINE_VERSION as EV_2048, Engine2048, MoveDirection,
+        };
+
+        let mut engine = Engine2048::new(mode, seed);
+        let mut log = ReplayLog::new(EV_2048);
+        let order = [
+            MoveDirection::Left,
+            MoveDirection::Down,
+            MoveDirection::Right,
+            MoveDirection::Up,
+        ];
+
+        for step in 0..max_moves {
+            if engine.is_game_over() {
+                break;
+            }
+            let start_idx = (step as usize) % order.len();
+            for offset in 0..order.len() {
+                let dir = order
+                    .get((start_idx + offset) % order.len())
+                    .copied()
+                    .unwrap_or(MoveDirection::Left);
+                if engine.apply_move(dir) {
+                    log.push(ReplayEvent {
+                        tick: engine.moves(),
+                        action: dir.as_action_code(),
+                        value: 0,
+                    })?;
+                    break;
+                }
+            }
+        }
+
+        log.push(ReplayEvent {
+            tick: engine.moves(),
+            action: FINISH_2048,
+            value: 0,
+        })?;
+
+        Ok((engine.score(), log))
+    }
+
+    fn write_varint_u32(out: &mut Vec<u8>, mut value: u32) {
+        while value >= 0x80 {
+            out.push(((value & 0x7f) as u8) | 0x80);
+            value >>= 7;
+        }
+        out.push((value & 0x7f) as u8);
+    }
+
+    fn encode_ghr1_replay_for_test(seed: &str, log: &ReplayLog) -> Vec<u8> {
+        let mut out = Vec::with_capacity(64 + log.events.len() * 4);
+        out.extend_from_slice(GHR1_MAGIC);
+        write_varint_u32(&mut out, u32::from(REPLAY_FORMAT_VERSION));
+        write_varint_u32(&mut out, log.engine_version);
+        write_varint_u32(&mut out, u32::try_from(seed.len()).unwrap_or(0));
+        out.extend_from_slice(seed.as_bytes());
+        write_varint_u32(&mut out, u32::try_from(log.events.len()).unwrap_or(0));
+
+        let mut prev_tick = 0_u32;
+        for event in &log.events {
+            let delta = event.tick.saturating_sub(prev_tick);
+            prev_tick = event.tick;
+            write_varint_u32(&mut out, delta);
+            let has_payload = u32::from(event.value != 0);
+            let tagged = (u32::from(event.action) << 1) | has_payload;
+            write_varint_u32(&mut out, tagged);
+            if event.value != 0 {
+                let zigzag = ((event.value << 1) ^ (event.value >> 31)).cast_unsigned();
+                write_varint_u32(&mut out, zigzag);
+            }
+        }
+        out
+    }
+
+    fn make_2048_validation_input(
+        mode_id: &str,
+        seed: &str,
+        claimed_score: i64,
+    ) -> ValidationInput {
+        ValidationInput {
+            game_slug: "2048".to_owned(),
+            mode_id: mode_id.to_owned(),
+            engine_version: 1,
+            seed: seed.to_owned(),
+            claimed_score,
+            duration_ms: 15_000,
+            is_daily: false,
+            device_type: DeviceType::Desktop,
+            strategy: AnticheatStrategy::DeterministicReplay,
+            metadata: json!({}),
+            decoded_replay: None,
+            replay_log: None,
+            game_config: json!({
+                "anticheat": {
+                    "strategy": "deterministic_replay"
+                }
+            }),
+        }
+    }
+
+    #[test]
+    fn game_2048_validator_is_registered_via_inventory() {
+        let registry = ValidatorRegistry::from_inventory();
+        assert!(registry.has_custom_validator("2048"));
+        assert_eq!(registry.resolve("2048").slug(), "2048");
+    }
+
+    #[tokio::test]
+    async fn verifies_genuine_2048_replays_for_classic_postcard_and_big_ghr1()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let engine = AnticheatEngine::new();
+
+        // 4x4 classic via postcard ReplayLog
+        let classic_seed = "2048-anticheat-classic-v1";
+        let (classic_score, classic_log) =
+            build_genuine_2048_run(Mode2048::Classic4x4, classic_seed, 60)?;
+        assert!(classic_score > 0, "expected positive 4x4 score");
+        let classic_compressed = compress_zstd(&classic_log.encode_postcard()?, 3)?;
+
+        let classic_verdict = engine
+            .verify_submission(
+                make_2048_validation_input("classic", classic_seed, i64::from(classic_score)),
+                Some(classic_compressed),
+            )
+            .await?;
+        assert_eq!(classic_verdict.status, AnticheatStatus::Verified);
+        assert_eq!(
+            classic_verdict.computed_score,
+            Some(i64::from(classic_score))
+        );
+        assert_eq!(classic_verdict.reason, None);
+
+        // 5x5 big via SDK "GHR1" binary replay envelope
+        let big_seed = "2048-anticheat-big-v1";
+        let (big_score, big_log) = build_genuine_2048_run(Mode2048::Big5x5, big_seed, 80)?;
+        assert!(big_score > 0, "expected positive 5x5 score");
+        let ghr1_raw = encode_ghr1_replay_for_test(big_seed, &big_log);
+        let big_compressed = compress_zstd(&ghr1_raw, 3)?;
+
+        let big_verdict = engine
+            .verify_submission(
+                make_2048_validation_input("big", big_seed, i64::from(big_score)),
+                Some(big_compressed),
+            )
+            .await?;
+        assert_eq!(big_verdict.status, AnticheatStatus::Verified);
+        assert_eq!(big_verdict.computed_score, Some(i64::from(big_score)));
+        assert_eq!(big_verdict.reason, None);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn rejects_spoofed_score_tampered_seed_and_missing_replay_for_2048()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let engine = AnticheatEngine::new();
+        let seed = "2048-anticheat-reject-cases";
+        let (score, log) = build_genuine_2048_run(Mode2048::Classic4x4, seed, 40)?;
+        assert!(score > 0);
+        let compressed = compress_zstd(&log.encode_postcard()?, 3)?;
+
+        // Spoofed score
+        let spoofed = engine
+            .verify_submission(
+                make_2048_validation_input("classic", seed, i64::from(score) + 2048),
+                Some(compressed.clone()),
+            )
+            .await?;
+        assert_eq!(spoofed.status, AnticheatStatus::Rejected);
+        assert!(
+            spoofed
+                .reason
+                .as_deref()
+                .is_some_and(|r| r.starts_with("score_mismatch:"))
+        );
+
+        // Tampered seed
+        let tampered_seed = engine
+            .verify_submission(
+                make_2048_validation_input("classic", "2048-different-seed", i64::from(score)),
+                Some(compressed),
+            )
+            .await?;
+        assert_eq!(tampered_seed.status, AnticheatStatus::Rejected);
+
+        // Tampered seed inside GHR1 header
+        let ghr1_wrong_seed =
+            compress_zstd(&encode_ghr1_replay_for_test("wrong-header-seed", &log), 3)?;
+        let header_mismatch = engine
+            .verify_submission(
+                make_2048_validation_input("classic", seed, i64::from(score)),
+                Some(ghr1_wrong_seed),
+            )
+            .await?;
+        assert_eq!(header_mismatch.status, AnticheatStatus::Rejected);
+        assert_eq!(
+            header_mismatch.reason.as_deref(),
+            Some("replay_seed_mismatch")
+        );
+
+        // Missing replay with positive score
+        let missing = engine
+            .verify_submission(make_2048_validation_input("classic", seed, 128), None)
             .await?;
         assert_eq!(missing.status, AnticheatStatus::Rejected);
         assert_eq!(missing.reason.as_deref(), Some("missing_replay_blob"));

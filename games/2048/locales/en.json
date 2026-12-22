@@ -1,0 +1,49 @@
+{
+  "title": "2048",
+  "tagline": "Merge tiles on 4×4 and 5×5 boards with cloud saves",
+  "modes": {
+    "classic": "Classic 4×4",
+    "big": "Big 5×5"
+  },
+  "hud": {
+    "score": "Score",
+    "bestTile": "Top tile",
+    "moves": "Moves",
+    "mode": "Mode",
+    "scoreDelta": "+{{points}}"
+  },
+  "controls": {
+    "hintDesktop": "Use Arrow keys or WASD to slide tiles.",
+    "hintMobile": "Swipe the board or use the controls below to slide tiles.",
+    "dpadLabel": "2048 slide controls",
+    "up": "Slide up",
+    "down": "Slide down",
+    "left": "Slide left",
+    "right": "Slide right",
+    "boardLabel": "2048 game board"
+  },
+  "status": {
+    "loading": "Loading board",
+    "paused": "Paused",
+    "gameOver": "No moves left",
+    "submitting": "Saving result...",
+    "wonTitle": "2048 reached",
+    "wonBody": "Keep going for a higher score or start a new board.",
+    "continueButton": "Keep playing",
+    "newGameButton": "New game",
+    "resumedToast": "Saved board restored ({{moves}} moves)",
+    "savedIndicator": "Progress saved"
+  },
+  "replay": {
+    "title": "2048 replay",
+    "play": "Play",
+    "pause": "Pause",
+    "restart": "Restart",
+    "speed": "Playback speed",
+    "scrubber": "Replay move scrubber",
+    "moveProgress": "Move {{current}} / {{total}}",
+    "scoreLabel": "Score {{score}}",
+    "tileLabel": "Top tile {{tile}}",
+    "invalidBlob": "Replay data could not be loaded."
+  }
+}
