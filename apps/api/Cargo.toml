@@ -25,6 +25,7 @@ dotenvy.workspace = true
 fred.workspace = true
 game-2048-engine = { path = "../../games/2048/engine" }
 game-core = { path = "../../crates/game-core" }
+game-tetris-engine = { path = "../../games/tetris/engine" }
 getrandom.workspace = true
 hmac.workspace = true
 http.workspace = true

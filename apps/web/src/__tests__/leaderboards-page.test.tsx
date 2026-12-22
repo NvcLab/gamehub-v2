@@ -47,7 +47,7 @@ describe('LeaderboardsPage (/leaderboards)', () => {
             user_id: 'usr-1',
             username: 'speedster',
             display_name: 'Speedster',
-            score: mode === 'sprint_40' ? 42_350 : 18_400,
+            score: mode === 'sprint' ? 42_350 : 18_400,
             rating: mode === 'gomoku_ranked' ? 1742 : null,
             rating_rd: mode === 'gomoku_ranked' ? 45 : null,
             device: 'desktop',
@@ -73,7 +73,7 @@ describe('LeaderboardsPage (/leaderboards)', () => {
 
     // Switch to Tetris -> 40-Line Sprint (time_ms, asc)
     await user.click(screen.getByTestId('lb-game-tetris'));
-    await user.click(screen.getByTestId('lb-mode-sprint_40'));
+    await user.click(screen.getByTestId('lb-mode-sprint'));
 
     await waitFor(() => {
       expect(screen.getByTestId('lb-score-column-header')).toHaveTextContent('Best time');

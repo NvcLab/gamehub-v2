@@ -130,24 +130,24 @@ describe('GamePlayerPage (/games/$slug)', () => {
     expect(screen.queryByTestId('app-shell-topbar')).not.toBeInTheDocument();
     expect(screen.queryByTestId('mobile-bottom-nav')).not.toBeInTheDocument();
 
-    // Thin 44px HUD bar with game title, active mode, and coming soon preview fallback
+    // Thin 44px HUD bar with game title, active mode, and live Tetris game mount
     expect(screen.getByTestId('player-hud-bar')).toHaveClass('h-[44px]');
     expect(screen.getByTestId('hud-game-title')).toHaveTextContent('Tetris');
     expect(screen.getByTestId('hud-mode-badge')).toHaveTextContent('Marathon');
-    expect(await screen.findByTestId('player-coming-soon')).toBeInTheDocument();
+    expect(await screen.findByTestId('player-game-mount')).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByTestId('hud-challenge-badge')).toHaveTextContent('Target: 4,200 by Alex');
     });
 
-    // Open Drawer and switch mode to sprint_40 -> updates route search ?mode=sprint_40
+    // Open Drawer and switch mode to sprint -> updates route search ?mode=sprint
     await user.click(screen.getByTestId('hud-drawer-button'));
     expect(screen.getByTestId('player-drawer')).toBeInTheDocument();
 
-    await user.click(screen.getByTestId('drawer-mode-sprint_40'));
+    await user.click(screen.getByTestId('drawer-mode-sprint'));
     await waitFor(() => {
-      expect(screen.getByTestId('hud-mode-badge')).toHaveTextContent('40-Line Sprint');
-      expect(router.state.location.searchStr).toContain('mode=sprint_40');
+      expect(screen.getByTestId('hud-mode-badge')).toHaveTextContent('Sprint 40');
+      expect(router.state.location.searchStr).toContain('mode=sprint');
     });
 
     // Collapse & expand HUD

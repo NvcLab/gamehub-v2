@@ -1,0 +1,155 @@
+{
+  "slug": "tetris",
+  "version": "1.0.0",
+  "engineVersion": 1,
+  "category": "arcade",
+  "icon": "Blocks",
+  "accent": "violet",
+  "displayMode": "standard",
+  "defaultEnabled": true,
+  "sortOrder": 30,
+  "supportedDevices": ["desktop", "mobile"],
+  "tags": ["arcade", "puzzle", "solo", "daily", "tetris", "sprint", "marathon", "тетрис"],
+  "anticheat": {
+    "strategy": "deterministic_replay",
+    "minDurationMs": 5000,
+    "minScoreForXp": 100
+  },
+  "saves": {
+    "enabled": false,
+    "schemaVersion": 1
+  },
+  "multiplayer": {
+    "enabled": false,
+    "minPlayers": 2,
+    "maxPlayers": 2,
+    "supportsSpectators": false,
+    "supportsAi": false
+  },
+  "capabilities": {
+    "replay": true,
+    "saves": false,
+    "daily": true,
+    "challenge": true,
+    "multiplayer": false,
+    "offline": true,
+    "touchControls": true
+  },
+  "daily": {
+    "enabled": true,
+    "defaultModeId": "marathon"
+  },
+  "modes": [
+    {
+      "id": "marathon",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": true,
+      "splitDeviceLeaderboard": true,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Marathon",
+          "description": "Endless falling blocks with rising speed and combo chains."
+        },
+        "ru": {
+          "title": "Марафон",
+          "description": "Бесконечный режим с нарастающей скоростью и сериями линий."
+        }
+      }
+    },
+    {
+      "id": "sprint",
+      "sortOrder": "asc",
+      "scoreUnit": "time_ms",
+      "dailyEligible": true,
+      "splitDeviceLeaderboard": true,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Sprint 40",
+          "description": "Clear 40 lines as fast as possible on a fixed seed."
+        },
+        "ru": {
+          "title": "Спринт 40",
+          "description": "Уберите 40 линий как можно быстрее на общем сиде."
+        }
+      }
+    }
+  ],
+  "defaultSettings": {
+    "ghostPiece": true,
+    "gridLines": true,
+    "showControlsHint": true
+  },
+  "achievements": [
+    {
+      "id": "tetris_first_tetris",
+      "kind": "one_shot",
+      "xpReward": 75,
+      "icon": "Zap",
+      "rule": {
+        "metric": "metadata.tetrises",
+        "op": ">=",
+        "target": 1
+      },
+      "locales": {
+        "en": {
+          "title": "First Tetris",
+          "description": "Clear 4 lines at once with a single drop."
+        },
+        "ru": {
+          "title": "Первый тетрис",
+          "description": "Уберите 4 линии за один ход."
+        }
+      }
+    },
+    {
+      "id": "tetris_line_clearer",
+      "kind": "tiered",
+      "icon": "Trophy",
+      "tiers": [
+        { "tier": 1, "target": 40, "xpReward": 75 },
+        { "tier": 2, "target": 100, "xpReward": 150 },
+        { "tier": 3, "target": 200, "xpReward": 300 }
+      ],
+      "rule": {
+        "metric": "metadata.lines",
+        "op": ">="
+      },
+      "locales": {
+        "en": {
+          "title": "Line Clearer",
+          "description": "Clear target line milestones in a single run."
+        },
+        "ru": {
+          "title": "Мастер линий",
+          "description": "Уберите целевое число линий за одну партию."
+        }
+      }
+    },
+    {
+      "id": "tetris_sprint_sub60",
+      "kind": "secret",
+      "secret": true,
+      "xpReward": 300,
+      "icon": "Timer",
+      "rule": {
+        "modeId": "sprint",
+        "metric": "score",
+        "op": "<=",
+        "target": 60000
+      },
+      "locales": {
+        "en": {
+          "title": "Sub-60 Sprint",
+          "description": "Complete Sprint 40 in under 60 seconds."
+        },
+        "ru": {
+          "title": "Быстрее минуты",
+          "description": "Завершите Спринт 40 быстрее 60 секунд."
+        }
+      }
+    }
+  ]
+}

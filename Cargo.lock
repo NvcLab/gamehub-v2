@@ -1159,6 +1159,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "game-tetris-engine"
+version = "1.0.0"
+dependencies = [
+ "game-core",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "gamehub-api"
 version = "0.1.0"
 dependencies = [
@@ -1171,6 +1182,7 @@ dependencies = [
  "fred",
  "game-2048-engine",
  "game-core",
+ "game-tetris-engine",
  "getrandom 0.4.4",
  "hmac 0.13.0",
  "http",
