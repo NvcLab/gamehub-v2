@@ -36,6 +36,7 @@ sentry.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+snake-engine = { path = "../../games/snake/engine" }
 sqlx.workspace = true
 thiserror.workspace = true
 tokio.workspace = true

@@ -68,10 +68,16 @@ RUN set -eu; \
         mv "${wasm_file}.opt" "$wasm_file"; \
       done; \
     }; \
-    mkdir -p /out/games /out/games-wasm /out/games-src; \
+    mkdir -p /out/games /out/games-wasm /out/games-src /out/games-manifests; \
     build_wasm_crate crates/game-core; \
     if [ -d games ]; then \
       cp -a games/. /out/games-src/; \
+      for pkg_json in games/*/package.json; do \
+        [ -f "$pkg_json" ] || continue; \
+        slug="$(basename "$(dirname "$pkg_json")")"; \
+        mkdir -p "/out/games-manifests/$slug"; \
+        cp "$pkg_json" "/out/games-manifests/$slug/package.json"; \
+      done; \
       for engine_dir in games/*/engine; do \
         [ -f "$engine_dir/Cargo.toml" ] || continue; \
         slug="$(basename "$(dirname "$engine_dir")")"; \
@@ -106,6 +112,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY apps/web/package.json apps/web/package.json
 COPY packages/api-client/package.json packages/api-client/package.json
 COPY packages/game-sdk/package.json packages/game-sdk/package.json
+COPY --from=rust-builder /out/games-manifests ./games
 
 RUN pnpm install --frozen-lockfile
 

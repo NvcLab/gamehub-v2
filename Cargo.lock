@@ -1017,6 +1017,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.3",
+ "snake-engine",
  "sqlx",
  "tempfile",
  "thiserror",
@@ -2926,6 +2927,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "snake-engine"
+version = "1.0.0"
+dependencies = [
+ "game-core",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "wasm-bindgen",
 ]
 
 [[package]]
