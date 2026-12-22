@@ -48,7 +48,7 @@ describe('ProfilePage (/profile)', () => {
     expect(screen.getByTestId('guest-id-value')).toHaveTextContent(
       useAuthStore.getState().guest.id,
     );
-    expect(screen.getByText(/Passkeys & 2FA/i)).toBeInTheDocument();
+    expect(screen.getByText(/Passkeys/i)).toBeInTheDocument();
 
     await user.click(screen.getByTestId('profile-sign-in'));
     await waitFor(() => {

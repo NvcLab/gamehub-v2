@@ -9,6 +9,7 @@ import {
   Megaphone,
   ScrollText,
   Search,
+  Server,
   Shield,
   ShieldAlert,
   Trash2,
@@ -20,6 +21,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { HealthCard } from '@/features/home/health-card';
+import { WasmSmokeCard } from '@/features/home/wasm-smoke-card';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
 import { useI18n } from '@/stores/locale-store';
@@ -37,7 +40,7 @@ import {
   reviewFlaggedRun,
 } from './admin-api';
 
-type AdminTab = 'overview' | 'users' | 'anticheat' | 'games' | 'announcements' | 'audit';
+type AdminTab = 'overview' | 'users' | 'anticheat' | 'games' | 'announcements' | 'audit' | 'system';
 
 export function AdminPage() {
   const { t } = useI18n();
@@ -205,6 +208,7 @@ export function AdminPage() {
     { id: 'games', label: t('admin.tabs.games'), icon: Gamepad2 },
     { id: 'announcements', label: t('admin.tabs.announcements'), icon: Megaphone },
     { id: 'audit', label: t('admin.tabs.audit'), icon: ScrollText },
+    { id: 'system', label: t('admin.tabs.system'), icon: Server },
   ];
 
   return (
@@ -591,6 +595,16 @@ export function AdminPage() {
             ) : null}
           </CardContent>
         </Card>
+      ) : null}
+
+      {tab === 'system' ? (
+        <section
+          data-testid="admin-system-diagnostics"
+          className="grid grid-cols-1 gap-4 lg:grid-cols-2"
+        >
+          <HealthCard badgeTestId="health-card-status" />
+          <WasmSmokeCard />
+        </section>
       ) : null}
     </div>
   );

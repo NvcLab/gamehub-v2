@@ -37,7 +37,7 @@ describe('HomePage & AppShell integration', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders live /api/v1/health status, toggles EN/RU locale and Dark/Light/System theme, and runs expandable WASM diagnostics', async () => {
+  it('hides technical diagnostics from HomePage and toggles EN/RU locale and Dark/Light/System theme', async () => {
     const user = userEvent.setup();
     const router = createAppRouter(createMemoryHistory({ initialEntries: ['/'] }));
     const queryClient = createAppQueryClient();
@@ -49,10 +49,10 @@ describe('HomePage & AppShell integration', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByTestId('health-overall-status')).toHaveTextContent('Operational');
+      expect(screen.getByText('Chase high scores and challenge friends')).toBeInTheDocument();
     });
-    expect(screen.getByText('Version 0.1.0-test')).toBeInTheDocument();
-    expect(screen.getByText('Play solo seeds or face friends live')).toBeInTheDocument();
+    expect(screen.queryByTestId('health-overall-status')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('diagnostics-toggle')).not.toBeInTheDocument();
 
     // Verify mobile bottom tab bar has 5 tabs: Home, Daily, Lobby, Top, Profile
     const mobileNav = screen.getByTestId('mobile-bottom-nav');
@@ -73,8 +73,7 @@ describe('HomePage & AppShell integration', () => {
 
     expect(localeToggle).toHaveTextContent('RU');
     expect(document.documentElement.lang).toBe('ru');
-    expect(screen.getByText('Играй на рекорды и в PvP с друзьями')).toBeInTheDocument();
-    expect(screen.getByTestId('health-overall-status')).toHaveTextContent('Работает');
+    expect(screen.getByText('Играй на рекорды и соревнуйся с друзьями')).toBeInTheDocument();
 
     // Cycle theme: dark -> light -> system
     const themeToggle = screen.getByTestId('theme-toggle');
@@ -86,17 +85,6 @@ describe('HomePage & AppShell integration', () => {
 
     await user.click(themeToggle);
     expect(useThemeStore.getState().theme).toBe('system');
-
-    // Expand platform diagnostics and run interactive WASM smoke roll
-    await user.click(screen.getByTestId('diagnostics-toggle'));
-    const seedInput = await screen.findByLabelText('Сид');
-    await user.clear(seedInput);
-    await user.type(seedInput, 'interactive-seed-42');
-    await user.click(screen.getByRole('button', { name: 'Запустить' }));
-
-    await waitFor(() => {
-      expect(screen.getByTestId('wasm-result-summary')).toHaveTextContent('interactive-seed-42');
-    });
   });
 
   it('filters the auto-discovered game catalog by search query and category pills', async () => {

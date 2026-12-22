@@ -101,11 +101,11 @@ fn platform_first_run_achievement() -> AchievementDefinition {
         locales_json: json!({
             "en": {
                 "title": "First Steps",
-                "description": "Complete your first verified game run."
+                "description": "Finish your first game."
             },
             "ru": {
                 "title": "Первые шаги",
-                "description": "Завершите свой первый верифицированный забег."
+                "description": "Сыграйте первую партию в любой игре."
             }
         }),
     }
@@ -148,11 +148,11 @@ fn platform_run_veteran_achievement() -> AchievementDefinition {
         locales_json: json!({
             "en": {
                 "title": "Arcade Veteran",
-                "description": "Complete 5, 25, or 100 verified runs across any games."
+                "description": "Finish 5, 25, or 100 games across the hub."
             },
             "ru": {
                 "title": "Ветеран аркады",
-                "description": "Завершите 5, 25 или 100 верифицированных забегов в любых играх."
+                "description": "Сыграйте 5, 25 или 100 партий в любых играх."
             }
         }),
     }
@@ -195,11 +195,11 @@ fn platform_xp_collector_achievement() -> AchievementDefinition {
         locales_json: json!({
             "en": {
                 "title": "XP Collector",
-                "description": "Accumulate 500, 2,500, or 10,000 eternal XP."
+                "description": "Earn 500, 2,500, or 10,000 total XP."
             },
             "ru": {
                 "title": "Коллекционер опыта",
-                "description": "Накопите 500, 2 500 или 10 000 вечного XP."
+                "description": "Наберите 500, 2 500 или 10 000 общего опыта."
             }
         }),
     }
@@ -225,11 +225,11 @@ fn platform_daily_devotee_achievement() -> AchievementDefinition {
         locales_json: json!({
             "en": {
                 "title": "Seven-Day Spark",
-                "description": "Maintain a 7-day Daily Challenge streak."
+                "description": "Finish a daily challenge 7 days in a row."
             },
             "ru": {
                 "title": "Недельный ритм",
-                "description": "Удерживайте серию Daily Challenge 7 дней подряд."
+                "description": "Проходите испытание дня 7 дней подряд."
             }
         }),
     }
@@ -255,11 +255,11 @@ fn platform_midnight_runner_achievement() -> AchievementDefinition {
         locales_json: json!({
             "en": {
                 "title": "Midnight Runner",
-                "description": "Complete a verified run during the midnight UTC hour."
+                "description": "Finish a game during the first hour of a new day (00:00–01:00 UTC)."
             },
             "ru": {
-                "title": "Полуночный бегун",
-                "description": "Завершите верифицированный забег в полночь по UTC."
+                "title": "Полуночник",
+                "description": "Сыграйте партию в первый час нового дня (00:00–01:00 UTC)."
             }
         }),
     }

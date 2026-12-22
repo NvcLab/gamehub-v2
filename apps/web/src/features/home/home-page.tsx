@@ -5,7 +5,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { GuestBanner } from '@/features/home/guest-banner';
 import { MvpGamesGrid } from '@/features/home/mvp-games-grid';
-import { PlatformStatusStrip } from '@/features/home/platform-status-strip';
 import { fetchDailyToday, fetchGamesCatalog } from '@/lib/api';
 import {
   type CatalogGameItem,
@@ -329,8 +328,6 @@ export function HomePage() {
       ) : null}
 
       <MvpGamesGrid />
-
-      <PlatformStatusStrip />
     </div>
   );
 }
