@@ -14,7 +14,9 @@ use crate::core::auth::AuthServices;
 use crate::core::config::AppConfig;
 use crate::core::error::AppError;
 use crate::core::kms::{KmsCipher, build_kms_cipher};
+use crate::modules::anticheat::AnticheatEngine;
 use crate::modules::catalog::{CatalogRepository, PgCatalogRepository};
+use crate::modules::runs::RunsServices;
 
 /// Per-dependency timeout used by [`LiveHealthProbe`].
 pub const HEALTH_PROBE_TIMEOUT: Duration = Duration::from_secs(2);
@@ -79,18 +81,20 @@ pub struct AppState {
     pub health_probe: Arc<dyn HealthProbe>,
     pub auth: AuthServices,
     pub catalog_repo: Arc<dyn CatalogRepository>,
+    pub runs: RunsServices,
     pub kms: Arc<dyn KmsCipher>,
 }
 
 impl AppState {
     /// Builds production [`AppState`] wired to [`LiveHealthProbe`], [`AuthServices`],
-    /// [`PgCatalogRepository`], and [`KmsCipher`].
+    /// [`PgCatalogRepository`], [`RunsServices`], and [`KmsCipher`].
     pub fn new(config: AppConfig, pg: PgPool, valkey: ValkeyClient, idwick: IdwickClient) -> Self {
         let health_probe: Arc<dyn HealthProbe> =
             Arc::new(LiveHealthProbe::new(pg.clone(), valkey.clone()));
         let auth = AuthServices::live(pg.clone(), valkey.clone(), idwick.clone());
         let catalog_repo: Arc<dyn CatalogRepository> =
             Arc::new(PgCatalogRepository::new(pg.clone()));
+        let runs = RunsServices::live(pg.clone(), valkey.clone());
         let kms = build_kms_cipher(&config);
         Self {
             config: Arc::new(config),
@@ -100,6 +104,7 @@ impl AppState {
             health_probe,
             auth,
             catalog_repo,
+            runs,
             kms,
         }
     }
@@ -115,6 +120,7 @@ impl AppState {
         let auth = AuthServices::live(pg.clone(), valkey.clone(), idwick.clone());
         let catalog_repo: Arc<dyn CatalogRepository> =
             Arc::new(PgCatalogRepository::new(pg.clone()));
+        let runs = RunsServices::live(pg.clone(), valkey.clone());
         let kms = build_kms_cipher(&config);
         Self {
             config: Arc::new(config),
@@ -124,6 +130,7 @@ impl AppState {
             health_probe,
             auth,
             catalog_repo,
+            runs,
             kms,
         }
     }
@@ -139,6 +146,20 @@ impl AppState {
     #[must_use]
     pub fn with_catalog_repo(mut self, catalog_repo: Arc<dyn CatalogRepository>) -> Self {
         self.catalog_repo = catalog_repo;
+        self
+    }
+
+    /// Replaces the [`RunsServices`] bundle (useful for deterministic router unit tests).
+    #[must_use]
+    pub fn with_runs_services(mut self, runs: RunsServices) -> Self {
+        self.runs = runs;
+        self
+    }
+
+    /// Replaces the [`AnticheatEngine`] inside [`RunsServices`].
+    #[must_use]
+    pub fn with_anticheat(mut self, anticheat: AnticheatEngine) -> Self {
+        self.runs.anticheat = anticheat;
         self
     }
 
