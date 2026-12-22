@@ -35,6 +35,7 @@ use gamehub_api::modules::catalog::{
     CatalogFuture, CatalogRepository, ModeSortOrder, ParsedGameManifest, PgCatalogRepository,
     SyncSummary,
 };
+use gamehub_api::modules::daily::DailyServices;
 use gamehub_api::modules::leaderboards::{
     DAILY_LEADERBOARD_TTL_SECS, InMemoryLeaderboardRepository, InMemoryLeaderboardStore,
     LeaderboardDeviceFilter, LeaderboardPeriod, LeaderboardRepository, LeaderboardResponse,
@@ -42,6 +43,7 @@ use gamehub_api::modules::leaderboards::{
     PgLeaderboardRepository, RecordScoreParams, ValkeyLeaderboardStore,
     WEEKLY_LEADERBOARD_TTL_SECS, leaderboard_key, warmup_leaderboards,
 };
+use gamehub_api::modules::progression::ProgressionServices;
 use gamehub_api::modules::runs::{
     InsertRunParams, PlaytimeTracker, RunTokenPayload, RunTokenStore, RunWithOwnerPrivacy,
     RunsFuture, RunsRepository, RunsServices, StartRunResponse, SubmitRunResponse,
@@ -526,6 +528,8 @@ fn build_harness() -> Result<TestHarness, Box<dyn Error>> {
     let state = AppState::new(cfg, pg, valkey, idwick)
         .with_auth_services(auth_services)
         .with_catalog_repo(Arc::clone(&catalog_repo) as Arc<dyn CatalogRepository>)
+        .with_daily_services(DailyServices::in_memory())
+        .with_progression_services(ProgressionServices::in_memory())
         .with_runs_services(runs_services)
         .with_leaderboard_services(lb_services)
         .with_saves_repo(Arc::clone(&saves_repo) as Arc<dyn SavesRepository>);

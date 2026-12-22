@@ -18,6 +18,7 @@ pub use dto::{
 pub use keys::{
     DAILY_LEADERBOARD_TTL_SECS, WEEKLY_LEADERBOARD_TTL_SECS, daily_utc_bounds, format_daily_date,
     format_iso_week, format_period_key, iso_week_utc_bounds, leaderboard_key, period_ttl_secs,
+    platform_season_xp_key,
 };
 pub use repo::{
     InMemoryLeaderboardRepository, LeaderboardRepository, LeaderboardUserProfile,

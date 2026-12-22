@@ -56,6 +56,18 @@ pub struct SubmitRunResponse {
     pub rank: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub total_players: Option<u64>,
+    #[serde(default)]
+    pub xp_gained: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eternal_level: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seasonal_level: Option<i32>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub new_unlocks: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub daily_streak: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub freeze_consumed: Option<bool>,
 }
 
 /// Public run details returned by `GET /api/v1/runs/{run_id}`.

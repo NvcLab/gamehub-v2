@@ -115,6 +115,80 @@
         }
       }
     },
+    "/api/v1/daily/today": {
+      "get": {
+        "tags": [
+          "daily"
+        ],
+        "summary": "Returns today's UTC Daily Challenges, UTC midnight reset countdown, caller's daily standing,\nand streak/freeze summary.",
+        "operationId": "get_daily_today",
+        "responses": {
+          "200": {
+            "description": "Today's Daily Challenges and streak summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyTodayResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Backing store temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/daily/{date}/archive": {
+      "get": {
+        "tags": [
+          "daily"
+        ],
+        "summary": "Returns practice-only deterministic seeds for a strictly past UTC date (`date < today_utc`).",
+        "description": "Today's live seeds and future dates are rejected with `422 validation_failed`.",
+        "operationId": "get_daily_archive",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "path",
+            "description": "Past UTC date in YYYY-MM-DD format (must be strictly before today UTC)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Past Daily Challenge practice seeds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyArchiveResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid date format, today's date, or future date",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/games": {
       "get": {
         "tags": [
@@ -507,6 +581,70 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/leaderboards/platform/season": {
+      "get": {
+        "tags": [
+          "leaderboards"
+        ],
+        "summary": "Returns the global seasonal XP & level leaderboard (`lb:platform:season:{season_id}:xp`) with\nautomatic cold-start warmup from `seasonal_xp` and optional caller standing.",
+        "operationId": "get_season_leaderboard",
+        "parameters": [
+          {
+            "name": "season",
+            "in": "query",
+            "description": "Optional global season identifier (`>= 1`). Defaults to `platform_settings.current_global_season.id`.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximum number of ranked entries to return (`1..=100`, default `50`).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Global seasonal XP and level leaderboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonLeaderboardResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid query parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Leaderboard store temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -1115,6 +1253,169 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0
+          }
+        }
+      },
+      "DailyArchiveChallengeDto": {
+        "type": "object",
+        "description": "Practice-only past Daily Challenge entry returned by `GET /api/v1/daily/{date}/archive`.",
+        "required": [
+          "game_slug",
+          "mode_id",
+          "seed",
+          "config",
+          "is_practice"
+        ],
+        "properties": {
+          "config": {},
+          "game_slug": {
+            "type": "string"
+          },
+          "is_practice": {
+            "type": "boolean"
+          },
+          "mode_id": {
+            "type": "string"
+          },
+          "seed": {
+            "type": "string"
+          }
+        }
+      },
+      "DailyArchiveResponse": {
+        "type": "object",
+        "description": "Response payload returned by `GET /api/v1/daily/{date}/archive`.",
+        "required": [
+          "date",
+          "is_practice",
+          "challenges"
+        ],
+        "properties": {
+          "challenges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyArchiveChallengeDto"
+            }
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "is_practice": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DailyChallengeItemDto": {
+        "type": "object",
+        "description": "A single Daily Challenge entry returned by `GET /api/v1/daily/today`.",
+        "required": [
+          "game_slug",
+          "mode_id",
+          "seed",
+          "config",
+          "total_players"
+        ],
+        "properties": {
+          "config": {},
+          "game_slug": {
+            "type": "string"
+          },
+          "mode_id": {
+            "type": "string"
+          },
+          "seed": {
+            "type": "string"
+          },
+          "total_players": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "user_best_score": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "user_rank": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "DailyStreakSummaryDto": {
+        "type": "object",
+        "description": "Authenticated user's Daily Challenge streak and freeze allowance summary.",
+        "required": [
+          "current_streak",
+          "freezes_left",
+          "completed_today"
+        ],
+        "properties": {
+          "completed_today": {
+            "type": "boolean"
+          },
+          "current_streak": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "freezes_left": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "last_completed_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "DailyTodayResponse": {
+        "type": "object",
+        "description": "Response payload returned by `GET /api/v1/daily/today`.",
+        "required": [
+          "date",
+          "resets_at_utc",
+          "seconds_until_reset",
+          "challenges"
+        ],
+        "properties": {
+          "challenges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyChallengeItemDto"
+            }
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "resets_at_utc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "seconds_until_reset": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "streak": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DailyStreakSummaryDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -1975,6 +2276,129 @@
           }
         }
       },
+      "SeasonLeaderboardEntryDto": {
+        "type": "object",
+        "description": "A single ranked player row on `GET /api/v1/leaderboards/platform/season`.",
+        "required": [
+          "rank",
+          "user_id",
+          "username",
+          "display_name",
+          "seasonal_xp",
+          "seasonal_level",
+          "eternal_level",
+          "is_me"
+        ],
+        "properties": {
+          "avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "eternal_level": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "is_me": {
+            "type": "boolean"
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Exact 1-based seasonal rank (`#1` has the highest seasonal XP).",
+            "minimum": 0
+          },
+          "seasonal_level": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "seasonal_xp": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "SeasonLeaderboardMeDto": {
+        "type": "object",
+        "description": "Authenticated caller's standing on the seasonal XP leaderboard.",
+        "required": [
+          "rank",
+          "total_players",
+          "seasonal_xp",
+          "seasonal_level"
+        ],
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "seasonal_level": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "seasonal_xp": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_players": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "SeasonLeaderboardResponse": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/leaderboards/platform/season`.",
+        "required": [
+          "season_id",
+          "season_name",
+          "total_players",
+          "entries"
+        ],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeasonLeaderboardEntryDto"
+            }
+          },
+          "me": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SeasonLeaderboardMeDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "season_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "season_name": {
+            "type": "string"
+          },
+          "total_players": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
       "StartRunRequest": {
         "type": "object",
         "description": "Request body for `POST /api/v1/runs/start`.",
@@ -2087,8 +2511,34 @@
           "anticheat_status": {
             "$ref": "#/components/schemas/AnticheatStatus"
           },
+          "daily_streak": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "eternal_level": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "freeze_consumed": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "is_new_best": {
             "type": "boolean"
+          },
+          "new_unlocks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "rank": {
             "type": [
@@ -2106,6 +2556,13 @@
             "type": "integer",
             "format": "int64"
           },
+          "seasonal_level": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
           "total_players": {
             "type": [
               "integer",
@@ -2113,6 +2570,10 @@
             ],
             "format": "int64",
             "minimum": 0
+          },
+          "xp_gained": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -2208,8 +2669,12 @@
       "description": "Solo/Daily run lifecycle, anti-cheat replay verification, and playtime tracking"
     },
     {
+      "name": "daily",
+      "description": "Daily Challenge deterministic seeds, streaks, monthly freezes, and past practice archive"
+    },
+    {
       "name": "leaderboards",
-      "description": "Valkey 9 ZSET O(log N) game leaderboards"
+      "description": "Valkey 9 ZSET O(log N) game and seasonal platform leaderboards"
     },
     {
       "name": "saves",

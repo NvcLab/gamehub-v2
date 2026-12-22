@@ -8,12 +8,9 @@ use chrono::{DateTime, NaiveDate, Utc};
 use fred::clients::Client as ValkeyClient;
 use fred::prelude::{KeysInterface, LuaInterface};
 use fred::types::Expiration;
-use hmac::{Hmac, KeyInit, Mac};
 use idwick_sdk::SecretString;
-use secrecy::ExposeSecret;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use sha2::Sha256;
 use uuid::Uuid;
 
 use crate::core::error::AppError;
@@ -55,8 +52,6 @@ end
 redis.call('SET', KEYS[1], tostring(now), 'EX', ttl)
 return -1
 ";
-
-type HmacSha256 = Hmac<Sha256>;
 
 /// Boxed future alias for dyn-compatible async runs storage and trackers.
 pub type RunsFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T, AppError>> + Send + 'a>>;
@@ -261,18 +256,7 @@ pub fn derive_daily_seed(
     mode_id: &str,
     daily_date: NaiveDate,
 ) -> Result<String, AppError> {
-    let mut mac = HmacSha256::new_from_slice(secret.expose_secret().as_bytes()).map_err(|err| {
-        tracing::error!(error = %err, "failed to initialize HMAC-SHA256 for daily seed");
-        AppError::internal("Failed to derive daily seed")
-    })?;
-    mac.update(b"gamehub-daily-seed-v1:");
-    mac.update(game_slug.as_bytes());
-    mac.update(b":");
-    mac.update(mode_id.as_bytes());
-    mac.update(b":");
-    mac.update(daily_date.to_string().as_bytes());
-    let digest = mac.finalize().into_bytes();
-    encode_hex(&digest[..16])
+    crate::modules::daily::derive_daily_seed(secret, daily_date, game_slug, mode_id)
 }
 
 fn encode_hex(bytes: &[u8]) -> Result<String, AppError> {

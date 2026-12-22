@@ -56,6 +56,12 @@ pub fn leaderboard_key(
     )
 }
 
+/// Builds the canonical Valkey 9 Sorted Set key for the global seasonal XP leaderboard:
+/// `lb:platform:season:{season_id}:xp`
+pub fn platform_season_xp_key(season_id: i32) -> String {
+    format!("lb:platform:season:{season_id}:xp")
+}
+
 /// Returns the half-open UTC `[start, end)` time range covering the ISO week containing `date`.
 pub fn iso_week_utc_bounds(date: NaiveDate) -> (DateTime<Utc>, DateTime<Utc>) {
     let iso = date.iso_week();

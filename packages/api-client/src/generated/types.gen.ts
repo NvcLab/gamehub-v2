@@ -23,6 +23,60 @@ export type BootstrapResponse = {
 };
 
 /**
+ * Practice-only past Daily Challenge entry returned by `GET /api/v1/daily/{date}/archive`.
+ */
+export type DailyArchiveChallengeDto = {
+    config: unknown;
+    game_slug: string;
+    is_practice: boolean;
+    mode_id: string;
+    seed: string;
+};
+
+/**
+ * Response payload returned by `GET /api/v1/daily/{date}/archive`.
+ */
+export type DailyArchiveResponse = {
+    challenges: Array<DailyArchiveChallengeDto>;
+    date: string;
+    is_practice: boolean;
+};
+
+/**
+ * A single Daily Challenge entry returned by `GET /api/v1/daily/today`.
+ */
+export type DailyChallengeItemDto = {
+    config: unknown;
+    game_slug: string;
+    mode_id: string;
+    seed: string;
+    total_players: number;
+    user_best_score?: number | null;
+    user_rank?: number | null;
+};
+
+/**
+ * Authenticated user's Daily Challenge streak and freeze allowance summary.
+ */
+export type DailyStreakSummaryDto = {
+    completed_today: boolean;
+    current_streak: number;
+    freezes_left: number;
+    last_completed_date?: string | null;
+};
+
+/**
+ * Response payload returned by `GET /api/v1/daily/today`.
+ */
+export type DailyTodayResponse = {
+    challenges: Array<DailyChallengeItemDto>;
+    date: string;
+    resets_at_utc: string;
+    seconds_until_reset: number;
+    streak?: DailyStreakSummaryDto | null;
+};
+
+/**
  * Response body returned by `DELETE /api/v1/games/{slug}/save`.
  */
 export type DeleteGameSaveResponse = {
@@ -365,6 +419,45 @@ export type RunDetailResponse = {
 };
 
 /**
+ * A single ranked player row on `GET /api/v1/leaderboards/platform/season`.
+ */
+export type SeasonLeaderboardEntryDto = {
+    avatar_url?: string | null;
+    display_name: string;
+    eternal_level: number;
+    is_me: boolean;
+    /**
+     * Exact 1-based seasonal rank (`#1` has the highest seasonal XP).
+     */
+    rank: number;
+    seasonal_level: number;
+    seasonal_xp: number;
+    user_id: string;
+    username: string;
+};
+
+/**
+ * Authenticated caller's standing on the seasonal XP leaderboard.
+ */
+export type SeasonLeaderboardMeDto = {
+    rank: number;
+    seasonal_level: number;
+    seasonal_xp: number;
+    total_players: number;
+};
+
+/**
+ * Response payload for `GET /api/v1/leaderboards/platform/season`.
+ */
+export type SeasonLeaderboardResponse = {
+    entries: Array<SeasonLeaderboardEntryDto>;
+    me?: SeasonLeaderboardMeDto | null;
+    season_id: number;
+    season_name: string;
+    total_players: number;
+};
+
+/**
  * Request body for `POST /api/v1/runs/start`.
  */
 export type StartRunRequest = {
@@ -406,11 +499,17 @@ export type SubmitRunRequest = {
 export type SubmitRunResponse = {
     anticheat_reason?: string | null;
     anticheat_status: AnticheatStatus;
+    daily_streak?: number | null;
+    eternal_level?: number | null;
+    freeze_consumed?: boolean | null;
     is_new_best: boolean;
+    new_unlocks?: Array<string>;
     rank?: number | null;
     run_id: string;
     score: number;
+    seasonal_level?: number | null;
     total_players?: number | null;
+    xp_gained?: number;
 };
 
 /**
@@ -525,6 +624,61 @@ export type GetBootstrapResponses = {
 };
 
 export type GetBootstrapResponse = GetBootstrapResponses[keyof GetBootstrapResponses];
+
+export type GetDailyTodayData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/daily/today';
+};
+
+export type GetDailyTodayErrors = {
+    /**
+     * Backing store temporarily unavailable
+     */
+    503: ErrorEnvelope;
+};
+
+export type GetDailyTodayError = GetDailyTodayErrors[keyof GetDailyTodayErrors];
+
+export type GetDailyTodayResponses = {
+    /**
+     * Today's Daily Challenges and streak summary
+     */
+    200: DailyTodayResponse;
+};
+
+export type GetDailyTodayResponse = GetDailyTodayResponses[keyof GetDailyTodayResponses];
+
+export type GetDailyArchiveData = {
+    body?: never;
+    path: {
+        /**
+         * Past UTC date in YYYY-MM-DD format (must be strictly before today UTC)
+         */
+        date: string;
+    };
+    query?: never;
+    url: '/api/v1/daily/{date}/archive';
+};
+
+export type GetDailyArchiveErrors = {
+    /**
+     * Invalid date format, today's date, or future date
+     */
+    422: ErrorEnvelope;
+};
+
+export type GetDailyArchiveError = GetDailyArchiveErrors[keyof GetDailyArchiveErrors];
+
+export type GetDailyArchiveResponses = {
+    /**
+     * Past Daily Challenge practice seeds
+     */
+    200: DailyArchiveResponse;
+};
+
+export type GetDailyArchiveResponse = GetDailyArchiveResponses[keyof GetDailyArchiveResponses];
 
 export type ListGamesData = {
     body?: never;
@@ -769,6 +923,44 @@ export type HealthCheckResponses = {
 };
 
 export type HealthCheckResponse = HealthCheckResponses[keyof HealthCheckResponses];
+
+export type GetSeasonLeaderboardData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Optional global season identifier (`>= 1`). Defaults to `platform_settings.current_global_season.id`.
+         */
+        season?: number;
+        /**
+         * Maximum number of ranked entries to return (`1..=100`, default `50`).
+         */
+        limit?: number;
+    };
+    url: '/api/v1/leaderboards/platform/season';
+};
+
+export type GetSeasonLeaderboardErrors = {
+    /**
+     * Invalid query parameters
+     */
+    422: ErrorEnvelope;
+    /**
+     * Leaderboard store temporarily unavailable
+     */
+    503: ErrorEnvelope;
+};
+
+export type GetSeasonLeaderboardError = GetSeasonLeaderboardErrors[keyof GetSeasonLeaderboardErrors];
+
+export type GetSeasonLeaderboardResponses = {
+    /**
+     * Global seasonal XP and level leaderboard
+     */
+    200: SeasonLeaderboardResponse;
+};
+
+export type GetSeasonLeaderboardResponse = GetSeasonLeaderboardResponses[keyof GetSeasonLeaderboardResponses];
 
 export type GetLeaderboardData = {
     body?: never;
