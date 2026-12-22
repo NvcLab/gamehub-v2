@@ -149,6 +149,7 @@ export function hasExplicitOidcClientIdOverride(
 export const GUEST_ID_STORAGE_KEY = 'gamehub.guest_id';
 export const GUEST_NAME_STORAGE_KEY = 'gamehub.guest_name';
 const OIDC_TX_STORAGE_KEY = 'gamehub.oidc.pkce_tx';
+const OIDC_SESSION_STORAGE_KEY = 'gamehub.oidc.session.v1';
 const PKCE_TX_MAX_AGE_MS = 10 * 60 * 1_000;
 const TOKEN_REFRESH_SKEW_MS = 30 * 1_000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -406,7 +407,64 @@ export function createAuthAdapter(config: AuthAdapterConfig = {}): AuthAdapter {
     fetchUserInfo: config.oidcSdk?.fetchUserInfo ?? fetchUserInfo,
   };
 
-  let inMemorySession: AuthSession | null = null;
+  function readPersistedOidcSession(): AuthSession | null {
+    if (!localStore) {
+      return null;
+    }
+    try {
+      const raw = localStore.getItem(OIDC_SESSION_STORAGE_KEY);
+      if (!raw) {
+        return null;
+      }
+      const parsed = JSON.parse(raw) as Partial<AuthSession> | null;
+      if (
+        parsed?.mode !== 'oidc' ||
+        typeof parsed.accessToken !== 'string' ||
+        parsed.accessToken.length === 0 ||
+        !parsed.user ||
+        typeof parsed.user.id !== 'string'
+      ) {
+        localStore.removeItem(OIDC_SESSION_STORAGE_KEY);
+        return null;
+      }
+      const expiresAtMs =
+        typeof parsed.expiresAtMs === 'number' && Number.isFinite(parsed.expiresAtMs)
+          ? parsed.expiresAtMs
+          : null;
+      // Drop expired sessions that have no refresh token.
+      if (expiresAtMs !== null && now() >= expiresAtMs && !parsed.refreshToken) {
+        localStore.removeItem(OIDC_SESSION_STORAGE_KEY);
+        return null;
+      }
+      return {
+        mode: 'oidc',
+        accessToken: parsed.accessToken,
+        refreshToken: typeof parsed.refreshToken === 'string' ? parsed.refreshToken : undefined,
+        idToken: typeof parsed.idToken === 'string' ? parsed.idToken : undefined,
+        expiresAtMs,
+        user: parsed.user,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  function persistOidcSession(session: AuthSession | null): void {
+    if (!localStore) {
+      return;
+    }
+    try {
+      if (session?.mode !== 'oidc') {
+        localStore.removeItem(OIDC_SESSION_STORAGE_KEY);
+      } else {
+        localStore.setItem(OIDC_SESSION_STORAGE_KEY, JSON.stringify(session));
+      }
+    } catch {
+      // Ignore storage write errors in restricted browsing contexts.
+    }
+  }
+
+  let inMemorySession: AuthSession | null = readPersistedOidcSession();
   let cachedDiscovery: DiscoveryDocument | null = null;
 
   async function resolveDiscovery(): Promise<DiscoveryDocument> {
@@ -494,12 +552,14 @@ export function createAuthAdapter(config: AuthAdapterConfig = {}): AuthAdapter {
 
     if (!response.ok) {
       inMemorySession = null;
+      persistOidcSession(null);
       return null;
     }
 
     const tokens = (await response.json()) as Partial<TokenResponse>;
     if (typeof tokens.access_token !== 'string' || tokens.access_token.length === 0) {
       inMemorySession = null;
+      persistOidcSession(null);
       return null;
     }
 
@@ -515,6 +575,7 @@ export function createAuthAdapter(config: AuthAdapterConfig = {}): AuthAdapter {
       idToken: tokens.id_token ?? current.idToken,
       expiresAtMs,
     };
+    persistOidcSession(inMemorySession);
 
     return inMemorySession.accessToken;
   }
@@ -708,6 +769,7 @@ export function createAuthAdapter(config: AuthAdapterConfig = {}): AuthAdapter {
       };
 
       inMemorySession = session;
+      persistOidcSession(session);
       return {
         session,
         returnTo: tx.returnTo,
@@ -750,6 +812,7 @@ export function createAuthAdapter(config: AuthAdapterConfig = {}): AuthAdapter {
     async logout(options: LogoutOptions = {}): Promise<void> {
       const previous = inMemorySession;
       inMemorySession = null;
+      persistOidcSession(null);
       clearPkceTx();
 
       if (options.redirectToProvider && previous?.mode === 'oidc') {

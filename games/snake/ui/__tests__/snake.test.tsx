@@ -147,11 +147,11 @@ describe('SnakeGame UI component', () => {
     await runtime.dispose();
   });
 
-  it('renders mobile TouchDPad on mobile devices and supports Russian locale', async () => {
+  it('renders mobile TouchDPad on mobile devices when enabled and supports Russian locale', async () => {
     const runtime = createGameSdkRuntime({
       slug: 'snake',
       modeId: 'wrap',
-      env: { locale: 'ru', device: 'mobile' },
+      env: { locale: 'ru', device: 'mobile', mobileControlsLayout: 'dpad_right' },
       runs: {
         async start() {
           return { runToken: null, seed: 'ru-mobile-seed' };

@@ -130,11 +130,16 @@ describe('Game2048 UI component', () => {
     await runtime.dispose();
   });
 
-  it('renders 5x5 board with mobile touch D-Pad and Russian copy', async () => {
+  it('renders 5x5 board with mobile touch D-Pad when enabled and Russian copy', async () => {
     const runtime = createGameSdkRuntime({
       slug: '2048',
       modeId: 'big',
-      env: { locale: 'ru', device: 'mobile', colorblindPalette: 'deuteranopia' },
+      env: {
+        locale: 'ru',
+        device: 'mobile',
+        colorblindPalette: 'deuteranopia',
+        mobileControlsLayout: 'dpad_right',
+      },
       runs: {
         async start() {
           return { runToken: null, seed: 'ui-2048-seed-big' };
