@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-router';
 import { Swords, Users } from 'lucide-react';
 import { AppShell } from '@/components/app-shell';
+import { AdminPage } from '@/features/admin/admin-page';
 import { AuthCallbackPage } from '@/features/auth/auth-callback-page';
 import { DailyPage } from '@/features/daily/daily-page';
 import { HomePage } from '@/features/home/home-page';
@@ -129,6 +130,12 @@ const settingsRoute = createRoute({
   component: SettingsPage,
 });
 
+const adminRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/admin',
+  component: AdminPage,
+});
+
 export const routeTree = rootRoute.addChildren([
   indexRoute,
   authCallbackRoute,
@@ -141,6 +148,7 @@ export const routeTree = rootRoute.addChildren([
   profileRoute,
   publicUserRoute,
   settingsRoute,
+  adminRoute,
 ]);
 
 export function createAppRouter(history?: RouterHistory) {
