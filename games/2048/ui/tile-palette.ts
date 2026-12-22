@@ -20,12 +20,12 @@ export interface BoardSurfacePalette {
 }
 
 const DARK_SURFACE: BoardSurfacePalette = {
-  frameBg: '#141419',
-  frameBorder: 'rgba(255, 255, 255, 0.09)',
-  cellBg: '#1C1C24',
-  cellBorder: 'rgba(255, 255, 255, 0.045)',
-  cellShadow: 'inset 0 1px 2px rgba(0, 0, 0, 0.34)',
-  tileShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 4px rgba(0, 0, 0, 0.28)',
+  frameBg: '#121217',
+  frameBorder: 'rgba(255, 255, 255, 0.10)',
+  cellBg: '#181820',
+  cellBorder: 'rgba(255, 255, 255, 0.04)',
+  cellShadow: 'inset 0 2px 4px rgba(0, 0, 0, 0.42)',
+  tileShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 2px 4px rgba(0, 0, 0, 0.30)',
   accentBg: '#F59E0B',
   accentText: '#09090B',
   accentBorder: 'rgba(245, 158, 11, 0.45)',
@@ -48,8 +48,8 @@ const LIGHT_SURFACE: BoardSurfacePalette = {
  * Strictly high contrast with matte surfaces and zero neon bloom.
  */
 const DARK_STANDARD_TILES: Readonly<Record<number, TileStyleSpec>> = {
-  2: { bg: '#23232D', fg: '#FAFAFA', border: 'rgba(255, 255, 255, 0.10)' },
-  4: { bg: '#2D2B36', fg: '#FDE68A', border: 'rgba(253, 230, 138, 0.22)' },
+  2: { bg: '#2F303D', fg: '#FAFAFA', border: 'rgba(255, 255, 255, 0.18)' },
+  4: { bg: '#3B3746', fg: '#FDE68A', border: 'rgba(253, 230, 138, 0.28)' },
   8: { bg: '#92400E', fg: '#FEF3C7', border: 'rgba(245, 158, 11, 0.38)' },
   16: { bg: '#B45309', fg: '#FFFBEB', border: 'rgba(251, 191, 36, 0.44)' },
   32: { bg: '#C2410C', fg: '#FFF7ED', border: 'rgba(251, 146, 60, 0.48)' },

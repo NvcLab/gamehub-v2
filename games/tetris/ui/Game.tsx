@@ -757,9 +757,9 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
                 type="button"
                 onClick={startPlaying}
                 data-testid="tetris-play-button"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-violet-500 px-4 text-xs font-semibold text-white transition-colors hover:bg-violet-400"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-violet-500 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-violet-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 cursor-pointer"
               >
-                <Play className="size-3.5" aria-hidden="true" />
+                <Play className="size-4" aria-hidden="true" />
                 <span>{t('actions.play')}</span>
               </button>
             </div>
@@ -867,9 +867,11 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
       {/* Discreet Controls Hint */}
       {showControlsHint &&
         (isMobile ? (
-          <p className="max-w-[460px] text-center text-[11px] text-muted-foreground">
-            {t('controls.touchHint')}
-          </p>
+          showTouchControls ? (
+            <p className="max-w-[460px] text-center text-[11px] text-muted-foreground">
+              {t('controls.touchHint')}
+            </p>
+          ) : null
         ) : (
           <div className="hidden items-center justify-center gap-3 text-[11px] text-muted-foreground sm:flex">
             <span className="inline-flex items-center gap-1">

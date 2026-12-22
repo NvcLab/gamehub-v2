@@ -6,7 +6,7 @@ import {
   TouchDPad,
   useGameLoop,
 } from '@gamehub/game-sdk/react';
-import { Cpu, Play } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { type PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { renderSnakeBoard } from './canvas-renderer.js';
 import {
@@ -471,7 +471,7 @@ export default function SnakeGame({ sdk }: GameComponentProps) {
       data-testid="snake-game-root"
       data-snake-mode={mode}
       data-snake-runtime={runtimeKind}
-      className="flex h-full w-full max-w-full flex-col items-center justify-center gap-2 overflow-hidden px-2 py-2 sm:px-3"
+      className="flex h-full w-full max-w-full flex-col items-center justify-start pt-3 sm:justify-center sm:pt-2 gap-2.5 overflow-hidden px-2 py-2 sm:px-3"
     >
       {/* Square responsive HiDPI Canvas arena with touch swipe gestures */}
       <div
@@ -530,45 +530,43 @@ export default function SnakeGame({ sdk }: GameComponentProps) {
         )}
       </div>
 
-      {/* Discreet desktop keycap hint strip + runtime badge */}
-      <div
-        style={{ width: boardDimension }}
-        className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground"
-      >
-        {showHint ? (
-          isMobile ? (
-            <span className="truncate">{t('controls.hintMobile')}</span>
-          ) : (
-            <div className="hidden items-center gap-3 sm:flex">
-              <span className="inline-flex items-center gap-1.5">
-                <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground/85">
-                  WASD
-                </kbd>
-                <span className="text-muted-foreground/60">/</span>
-                <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground/85">
-                  Arrows
-                </kbd>
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground/85">
-                  F
-                </kbd>
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground/85">
-                  R
-                </kbd>
-              </span>
-            </div>
-          )
+      {/* Discreet desktop keycap hint strip */}
+      {showHint &&
+        (isMobile ? (
+          showTouchControls ? (
+            <p
+              style={{ width: boardDimension }}
+              className="truncate text-center text-[11px] text-muted-foreground"
+            >
+              {t('controls.hintMobile')}
+            </p>
+          ) : null
         ) : (
-          <span />
-        )}
-        <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-surface/80 px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
-          <Cpu className="size-3 text-emerald-500" aria-hidden="true" />
-          <span>{runtimeKind === 'wasm' ? t('status.wasmBadge') : t('status.fallbackBadge')}</span>
-        </span>
-      </div>
+          <div
+            style={{ width: boardDimension }}
+            className="hidden items-center justify-center gap-3 text-[11px] text-muted-foreground sm:flex"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground/85">
+                WASD
+              </kbd>
+              <span className="text-muted-foreground/60">/</span>
+              <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground/85">
+                Arrows
+              </kbd>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground/85">
+                F
+              </kbd>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground/85">
+                R
+              </kbd>
+            </span>
+          </div>
+        ))}
 
       {/* Optional Touch D-Pad rendered on mobile only when enabled in Settings */}
       {showTouchControls && (
