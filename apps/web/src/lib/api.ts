@@ -366,3 +366,37 @@ export function createAuthenticatedRunsAdapter(
     },
   };
 }
+
+export interface DailyChallengeItem {
+  readonly game_slug: string;
+  readonly mode_id: string;
+  readonly seed: string;
+  readonly completed?: boolean;
+  readonly user_best_score?: number | null;
+  readonly total_participants?: number;
+}
+
+export interface DailyTodayResponse {
+  readonly date: string;
+  readonly resets_at?: string;
+  readonly current_streak?: number;
+  readonly streak_freezes_left?: number;
+  readonly challenges: readonly DailyChallengeItem[];
+}
+
+export async function fetchDailyToday(signal?: AbortSignal): Promise<DailyTodayResponse> {
+  const response = await fetch(buildApiUrl('/api/v1/daily/today'), {
+    method: 'GET',
+    signal,
+    headers: {
+      Accept: 'application/json',
+      ...buildAuthHeaders(),
+    },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Daily endpoint unavailable (${response.status})`);
+  }
+
+  return (await response.json()) as DailyTodayResponse;
+}

@@ -1,5 +1,6 @@
 import { Link, Outlet, useRouter, useRouterState } from '@tanstack/react-router';
 import {
+  AlertCircle,
   Flame,
   Gamepad2,
   Home,
@@ -7,14 +8,17 @@ import {
   LogIn,
   Monitor,
   Moon,
+  Search,
   Settings,
   Sun,
   Swords,
   Trophy,
   User,
   Users,
+  X,
 } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { CommandPalette } from '@/components/command-palette';
 import { Button } from '@/components/ui/button';
 import { useTelegramMiniApp } from '@/hooks/use-telegram-miniapp';
 import { extractStartAppParam, resolveStartAppParam } from '@/lib/link-resolver';
@@ -82,13 +86,17 @@ export function AppShell() {
   const { isMiniApp } = useTelegramMiniApp(router);
   const startAppHandledRef = useRef(false);
   const hideChrome = isGamePlayerRoute(pathname);
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
   const { locale, toggleLocale, t } = useI18n();
   const theme = useThemeStore((state) => state.theme);
   const cycleTheme = useThemeStore((state) => state.cycleTheme);
   const authMode = useAuthStore((state) => state.mode);
+  const authStatus = useAuthStore((state) => state.status);
+  const authError = useAuthStore((state) => state.error);
   const authUser = useAuthStore((state) => state.user);
   const login = useAuthStore((state) => state.login);
+  const clearAuthError = useAuthStore((state) => state.clearError);
 
   useEffect(() => {
     if (startAppHandledRef.current) {
@@ -114,6 +122,22 @@ export function AppShell() {
     }
   }, [router]);
 
+  useEffect(() => {
+    if (hideChrome) {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.code === 'KeyK') {
+        event.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [hideChrome]);
+
   const themeLabelKey: LocaleKey =
     theme === 'light'
       ? 'controls.theme.light'
@@ -121,6 +145,12 @@ export function AppShell() {
         ? 'controls.theme.system'
         : 'controls.theme.dark';
   const themeLabel = t(themeLabelKey);
+
+  const triggerSignIn = () => {
+    void login(router.state.location.href || '/').catch(() => {
+      // Error is stored in useAuthStore and surfaced in the alert bar.
+    });
+  };
 
   if (hideChrome) {
     return (
@@ -140,7 +170,7 @@ export function AppShell() {
         className="sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur-md pt-[calc(var(--tg-safe-top)+var(--tg-content-safe-top))]"
       >
         <div className="mx-auto flex h-12 md:h-14 w-full max-w-7xl items-center justify-between gap-2 px-4 md:px-6">
-          <div className="flex items-center gap-4 lg:gap-6 min-w-0">
+          <div className="flex items-center gap-3 lg:gap-5 min-w-0">
             <Link
               to="/"
               className="flex items-center gap-2 font-medium tracking-tight text-foreground hover:opacity-90 transition-opacity shrink-0"
@@ -169,7 +199,7 @@ export function AppShell() {
                     className:
                       'border-transparent text-muted-foreground hover:text-foreground hover:bg-elevated/60',
                   }}
-                  className="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm transition-colors"
                 >
                   <Icon className="size-4" aria-hidden="true" />
                   <span>{t(labelKey)}</span>
@@ -179,6 +209,18 @@ export function AppShell() {
           </div>
 
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              aria-label={t('commandPalette.triggerAria')}
+              data-testid="topbar-search-trigger"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-canvas/80 px-2.5 text-xs text-muted-foreground transition-colors hover:bg-elevated hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Search className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden lg:inline">{t('commandPalette.triggerLabel')}</span>
+              <kbd className="kbd-keycap hidden lg:inline-flex">Ctrl K</kbd>
+            </button>
+
             <Button
               variant="outline"
               size="sm"
@@ -200,16 +242,15 @@ export function AppShell() {
               className="h-9 px-2 sm:px-2.5 text-xs"
             >
               <ThemeIcon theme={theme} />
-              <span className="hidden sm:inline">{themeLabel}</span>
+              <span className="hidden xl:inline">{themeLabel}</span>
             </Button>
 
             {authMode === 'guest' && !isMiniApp ? (
               <Button
                 variant="default"
                 size="sm"
-                onClick={() => {
-                  void login(router.state.location.href || '/');
-                }}
+                onClick={triggerSignIn}
+                disabled={authStatus === 'authenticating'}
                 data-testid="sign-in-button"
                 className="h-9 px-2.5 sm:px-3 text-xs"
               >
@@ -253,9 +294,46 @@ export function AppShell() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-24 md:px-6 md:py-8 md:pb-10">
+      {authStatus === 'error' && authError && pathname !== '/auth/callback' ? (
+        <div
+          role="alert"
+          data-testid="auth-error-banner"
+          className="border-b border-destructive/30 bg-destructive/10"
+        >
+          <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs md:px-6">
+            <div className="flex min-w-0 items-center gap-2 text-destructive">
+              <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+              <span className="truncate font-medium">
+                {t('auth.errorBannerPrefix')}: {authError}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={triggerSignIn}
+                className="h-7 px-2.5 text-xs"
+              >
+                {t('auth.callback.retry')}
+              </Button>
+              <button
+                type="button"
+                onClick={clearAuthError}
+                aria-label={t('auth.errorBannerDismissAria')}
+                className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-elevated hover:text-foreground cursor-pointer"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 pb-24 md:px-6 md:py-6 md:pb-10">
         <Outlet />
       </main>
+
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
 
       <nav
         aria-label="Mobile"

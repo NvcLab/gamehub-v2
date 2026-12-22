@@ -91,6 +91,34 @@
       "deviceType": "DESKTOP",
       "theme": "DARK",
       "route": "/admin"
+    },
+    {
+      "id": "9fda37564c19450e8a3e87a4e8d76386",
+      "title": "GameHub v2 — Scalable Multi-Game Library & Hub (Desktop Dark)",
+      "deviceType": "DESKTOP",
+      "theme": "DARK",
+      "route": "/"
+    },
+    {
+      "id": "a412350c25064eb8b6a246ac6c472b58",
+      "title": "GameHub v2 — Scalable Multi-Game Library & Hub (Desktop Light)",
+      "deviceType": "DESKTOP",
+      "theme": "LIGHT",
+      "route": "/"
+    },
+    {
+      "id": "db198b1f1089493aab4827f4056efc57",
+      "title": "GameHub v2 — Scalable Multi-Game Library & Hub (Mobile Dark)",
+      "deviceType": "MOBILE",
+      "theme": "DARK",
+      "route": "/"
+    },
+    {
+      "id": "2274538a377d4bd6bd8d71db851802fc",
+      "title": "GameHub v2 — Scalable Multi-Game Library & Hub (Mobile Light)",
+      "deviceType": "MOBILE",
+      "theme": "LIGHT",
+      "route": "/"
     }
   ]
 }

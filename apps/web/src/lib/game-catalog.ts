@@ -31,7 +31,18 @@ import {
 } from 'lucide-react';
 
 export const CATALOG_FILTER_CATEGORIES = ['all', 'arcade', 'puzzle', 'strategy', 'pvp'] as const;
-export type CatalogFilterCategory = (typeof CATALOG_FILTER_CATEGORIES)[number];
+export type CoreCatalogFilterCategory = (typeof CATALOG_FILTER_CATEGORIES)[number];
+export type CatalogFilterCategory = CoreCatalogFilterCategory | GameCategory;
+
+export interface CatalogCapabilityFilters {
+  readonly solo?: boolean;
+  readonly pvp?: boolean;
+  readonly daily?: boolean;
+  readonly saves?: boolean;
+  readonly favoritesOnly?: boolean;
+}
+
+export type CatalogSortBy = 'featured' | 'playable' | 'recent' | 'az';
 
 export interface CatalogGameCapabilities {
   readonly solo: boolean;
@@ -81,6 +92,8 @@ export interface CatalogFilterOptions {
   readonly query: string;
   readonly filter: CatalogFilterCategory;
   readonly locale: GameLocale;
+  readonly capabilities?: CatalogCapabilityFilters;
+  readonly favoriteSlugs?: readonly string[];
 }
 
 const GAME_ICON_MAP: Readonly<Record<string, LucideIcon>> = {
@@ -717,17 +730,78 @@ export function matchesCatalogFilter(
   return item.category === filter;
 }
 
+export function getVisibleFilterCategories(
+  items: readonly CatalogGameItem[],
+): readonly CatalogFilterCategory[] {
+  const enabled = items.filter((item) => item.enabled);
+  const categories: CatalogFilterCategory[] = [...CATALOG_FILTER_CATEGORIES];
+  const extras: readonly GameCategory[] = [
+    'board',
+    'card',
+    'simulator',
+    'party',
+    'trivia',
+    'word',
+    'action',
+  ];
+
+  for (const extra of extras) {
+    if (enabled.some((item) => item.category === extra)) {
+      categories.push(extra);
+    }
+  }
+
+  return categories;
+}
+
+export function getCatalogCategoryCounts(
+  items: readonly CatalogGameItem[],
+): Readonly<Record<CatalogFilterCategory, number>> {
+  const enabled = items.filter((item) => item.enabled);
+  return {
+    all: enabled.length,
+    arcade: enabled.filter((item) => matchesCatalogFilter(item, 'arcade')).length,
+    puzzle: enabled.filter((item) => matchesCatalogFilter(item, 'puzzle')).length,
+    strategy: enabled.filter((item) => matchesCatalogFilter(item, 'strategy')).length,
+    pvp: enabled.filter((item) => matchesCatalogFilter(item, 'pvp')).length,
+    board: enabled.filter((item) => item.category === 'board').length,
+    card: enabled.filter((item) => item.category === 'card').length,
+    simulator: enabled.filter((item) => item.category === 'simulator').length,
+    party: enabled.filter((item) => item.category === 'party').length,
+    trivia: enabled.filter((item) => item.category === 'trivia').length,
+    word: enabled.filter((item) => item.category === 'word').length,
+    action: enabled.filter((item) => item.category === 'action').length,
+  };
+}
+
 export function filterCatalogGames(
   items: readonly CatalogGameItem[],
   options: CatalogFilterOptions,
 ): readonly CatalogGameItem[] {
   const normalizedQuery = options.query.trim().toLowerCase();
+  const favoriteSet = options.favoriteSlugs ? new Set(options.favoriteSlugs) : null;
+  const caps = options.capabilities;
 
   return items.filter((item) => {
     if (!item.enabled) {
       return false;
     }
     if (!matchesCatalogFilter(item, options.filter)) {
+      return false;
+    }
+    if (caps?.solo && !item.capabilities.solo) {
+      return false;
+    }
+    if (caps?.pvp && !item.capabilities.pvp) {
+      return false;
+    }
+    if (caps?.daily && !item.capabilities.daily) {
+      return false;
+    }
+    if (caps?.saves && !item.capabilities.saves) {
+      return false;
+    }
+    if (caps?.favoritesOnly && !(favoriteSet?.has(item.slug) ?? false)) {
       return false;
     }
     if (!normalizedQuery) {
@@ -745,10 +819,65 @@ export function filterCatalogGames(
       item.localized.ru.title,
       item.localized.ru.description,
       ...item.tags,
+      ...item.modes.flatMap((mode) => [mode.id, mode.locales.en.title, mode.locales.ru.title]),
     ]
       .join(' ')
       .toLowerCase();
 
     return haystack.includes(normalizedQuery);
+  });
+}
+
+export function sortCatalogGames(
+  items: readonly CatalogGameItem[],
+  sortBy: CatalogSortBy,
+  locale: GameLocale,
+  recentBySlug?: ReadonlyMap<string, number>,
+): readonly CatalogGameItem[] {
+  const copy = [...items];
+
+  if (sortBy === 'az') {
+    return copy.sort((a, b) => {
+      const aTitle = (a.localized[locale] ?? a.localized.en).title;
+      const bTitle = (b.localized[locale] ?? b.localized.en).title;
+      return aTitle.localeCompare(bTitle, locale);
+    });
+  }
+
+  if (sortBy === 'playable') {
+    return copy.sort((a, b) => {
+      if (a.status !== b.status) {
+        return a.status === 'ready' ? -1 : 1;
+      }
+      if (a.sortOrder !== b.sortOrder) {
+        return a.sortOrder - b.sortOrder;
+      }
+      return a.slug.localeCompare(b.slug);
+    });
+  }
+
+  if (sortBy === 'recent') {
+    return copy.sort((a, b) => {
+      const aTime = recentBySlug?.get(a.slug) ?? 0;
+      const bTime = recentBySlug?.get(b.slug) ?? 0;
+      if (aTime !== bTime) {
+        return bTime - aTime;
+      }
+      if (a.sortOrder !== b.sortOrder) {
+        return a.sortOrder - b.sortOrder;
+      }
+      return a.slug.localeCompare(b.slug);
+    });
+  }
+
+  // 'featured': featured + playable priority, then sortOrder
+  return copy.sort((a, b) => {
+    if (a.featured !== b.featured) {
+      return a.featured ? -1 : 1;
+    }
+    if (a.sortOrder !== b.sortOrder) {
+      return a.sortOrder - b.sortOrder;
+    }
+    return a.slug.localeCompare(b.slug);
   });
 }
