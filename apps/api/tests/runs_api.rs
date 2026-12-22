@@ -1310,7 +1310,11 @@ async fn daily_replay_is_hidden_from_others_until_next_utc_midnight() -> Result<
     .await?;
     assert_eq!(status, StatusCode::FORBIDDEN);
 
-    // Owner succeeds immediately
+    // Owner succeeds immediately (returns decompressed raw replay payload)
+    let expected_raw_replay = gamehub_api::modules::anticheat::decompress_zstd_bounded(
+        &replay_bytes,
+        gamehub_api::modules::anticheat::MAX_DECODED_REPLAY_BYTES,
+    )?;
     let (status, body) = send_json(
         &harness.router,
         Method::GET,
@@ -1320,7 +1324,7 @@ async fn daily_replay_is_hidden_from_others_until_next_utc_midnight() -> Result<
     )
     .await?;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body, replay_bytes);
+    assert_eq!(body, expected_raw_replay);
 
     // Moderator succeeds immediately
     let (status, body) = send_json(
@@ -1332,7 +1336,7 @@ async fn daily_replay_is_hidden_from_others_until_next_utc_midnight() -> Result<
     )
     .await?;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body, replay_bytes);
+    assert_eq!(body, expected_raw_replay);
 
     // Yesterday's Daily run replay succeeds for any user (past 00:00 UTC next day)
     let yesterday = (Utc::now() - Duration::days(1)).date_naive();
@@ -1368,7 +1372,7 @@ async fn daily_replay_is_hidden_from_others_until_next_utc_midnight() -> Result<
     )
     .await?;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body, replay_bytes);
+    assert_eq!(body, expected_raw_replay);
 
     Ok(())
 }
@@ -2111,6 +2115,7 @@ async fn live_pg18_and_valkey9_runs_lifecycle_and_playtime() -> Result<(), Box<d
 }
 
 #[tokio::test]
+#[allow(clippy::too_many_lines)]
 async fn submit_run_accepts_raw_ghr1_replay_compresses_it_and_updates_leaderboard()
 -> Result<(), Box<dyn Error>> {
     let harness = build_harness(false)?;
@@ -2199,7 +2204,21 @@ async fn submit_run_accepts_raw_ghr1_replay_compresses_it_and_updates_leaderboar
     assert_eq!(lb["entries"][0]["is_me"], json!(true));
     assert_eq!(lb["me"]["rank"], json!(1));
 
-    // 5. Verify stored replay blob is normalized to zstd (magic 28 B5 2F FD)
+    // 5. Verify stored replay blob is normalized to zstd, while GET /replay returns raw GHR1 bytes
+    let stored_run = harness
+        .runs_repo
+        .get_run_by_id(submitted.run_id)
+        .await?
+        .ok_or("expected stored run")?;
+    let stored_blob = stored_run
+        .run
+        .replay_blob
+        .ok_or("expected stored replay_blob")?;
+    assert!(
+        stored_blob.starts_with(&[0x28, 0xB5, 0x2F, 0xFD]),
+        "expected zstd-compressed stored replay"
+    );
+
     let replay_req = Request::builder()
         .method(Method::GET)
         .uri(format!("/api/v1/runs/{}/replay", submitted.run_id))
@@ -2208,9 +2227,10 @@ async fn submit_run_accepts_raw_ghr1_replay_compresses_it_and_updates_leaderboar
     let replay_resp = harness.router.clone().oneshot(replay_req).await?;
     assert_eq!(replay_resp.status(), StatusCode::OK);
     let replay_bytes = replay_resp.into_body().collect().await?.to_bytes();
-    assert!(
-        replay_bytes.starts_with(&[0x28, 0xB5, 0x2F, 0xFD]),
-        "expected zstd-compressed stored replay"
+    assert_eq!(
+        replay_bytes.as_ref(),
+        raw_ghr1.as_slice(),
+        "expected decompressed raw GHR1 replay bytes"
     );
 
     Ok(())

@@ -2,6 +2,7 @@
 //! authentication and `HMAC-SHA256` `guest_seat_token` reconnect support.
 
 use std::sync::Arc;
+use std::time::Instant;
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Query, State};
@@ -20,7 +21,8 @@ use uuid::Uuid;
 use crate::core::error::AppError;
 use crate::core::state::AppState;
 use crate::modules::pvp::engine::{
-    RoomBroadcast, RoomChatMessage, RoomInstance, RoomParticipant, RoomPhase, validate_chat_message,
+    ROOM_EMPTY_GRACE_PERIOD, RoomBroadcast, RoomChatMessage, RoomInstance, RoomParticipant,
+    RoomPhase, validate_chat_message,
 };
 
 type HmacSha256 = Hmac<Sha256>;
@@ -74,6 +76,13 @@ enum ClientWsMessage {
     RoomEmoji { emoji: String },
     #[serde(rename = "room.rematch")]
     RoomRematch,
+    #[serde(rename = "room.forfeit")]
+    RoomForfeit {
+        #[serde(default)]
+        claim_win: bool,
+        #[serde(default)]
+        reason: Option<String>,
+    },
 }
 
 const fn default_true() -> bool {
@@ -358,6 +367,7 @@ async fn handle_client_message(
                 }) {
                     existing.session_id = identity.session_id;
                     existing.connected = true;
+                    existing.disconnected_at = None;
                 } else if !as_spectator && guard.seats.len() < guard.handler.max_players() {
                     let seat_num = u8::try_from(guard.seats.len()).unwrap_or(0);
                     guard.seats.push(RoomParticipant {
@@ -367,6 +377,7 @@ async fn handle_client_message(
                         display_name: identity.display_name.clone(),
                         ready: true,
                         connected: true,
+                        disconnected_at: None,
                     });
                     if guard.seats.len() == guard.handler.max_players()
                         && guard.phase == RoomPhase::Waiting
@@ -379,6 +390,8 @@ async fn handle_client_message(
                         .spectators
                         .insert(identity.session_id, identity.display_name.clone());
                 }
+
+                guard.empty_since = None;
 
                 let viewer_seat = guard.seat_for_session(identity.session_id, identity.user_id);
                 let envelope = guard.projected_envelope(viewer_seat);
@@ -451,7 +464,11 @@ async fn handle_client_message(
                 send_error(socket, &reason).await?;
             } else if finished_to_persist {
                 let guard = room_arc.lock().await;
-                state.pvp.rooms.persist_finished_match(&guard).await;
+                state
+                    .pvp
+                    .rooms
+                    .persist_finished_match(&guard, &state.event_bus)
+                    .await;
             }
         }
         ClientWsMessage::RoomChat { text } => {
@@ -513,11 +530,72 @@ async fn handle_client_message(
                 guard.rematch_votes.insert(seat);
                 if guard.rematch_votes.len() >= guard.seats.len() && guard.seats.len() >= 2 {
                     guard.handler.reset_for_rematch();
+                    guard.winner_override = None;
                     guard.rematch_votes.clear();
                     guard.phase = RoomPhase::Playing;
                     guard.started_at = Some(Utc::now());
                 }
                 let _ = guard.tx.send(RoomBroadcast::StateChanged);
+            }
+        }
+        ClientWsMessage::RoomForfeit { claim_win, reason } => {
+            let Some((_, ref room_arc)) = *active_room else {
+                send_error(socket, "Not inside a room").await?;
+                return Ok(());
+            };
+            let is_claim = claim_win || reason.as_deref() == Some("opponent_disconnected");
+            let mut finished_to_persist = false;
+            let err_msg: Option<String> = {
+                let mut guard = room_arc.lock().await;
+                if guard.phase != RoomPhase::Playing {
+                    Some("Match is not currently in progress".to_owned())
+                } else if let Some(seat) =
+                    guard.seat_for_session(identity.session_id, identity.user_id)
+                {
+                    if is_claim {
+                        let opponent_timed_out = guard.seats.iter().any(|s| {
+                            s.seat != seat
+                                && !s.connected
+                                && s.disconnected_at
+                                    .is_some_and(|t| t.elapsed() >= ROOM_EMPTY_GRACE_PERIOD)
+                        });
+                        if opponent_timed_out {
+                            guard.winner_override = Some(seat);
+                            guard.phase = RoomPhase::Finished;
+                            guard.rematch_votes.clear();
+                            finished_to_persist = true;
+                            let _ = guard.tx.send(RoomBroadcast::StateChanged);
+                            None
+                        } else {
+                            Some(
+                                "Opponent has not been disconnected long enough to claim win"
+                                    .to_owned(),
+                            )
+                        }
+                    } else {
+                        let opponent_seat =
+                            guard.seats.iter().find(|s| s.seat != seat).map(|s| s.seat);
+                        guard.winner_override = opponent_seat;
+                        guard.phase = RoomPhase::Finished;
+                        guard.rematch_votes.clear();
+                        finished_to_persist = true;
+                        let _ = guard.tx.send(RoomBroadcast::StateChanged);
+                        None
+                    }
+                } else {
+                    Some("Spectators cannot forfeit a match".to_owned())
+                }
+            };
+
+            if let Some(err) = err_msg {
+                send_error(socket, &err).await?;
+            } else if finished_to_persist {
+                let guard = room_arc.lock().await;
+                state
+                    .pvp
+                    .rooms
+                    .persist_finished_match(&guard, &state.event_bus)
+                    .await;
             }
         }
     }
@@ -537,6 +615,7 @@ async fn leave_room(
                 || (identity.user_id.is_some() && s.user_id == identity.user_id)
         }) {
             seat.connected = false;
+            seat.disconnected_at = Some(Instant::now());
         }
         guard.spectators.remove(&identity.session_id);
         let _ = guard.tx.send(RoomBroadcast::StateChanged);

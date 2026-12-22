@@ -21,8 +21,9 @@ pub use keys::{
     platform_season_xp_key,
 };
 pub use repo::{
-    InMemoryLeaderboardRepository, LeaderboardRepository, LeaderboardUserProfile,
-    PgLeaderboardRepository, WarmupAllTimeRow, WarmupPeriodRow,
+    InMemoryLeaderboardRepository, LeaderboardRepository, LeaderboardRunMeta,
+    LeaderboardUserProfile, PgLeaderboardRepository, PvpRatingRow, WarmupAllTimeRow,
+    WarmupPeriodRow,
 };
 pub use store::{
     BoardSlice, InMemoryLeaderboardStore, LeaderboardFuture, LeaderboardStore, RankSnapshot,
