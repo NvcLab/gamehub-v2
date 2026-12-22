@@ -10,6 +10,12 @@ export {
   type HiDpiCanvasSize,
 } from './hi-dpi-canvas.js';
 export {
+  RoomShell,
+  type RoomShellChatMessage,
+  type RoomShellProps,
+  type RoomShellSeat,
+} from './room-shell.js';
+export {
   type DPadDirection,
   TouchDPad,
   type TouchDPadProps,
