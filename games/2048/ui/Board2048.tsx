@@ -24,12 +24,12 @@ interface PositionedTile {
 
 const KEYFRAMES_CSS = `
 @keyframes gh2048-spawn {
-  0% { transform: scale(0.55); opacity: 0.2; }
+  0% { transform: scale(0.6); opacity: 0.25; }
   100% { transform: scale(1); opacity: 1; }
 }
 @keyframes gh2048-merge {
-  0% { transform: scale(0.92); }
-  50% { transform: scale(1.08); }
+  0% { transform: scale(0.9); }
+  55% { transform: scale(1.07); }
   100% { transform: scale(1); }
 }
 `;
@@ -99,7 +99,7 @@ export function Board2048({
       <style>{KEYFRAMES_CSS}</style>
 
       <div className="relative h-full w-full">
-        {/* Static background cell slots */}
+        {/* Static background recessed cell wells */}
         <div
           aria-hidden="true"
           style={{
@@ -114,6 +114,7 @@ export function Board2048({
                 style={{
                   backgroundColor: surface.cellBg,
                   borderColor: surface.cellBorder,
+                  boxShadow: surface.cellShadow,
                 }}
                 className={`h-full w-full border ${tileRadiusClass}`}
               />
@@ -154,9 +155,10 @@ export function Board2048({
                     backgroundColor: styleSpec.bg,
                     color: styleSpec.fg,
                     borderColor: styleSpec.border,
+                    boxShadow: surface.tileShadow,
                     animation: animationName,
                   }}
-                  className={`relative flex h-full w-full items-center justify-center border font-mono font-semibold tabular-nums leading-none tracking-tight ${tileRadiusClass} ${fontSizeClass}`}
+                  className={`relative flex h-full w-full items-center justify-center border font-mono font-bold tabular-nums leading-none tracking-tight ${tileRadiusClass} ${fontSizeClass}`}
                 >
                   <span>{tile.value}</span>
                   {styleSpec.badgeDot && (

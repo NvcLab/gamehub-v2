@@ -74,24 +74,24 @@ export function resolveBoardPalette(
   const pieces = resolvePieceSwatches(colorblindPalette);
   if (theme === 'light') {
     return {
-      background: '#f8fafc',
-      cellEmpty: '#f1f5f9',
-      gridLine: 'rgba(15, 23, 42, 0.08)',
-      border: '#cbd5e1',
-      ghostStroke: 'rgba(124, 58, 237, 0.55)',
-      ghostFill: 'rgba(124, 58, 237, 0.10)',
-      flashOverlay: 'rgba(139, 92, 246, 0.22)',
+      background: '#F8FAFC',
+      cellEmpty: '#F8FAFC',
+      gridLine: 'rgba(15, 23, 42, 0.06)',
+      border: 'rgba(15, 23, 42, 0.12)',
+      ghostStroke: 'rgba(15, 23, 42, 0.42)',
+      ghostFill: 'rgba(15, 23, 42, 0.04)',
+      flashOverlay: 'rgba(124, 58, 237, 0.18)',
       pieces,
     };
   }
   return {
-    background: '#09090f',
-    cellEmpty: '#12131f',
-    gridLine: 'rgba(148, 163, 184, 0.10)',
-    border: 'rgba(139, 92, 246, 0.35)',
-    ghostStroke: 'rgba(196, 181, 253, 0.65)',
-    ghostFill: 'rgba(139, 92, 246, 0.14)',
-    flashOverlay: 'rgba(167, 139, 250, 0.28)',
+    background: '#0A0B10',
+    cellEmpty: '#0A0B10',
+    gridLine: 'rgba(255, 255, 255, 0.045)',
+    border: 'rgba(255, 255, 255, 0.09)',
+    ghostStroke: 'rgba(226, 232, 240, 0.5)',
+    ghostFill: 'rgba(255, 255, 255, 0.04)',
+    flashOverlay: 'rgba(167, 139, 250, 0.22)',
     pieces,
   };
 }

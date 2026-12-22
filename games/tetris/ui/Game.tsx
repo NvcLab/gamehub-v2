@@ -572,12 +572,23 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
   const settings = sdk.settings.get<TetrisSettings>();
   const showControlsHint = settings.showControlsHint !== false;
   const isMobile = sdk.env.device === 'mobile';
+  const isDark = sdk.env.theme !== 'light';
   const mobileLayout = sdk.env.mobileControlsLayout ?? 'swipe_only';
   const showTouchControls = isMobile && mobileLayout !== 'swipe_only';
-  const boardHeight = showTouchControls
-    ? 'min(calc(100dvh - 15.5rem), calc((100vw - 11.5rem) * 2))'
-    : 'min(calc(100dvh - 6.5rem), calc((100vw - 11.5rem) * 2))';
+  const boardHeight = isMobile
+    ? showTouchControls
+      ? 'min(calc(100dvh - 18.5rem), calc((100vw - 1.5rem) * 2))'
+      : 'min(calc(100dvh - 10rem), calc((100vw - 1.5rem) * 2))'
+    : 'min(calc(100dvh - 7.5rem), calc((100vw - 17rem) * 2))';
   const boardWidth = `calc(${boardHeight} / 2)`;
+
+  const sideStatValue =
+    mode === 'sprint'
+      ? t('hud.sprintProgress', {
+          lines: Math.min(snapshot?.lines ?? 0, SPRINT_TARGET_LINES),
+          target: SPRINT_TARGET_LINES,
+        })
+      : t('hud.levelValue', { level: snapshot?.level ?? 1 });
 
   return (
     <div
@@ -587,60 +598,133 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
       data-runtime={runtimeKind}
       className="flex h-full w-full max-w-full flex-col items-center justify-center gap-2 overflow-hidden px-2 py-2 sm:px-3"
     >
-      {/* Main Arena Row: Hold | Playfield | Next 5 */}
-      <div className="flex w-full items-start justify-center gap-2 sm:gap-4">
-        {/* Hold + Telemetry Sidebar */}
-        <aside
-          aria-label={t('hud.hold')}
-          className="flex w-[76px] shrink-0 flex-col gap-2 sm:w-[96px]"
+      {/* Mobile compact top mini HOLD / Stats / NEXT strip (maximizes 10x20 well) */}
+      {isMobile && (
+        <div
+          style={{ width: boardWidth }}
+          className="flex min-w-[220px] items-center justify-between gap-2 rounded-xl border border-border bg-surface/95 px-2.5 py-1.5"
         >
-          <div
-            data-testid="tetris-hold-panel"
-            className="flex flex-col items-center gap-1.5 rounded-xl border border-border bg-surface/90 p-2 shadow-sm"
-          >
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <div data-testid="tetris-hold-panel" className="flex items-center gap-1.5">
+            <span className="font-mono text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
               {t('hud.hold')}
             </span>
             <PiecePreview
               kind={snapshot?.hold ?? null}
               colorblindPalette={sdk.env.colorblindPalette}
-              size={isMobile ? 'sm' : 'md'}
+              size="xs"
               dimmed={snapshot?.hold_used ?? false}
               emptyLabel={t('hud.emptyHold')}
             />
           </div>
 
-          <div className="flex flex-col gap-1.5 rounded-xl border border-border bg-surface/90 p-2 text-center shadow-sm">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <div className="flex flex-col items-center text-center leading-tight">
+            <span className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
               {mode === 'sprint' ? t('hud.lines') : t('hud.level')}
             </span>
             <span
               data-testid="tetris-side-stat"
-              className="font-mono text-sm font-bold tabular-nums text-violet-400"
+              className="font-mono text-xs font-bold tabular-nums text-violet-400"
             >
-              {mode === 'sprint'
-                ? t('hud.sprintProgress', {
-                    lines: Math.min(snapshot?.lines ?? 0, SPRINT_TARGET_LINES),
-                    target: SPRINT_TARGET_LINES,
-                  })
-                : t('hud.levelValue', { level: snapshot?.level ?? 1 })}
+              {sideStatValue}
             </span>
-            {runtimeKind === 'wasm' && (
-              <span
-                className="inline-flex items-center justify-center gap-1 text-[10px] font-mono text-violet-300/80"
-                title="WASM"
-              >
-                <Cpu className="size-3" aria-hidden="true" />
-                WASM
-              </span>
-            )}
           </div>
-        </aside>
+
+          <div data-testid="tetris-next-panel" className="flex items-center gap-1.5">
+            <span className="font-mono text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {t('hud.next')}
+            </span>
+            <div className="flex items-center gap-1">
+              <PiecePreview
+                kind={snapshot?.next[0] ?? null}
+                colorblindPalette={sdk.env.colorblindPalette}
+                size="xs"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Main Arena Row: 3-column arcade cockpit on desktop; centered full-width well on mobile */}
+      <div className="flex w-full items-start justify-center gap-3 sm:gap-4">
+        {/* Desktop Left Column: HOLD card with C keycap + live Level/Lines/Combo stats */}
+        {!isMobile && (
+          <aside aria-label={t('hud.hold')} className="flex w-[112px] shrink-0 flex-col gap-2.5">
+            <div
+              data-testid="tetris-hold-panel"
+              className="flex flex-col items-center gap-2 rounded-xl border border-border bg-surface p-2.5"
+            >
+              <div className="flex w-full items-center justify-between">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  {t('hud.hold')}
+                </span>
+                <kbd className="rounded border border-border bg-elevated px-1.5 py-0.5 font-mono text-[10px] font-medium leading-none text-foreground/80">
+                  C
+                </kbd>
+              </div>
+              <PiecePreview
+                kind={snapshot?.hold ?? null}
+                colorblindPalette={sdk.env.colorblindPalette}
+                size="md"
+                dimmed={snapshot?.hold_used ?? false}
+                emptyLabel={t('hud.emptyHold')}
+              />
+            </div>
+
+            <div className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-2.5">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  {mode === 'sprint' ? t('hud.lines') : t('hud.level')}
+                </span>
+                <span
+                  data-testid="tetris-side-stat"
+                  className="font-mono text-base font-bold tabular-nums text-violet-400"
+                >
+                  {sideStatValue}
+                </span>
+              </div>
+
+              <div className="h-px w-full bg-border" />
+
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-muted-foreground">{t('hud.lines')}</span>
+                <span className="font-mono font-semibold tabular-nums text-foreground">
+                  {snapshot?.lines ?? 0}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-muted-foreground">{t('hud.combo')}</span>
+                <span className="font-mono font-semibold tabular-nums text-foreground">
+                  {(snapshot?.combo ?? 0) > 0
+                    ? t('hud.comboValue', { combo: snapshot?.combo ?? 0 })
+                    : '-'}
+                </span>
+              </div>
+
+              {runtimeKind === 'wasm' && (
+                <>
+                  <div className="h-px w-full bg-border" />
+                  <span
+                    className="inline-flex items-center justify-center gap-1 font-mono text-[10px] text-muted-foreground"
+                    title="WASM"
+                  >
+                    <Cpu className="size-3 text-violet-400" aria-hidden="true" />
+                    WASM
+                  </span>
+                </>
+              )}
+            </div>
+          </aside>
+        )}
 
         {/* Central 10x20 HiDPI Playfield */}
         <div
-          style={{ width: boardWidth, height: boardHeight }}
-          className="relative shrink-0 overflow-hidden rounded-xl border border-violet-500/35 bg-surface shadow-xl"
+          style={{
+            width: boardWidth,
+            height: boardHeight,
+            backgroundColor: isDark ? '#0A0B10' : '#F8FAFC',
+          }}
+          className="relative shrink-0 overflow-hidden rounded-xl border border-border shadow-sm"
         >
           <HiDpiCanvas
             canvasRef={canvasRef}
@@ -663,7 +747,7 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
           {phase === 'ready' && (
             <div
               data-testid="tetris-ready-overlay"
-              className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/70 p-4 text-center backdrop-blur-[2px]"
+              className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/75 p-4 text-center backdrop-blur-[2px]"
             >
               <p className="text-base font-bold tracking-tight text-foreground">
                 {t('status.readyTitle')}
@@ -673,7 +757,7 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
                 type="button"
                 onClick={startPlaying}
                 data-testid="tetris-play-button"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-violet-500 px-4 text-xs font-semibold text-white shadow-md transition hover:bg-violet-400"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-violet-500 px-4 text-xs font-semibold text-white transition-colors hover:bg-violet-400"
               >
                 <Play className="size-3.5" aria-hidden="true" />
                 <span>{t('actions.play')}</span>
@@ -715,26 +799,36 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
           )}
         </div>
 
-        {/* Next 5-Piece Queue Sidebar */}
-        <aside
-          aria-label={t('hud.next')}
-          data-testid="tetris-next-panel"
-          className="flex w-[76px] shrink-0 flex-col items-center gap-1.5 rounded-xl border border-border bg-surface/90 p-2 shadow-sm sm:w-[96px]"
-        >
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            {t('hud.next')}
-          </span>
-          <div className="flex flex-col items-center gap-1">
-            {NEXT_SLOTS.map((slot) => (
-              <PiecePreview
-                key={`next-slot-${slot}`}
-                kind={snapshot?.next[slot] ?? null}
-                colorblindPalette={sdk.env.colorblindPalette}
-                size={slot === 0 && !isMobile ? 'md' : 'sm'}
-              />
-            ))}
-          </div>
-        </aside>
+        {/* Desktop Right Column: NEXT 5-Piece Queue Card */}
+        {!isMobile && (
+          <aside
+            aria-label={t('hud.next')}
+            data-testid="tetris-next-panel"
+            className="flex w-[112px] shrink-0 flex-col items-center gap-2 rounded-xl border border-border bg-surface p-2.5"
+          >
+            <span className="w-full text-left text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {t('hud.next')}
+            </span>
+            <div className="flex w-full flex-col items-center gap-1.5">
+              {NEXT_SLOTS.map((slot) => (
+                <div
+                  key={`next-slot-${slot}`}
+                  className={
+                    slot === 0
+                      ? 'flex w-full justify-center rounded-lg border border-border/80 bg-elevated/60 py-1'
+                      : 'flex w-full justify-center'
+                  }
+                >
+                  <PiecePreview
+                    kind={snapshot?.next[slot] ?? null}
+                    colorblindPalette={sdk.env.colorblindPalette}
+                    size={slot === 0 ? 'md' : 'sm'}
+                  />
+                </div>
+              ))}
+            </div>
+          </aside>
+        )}
       </div>
 
       {/* Optional Mobile Touch Controls (controlled globally in Settings) */}
@@ -770,12 +864,41 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
         </div>
       )}
 
-      {/* Compact Controls Hint */}
-      {showControlsHint && (
-        <p className="max-w-[460px] text-center text-[11px] text-muted-foreground">
-          {isMobile ? t('controls.touchHint') : t('controls.hint')}
-        </p>
-      )}
+      {/* Discreet Controls Hint */}
+      {showControlsHint &&
+        (isMobile ? (
+          <p className="max-w-[460px] text-center text-[11px] text-muted-foreground">
+            {t('controls.touchHint')}
+          </p>
+        ) : (
+          <div className="hidden items-center justify-center gap-3 text-[11px] text-muted-foreground sm:flex">
+            <span className="inline-flex items-center gap-1">
+              <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground/85">
+                A / D
+              </kbd>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground/85">
+                ↑ / Z
+              </kbd>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground/85">
+                Space
+              </kbd>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground/85">
+                C
+              </kbd>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground/85">
+                R
+              </kbd>
+            </span>
+          </div>
+        ))}
     </div>
   );
 }

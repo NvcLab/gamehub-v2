@@ -5,7 +5,7 @@ import { resolvePieceSwatches } from './piece-palette.js';
 export interface PiecePreviewProps {
   readonly kind: PieceKind | null;
   readonly colorblindPalette: ColorblindPalette;
-  readonly size?: 'sm' | 'md';
+  readonly size?: 'xs' | 'sm' | 'md';
   readonly dimmed?: boolean;
   readonly emptyLabel?: string;
 }
@@ -20,9 +20,13 @@ export function PiecePreview({
   dimmed = false,
   emptyLabel = '-',
 }: PiecePreviewProps) {
+  const boxClass = size === 'xs' ? 'h-6 w-11' : size === 'sm' ? 'h-8 w-14' : 'h-11 w-16';
+
   if (!kind) {
     return (
-      <div className="flex h-10 w-16 items-center justify-center text-[11px] font-medium text-muted-foreground/70">
+      <div
+        className={`flex ${boxClass} items-center justify-center text-[10px] font-medium text-muted-foreground/70`}
+      >
         {emptyLabel}
       </div>
     );
@@ -38,13 +42,13 @@ export function PiecePreview({
   const cols = maxX - minX + 1;
   const rows = maxY - minY + 1;
 
-  const cellPx = size === 'sm' ? 11 : 14;
+  const cellPx = size === 'xs' ? 9 : size === 'sm' ? 11 : 14;
   const width = cols * cellPx;
   const height = rows * cellPx;
 
   return (
     <div
-      className={`flex items-center justify-center ${size === 'sm' ? 'h-8 w-14' : 'h-11 w-16'} ${dimmed ? 'opacity-45' : ''}`}
+      className={`flex items-center justify-center ${boxClass} ${dimmed ? 'opacity-45' : ''}`}
       data-piece={kind}
     >
       <svg

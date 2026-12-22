@@ -464,6 +464,8 @@ export default function SnakeGame({ sdk }: GameComponentProps) {
     ? 'min(calc(100vw - 1rem), calc(100dvh - 15.5rem))'
     : 'min(calc(100vw - 1rem), calc(100dvh - 6.5rem))';
 
+  const isDark = sdk.env.theme !== 'light';
+
   return (
     <div
       data-testid="snake-game-root"
@@ -479,8 +481,13 @@ export default function SnakeGame({ sdk }: GameComponentProps) {
         onPointerCancel={() => {
           swipeOriginRef.current = null;
         }}
-        style={{ touchAction: 'none', width: boardDimension, height: boardDimension }}
-        className="relative shrink-0 overflow-hidden rounded-2xl border border-border bg-surface shadow-xl"
+        style={{
+          touchAction: 'none',
+          width: boardDimension,
+          height: boardDimension,
+          backgroundColor: isDark ? '#0B0D11' : '#F8FAFC',
+        }}
+        className="relative shrink-0 overflow-hidden rounded-xl border border-border shadow-sm"
       >
         <HiDpiCanvas
           canvasRef={canvasRef}
@@ -493,9 +500,9 @@ export default function SnakeGame({ sdk }: GameComponentProps) {
         {phase === 'ready' && !paused && (
           <div
             data-testid="snake-ready-overlay"
-            className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-canvas/55 p-4 text-center backdrop-blur-[2px]"
+            className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-canvas/70 p-4 text-center backdrop-blur-[2px]"
           >
-            <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-semibold tracking-wide text-emerald-400">
+            <span className="rounded-md border border-emerald-500/35 bg-emerald-500/12 px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
               {t(`modes.${mode}`)}
             </span>
             <p className="max-w-xs text-sm font-medium text-foreground">
@@ -505,7 +512,7 @@ export default function SnakeGame({ sdk }: GameComponentProps) {
               type="button"
               onClick={startPlayingIfReady}
               data-testid="snake-start-button"
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg transition hover:bg-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+              className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2 text-sm font-semibold text-slate-950 transition-colors hover:bg-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
             >
               <Play className="size-4" aria-hidden="true" />
               <span>{t('status.startButton')}</span>
@@ -516,27 +523,49 @@ export default function SnakeGame({ sdk }: GameComponentProps) {
         {submitting && (
           <div
             data-testid="snake-submitting-badge"
-            className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full border border-border bg-surface/95 px-3 py-1 text-xs font-medium text-muted-foreground shadow"
+            className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-lg border border-border bg-surface/95 px-3 py-1 text-xs font-medium text-muted-foreground"
           >
             {t('status.submitting')}
           </div>
         )}
       </div>
 
-      {/* Compact runtime / hint bar */}
+      {/* Discreet desktop keycap hint strip + runtime badge */}
       <div
         style={{ width: boardDimension }}
-        className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
+        className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground"
       >
         {showHint ? (
-          <span className="truncate">
-            {isMobile ? t('controls.hintMobile') : t('controls.hintDesktop')}
-          </span>
+          isMobile ? (
+            <span className="truncate">{t('controls.hintMobile')}</span>
+          ) : (
+            <div className="hidden items-center gap-3 sm:flex">
+              <span className="inline-flex items-center gap-1.5">
+                <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground/85">
+                  WASD
+                </kbd>
+                <span className="text-muted-foreground/60">/</span>
+                <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground/85">
+                  Arrows
+                </kbd>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground/85">
+                  F
+                </kbd>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground/85">
+                  R
+                </kbd>
+              </span>
+            </div>
+          )
         ) : (
           <span />
         )}
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-surface/80 px-2 py-0.5 font-mono text-[11px]">
-          <Cpu className="size-3 text-emerald-400" aria-hidden="true" />
+        <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-surface/80 px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+          <Cpu className="size-3 text-emerald-500" aria-hidden="true" />
           <span>{runtimeKind === 'wasm' ? t('status.wasmBadge') : t('status.fallbackBadge')}</span>
         </span>
       </div>

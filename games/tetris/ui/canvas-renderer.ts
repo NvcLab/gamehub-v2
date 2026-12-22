@@ -25,14 +25,14 @@ function drawBlock(
   size: number,
   swatch: PieceSwatch,
 ): void {
-  const inset = Math.max(1, Math.floor(size * 0.06));
+  const inset = Math.max(1, Math.floor(size * 0.05));
   const inner = Math.max(2, size - inset * 2);
-  const bevel = Math.max(2, Math.floor(size * 0.16));
+  const bevel = Math.max(2, Math.floor(size * 0.14));
 
   ctx.fillStyle = swatch.fill;
   ctx.fillRect(px + inset, py + inset, inner, inner);
 
-  // Top-left arcade bevel highlight
+  // Top-left tactile bevel highlight
   ctx.fillStyle = swatch.highlight;
   ctx.fillRect(px + inset, py + inset, inner, bevel);
   ctx.fillRect(px + inset, py + inset, bevel, inner);
@@ -41,6 +41,10 @@ function drawBlock(
   ctx.fillStyle = swatch.shadow;
   ctx.fillRect(px + inset, py + inset + inner - bevel, inner, bevel);
   ctx.fillRect(px + inset + inner - bevel, py + inset, bevel, inner);
+
+  // Inner specular highlight hairline along top edge
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+  ctx.fillRect(px + inset + 1, py + inset + 1, Math.max(1, inner - 2), 1);
 
   // Crisp inner border
   ctx.strokeStyle = swatch.stroke;
@@ -117,11 +121,14 @@ export function renderTetrisBoard(
     }
   }
 
-  // Ghost piece projection
+  // Clean dashed ghost piece silhouette
   if (options.showGhost && snapshot.active && snapshot.ghost_y !== null) {
     const ghostY = snapshot.ghost_y;
     const cells = getPieceCells(snapshot.active.kind, snapshot.active.rotation);
     const pad = Math.max(2, Math.floor(cellSize * 0.12));
+    ctx.save();
+    ctx.setLineDash([4, 3]);
+    ctx.lineWidth = 1.25;
     for (const [dx, dy] of cells) {
       const cx = snapshot.active.x + dx;
       const visibleRow = ghostY + dy - HIDDEN_ROWS;
@@ -133,7 +140,6 @@ export function renderTetrisBoard(
       ctx.fillStyle = palette.ghostFill;
       ctx.fillRect(px + pad, py + pad, cellSize - pad * 2, cellSize - pad * 2);
       ctx.strokeStyle = palette.ghostStroke;
-      ctx.lineWidth = 1.5;
       ctx.strokeRect(
         px + pad + 0.5,
         py + pad + 0.5,
@@ -141,6 +147,7 @@ export function renderTetrisBoard(
         cellSize - pad * 2 - 1,
       );
     }
+    ctx.restore();
   }
 
   // Active falling piece

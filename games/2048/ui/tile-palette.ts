@@ -12,16 +12,20 @@ export interface BoardSurfacePalette {
   readonly frameBorder: string;
   readonly cellBg: string;
   readonly cellBorder: string;
+  readonly cellShadow: string;
+  readonly tileShadow: string;
   readonly accentBg: string;
   readonly accentText: string;
   readonly accentBorder: string;
 }
 
 const DARK_SURFACE: BoardSurfacePalette = {
-  frameBg: '#111115',
+  frameBg: '#141419',
   frameBorder: 'rgba(255, 255, 255, 0.09)',
-  cellBg: '#18181F',
-  cellBorder: 'rgba(255, 255, 255, 0.05)',
+  cellBg: '#1C1C24',
+  cellBorder: 'rgba(255, 255, 255, 0.045)',
+  cellShadow: 'inset 0 1px 2px rgba(0, 0, 0, 0.34)',
+  tileShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 4px rgba(0, 0, 0, 0.28)',
   accentBg: '#F59E0B',
   accentText: '#09090B',
   accentBorder: 'rgba(245, 158, 11, 0.45)',
@@ -32,6 +36,8 @@ const LIGHT_SURFACE: BoardSurfacePalette = {
   frameBorder: 'rgba(15, 23, 42, 0.12)',
   cellBg: '#F1F5F9',
   cellBorder: 'rgba(15, 23, 42, 0.06)',
+  cellShadow: 'inset 0 1px 2px rgba(15, 23, 42, 0.08)',
+  tileShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.48), 0 1px 2px rgba(15, 23, 42, 0.08)',
   accentBg: '#D97706',
   accentText: '#FFFFFF',
   accentBorder: 'rgba(217, 119, 6, 0.45)',
