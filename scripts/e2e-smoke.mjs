@@ -104,12 +104,12 @@ async function runBrowserChecks(roomCode) {
       for (const route of routes) {
         pageErrors.length = 0;
         const url = `${BASE_URL}${route}`;
-        const res = await page.goto(url, { waitUntil: 'networkidle', timeout: 20_000 });
+        const res = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20_000 });
         if (!res || res.status() >= 400) {
           failures.push(`[${vp.name}] ${route}: HTTP ${res?.status() ?? 'no response'}`);
           continue;
         }
-        await page.waitForTimeout(400);
+        await page.waitForTimeout(1200);
 
         const metrics = await page.evaluate(() => ({
           scrollWidth: document.documentElement.scrollWidth,
