@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CommandPalette } from '@/components/command-palette';
+import { NotificationBell } from '@/components/notification-bell';
 import { Button } from '@/components/ui/button';
 import { useTelegramMiniApp } from '@/hooks/use-telegram-miniapp';
 import { extractStartAppParam, resolveStartAppParam } from '@/lib/link-resolver';
@@ -244,6 +245,8 @@ export function AppShell() {
               <ThemeIcon theme={theme} />
               <span className="hidden xl:inline">{themeLabel}</span>
             </Button>
+
+            <NotificationBell />
 
             {authMode === 'guest' && !isMiniApp ? (
               <Button

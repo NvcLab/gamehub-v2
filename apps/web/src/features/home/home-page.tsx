@@ -232,9 +232,9 @@ export function HomePage() {
           </div>
 
           <div className="flex items-center justify-between gap-2 pt-1">
-            {dailyToday?.current_streak ? (
+            {dailyToday?.streak?.current_streak ? (
               <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                {t('home.dailySpotlight.streak', { days: dailyToday.current_streak })}
+                {t('home.dailySpotlight.streak', { days: dailyToday.streak.current_streak })}
               </span>
             ) : (
               <span className="font-mono text-xs text-muted-foreground tabular-nums">
