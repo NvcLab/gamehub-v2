@@ -16,14 +16,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { fetchGamesCatalog } from '@/lib/api';
 import {
@@ -506,20 +499,11 @@ export function MvpGamesGrid({ remoteOverrides }: MvpGamesGridProps) {
                         <Icon className="size-4" aria-hidden="true" />
                       </span>
                       <div className="flex items-center gap-1.5">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                          <span
-                            aria-hidden="true"
-                            className={cn(
-                              'size-1.5 rounded-full',
-                              game.status === 'ready' ? 'bg-emerald-500' : 'bg-muted-foreground/50',
-                            )}
-                          />
-                          <span>
-                            {game.status === 'ready'
-                              ? t('games.status.ready')
-                              : t('games.status.planned')}
+                        {game.status !== 'ready' ? (
+                          <span className="rounded-md border border-border bg-elevated px-2 py-0.5 text-[11px] text-muted-foreground">
+                            {t('games.status.planned')}
                           </span>
-                        </span>
+                        ) : null}
                         <button
                           type="button"
                           onClick={() => toggleFavorite(game.slug)}
@@ -545,49 +529,28 @@ export function MvpGamesGrid({ remoteOverrides }: MvpGamesGridProps) {
                       </CardDescription>
                     </div>
                   </CardHeader>
-
-                  <CardContent className="flex flex-wrap items-center gap-1.5 px-4 pl-5 pb-3 pt-0">
-                    {game.capabilities.solo ? (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-border bg-canvas/70 px-2 py-0.5 text-[11px] text-muted-foreground">
-                        <User className="size-3" aria-hidden="true" />
-                        <span>{t('games.capability.solo')}</span>
-                      </span>
-                    ) : null}
-                    {game.capabilities.pvp ? (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-border bg-canvas/70 px-2 py-0.5 text-[11px] text-muted-foreground">
-                        <Swords className="size-3" aria-hidden="true" />
-                        <span>{t('games.capability.pvp')}</span>
-                      </span>
-                    ) : null}
-                    {game.capabilities.daily ? (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-border bg-canvas/70 px-2 py-0.5 text-[11px] text-muted-foreground">
-                        <Flame className="size-3" aria-hidden="true" />
-                        <span>{t('games.capability.daily')}</span>
-                      </span>
-                    ) : null}
-                    {game.capabilities.saves ? (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-border bg-canvas/70 px-2 py-0.5 text-[11px] text-muted-foreground">
-                        <Cloud className="size-3" aria-hidden="true" />
-                        <span>{t('games.capability.saves')}</span>
-                      </span>
-                    ) : null}
-                  </CardContent>
                 </div>
 
-                <CardFooter className="flex items-center justify-between border-t border-border px-4 py-2.5 pl-5">
-                  <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                <CardFooter className="flex items-center justify-between border-t border-border/60 px-4 py-2.5 pl-5">
+                  <span className="text-[11px] text-muted-foreground">
                     {t('games.modesCount', { count: game.modeCount })}
                   </span>
-                  <Button variant="ghost" size="sm" asChild className="h-8 px-2.5 text-xs">
-                    <Link
-                      to="/games/$slug"
-                      params={{ slug: game.slug }}
-                      data-testid={`play-game-${game.slug}`}
-                    >
-                      <span>{t('games.playAction')}</span>
-                      <ArrowRight className="size-3.5" aria-hidden="true" />
-                    </Link>
-                  </Button>
+                  {game.status === 'ready' ? (
+                    <Button variant="ghost" size="sm" asChild className="h-8 px-2.5 text-xs">
+                      <Link
+                        to="/games/$slug"
+                        params={{ slug: game.slug }}
+                        data-testid={`play-game-${game.slug}`}
+                      >
+                        <span>{t('games.playAction')}</span>
+                        <ArrowRight className="size-3.5" aria-hidden="true" />
+                      </Link>
+                    </Button>
+                  ) : (
+                    <span className="px-2 py-1 text-xs text-muted-foreground">
+                      {t('games.status.planned')}
+                    </span>
+                  )}
                 </CardFooter>
               </Card>
             );

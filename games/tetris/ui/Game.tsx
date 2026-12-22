@@ -8,7 +8,7 @@ import {
   TouchDPad,
   useGameLoop,
 } from '@gamehub/game-sdk/react';
-import { Archive, ArrowDownToLine, Cpu, Play, RotateCcw, RotateCw } from 'lucide-react';
+import { Archive, ArrowDownToLine, Play, RotateCcw, RotateCw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { renderTetrisBoard } from './canvas-renderer.js';
 import {
@@ -700,19 +700,6 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
                     : '-'}
                 </span>
               </div>
-
-              {runtimeKind === 'wasm' && (
-                <>
-                  <div className="h-px w-full bg-border" />
-                  <span
-                    className="inline-flex items-center justify-center gap-1 font-mono text-[10px] text-muted-foreground"
-                    title="WASM"
-                  >
-                    <Cpu className="size-3 text-violet-400" aria-hidden="true" />
-                    WASM
-                  </span>
-                </>
-              )}
             </div>
           </aside>
         )}
