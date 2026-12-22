@@ -68,11 +68,11 @@
       "locales": {
         "en": {
           "title": "Sprint 40",
-          "description": "Clear 40 lines as fast as possible on a fixed seed."
+          "description": "Clear 40 lines as fast as possible."
         },
         "ru": {
           "title": "Спринт 40",
-          "description": "Уберите 40 линий как можно быстрее на общем сиде."
+          "description": "Уберите 40 линий как можно быстрее."
         }
       }
     }

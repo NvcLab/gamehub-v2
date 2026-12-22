@@ -83,6 +83,7 @@ describe('AdminPage (/admin)', () => {
     expect(screen.getByTestId('admin-tab-users')).toBeInTheDocument();
     expect(screen.getByTestId('admin-tab-anticheat')).toBeInTheDocument();
     expect(screen.getByTestId('admin-tab-games')).toBeInTheDocument();
+    expect(screen.getByTestId('admin-tab-system')).toBeInTheDocument();
     expect(await screen.findByText('42')).toBeInTheDocument();
   });
 });
