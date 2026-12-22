@@ -98,6 +98,15 @@ impl AppError {
         Self::new(StatusCode::NOT_FOUND, "not_found", message)
     }
 
+    pub fn save_revision_conflict(details: serde_json::Value) -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            "save_revision_conflict",
+            "Cloud save has a newer revision from another device",
+        )
+        .with_details(details)
+    }
+
     pub fn payload_too_large(message: impl Into<String>) -> Self {
         Self::new(StatusCode::PAYLOAD_TOO_LARGE, "payload_too_large", message)
     }

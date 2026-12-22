@@ -5,6 +5,11 @@ export type ClientOptions = {
 };
 
 /**
+ * Server-side anti-cheat verdict stored as the `PostgreSQL` `anticheat_status` enum.
+ */
+export type AnticheatStatus = 'verified' | 'flagged' | 'rejected';
+
+/**
  * Public platform bootstrap response returned by `GET /api/v1/bootstrap`.
  */
 export type BootstrapResponse = {
@@ -18,9 +23,21 @@ export type BootstrapResponse = {
 };
 
 /**
+ * Response body returned by `DELETE /api/v1/games/{slug}/save`.
+ */
+export type DeleteGameSaveResponse = {
+    deleted: boolean;
+};
+
+/**
  * Individual backing dependency health status.
  */
 export type DependencyStatus = 'ok' | 'error';
+
+/**
+ * Device form factor stored as the `PostgreSQL` `device_type` enum.
+ */
+export type DeviceType = 'desktop' | 'mobile';
 
 /**
  * Structured error body returned inside [`ErrorEnvelope`].
@@ -124,6 +141,21 @@ export type GameModeDto = {
 };
 
 /**
+ * Response body returned by `GET /api/v1/games/{slug}/save` and `PUT /api/v1/games/{slug}/save`.
+ */
+export type GameSaveResponse = {
+    device_label: string;
+    /**
+     * Server-computed seconds elapsed since `updated_at` (`>= 0`), used for offline progress.
+     */
+    elapsed_sec: number;
+    payload_json: unknown;
+    revision: number;
+    schema_version: number;
+    updated_at: string;
+};
+
+/**
  * Response wrapper returned by `GET /api/v1/games`.
  */
 export type GamesListResponse = {
@@ -144,6 +176,67 @@ export type HealthResponse = {
  * Overall service health status.
  */
 export type HealthStatus = 'ok' | 'degraded';
+
+/**
+ * Device bucket filter for leaderboard queries.
+ */
+export type LeaderboardDeviceFilter = 'all' | 'desktop' | 'mobile';
+
+/**
+ * A single ranked row returned by `GET /api/v1/leaderboards/{slug}/{mode}`.
+ */
+export type LeaderboardEntryDto = {
+    avatar_url?: string | null;
+    display_name: string;
+    is_me: boolean;
+    level: number;
+    /**
+     * Exact 1-based rank on the leaderboard (`#1` is the best score).
+     */
+    rank: number;
+    score: number;
+    user_id: string;
+    username: string;
+};
+
+/**
+ * Authenticated caller's exact standing on the requested leaderboard.
+ */
+export type LeaderboardMeDto = {
+    /**
+     * Exact 1-based rank (`#N of total_players`).
+     */
+    rank: number;
+    score: number;
+    total_players: number;
+};
+
+/**
+ * Time window bucket for leaderboard queries.
+ */
+export type LeaderboardPeriod = 'all_time' | 'weekly' | 'daily';
+
+/**
+ * Response payload for `GET /api/v1/leaderboards/{slug}/{mode}`.
+ */
+export type LeaderboardResponse = {
+    device: LeaderboardDeviceFilter;
+    entries: Array<LeaderboardEntryDto>;
+    game_slug: string;
+    me?: LeaderboardMeDto | null;
+    mode_id: string;
+    period: LeaderboardPeriod;
+    period_key: string;
+    scope: LeaderboardScope;
+    season_id: number;
+    sort_order: ModeSortOrder;
+    total_players: number;
+};
+
+/**
+ * Audience scope for leaderboard queries.
+ */
+export type LeaderboardScope = 'all' | 'friends' | 'around_me';
 
 /**
  * Public maintenance mode status returned by `GET /api/v1/bootstrap`.
@@ -180,6 +273,16 @@ export type MeResponse = {
 export type ModeSortOrder = 'asc' | 'desc';
 
 /**
+ * Response body returned by `POST /api/v1/games/{slug}/playtime`.
+ */
+export type PlaytimeResponse = {
+    game_slug: string;
+    last_played_at: string;
+    playtime_sec: number;
+    sessions_count: number;
+};
+
+/**
  * Strictly allowlisted public ad configuration returned by `GET /api/v1/bootstrap`.
  *
  * Any server-only keys (API secrets, webhook tokens, signing keys) present in
@@ -204,6 +307,110 @@ export type PublicAdsConfig = {
 export type PublicOidcConfig = {
     client_id: string;
     issuer: string;
+};
+
+/**
+ * Request body for `PUT /api/v1/games/{slug}/save`.
+ */
+export type PutGameSaveRequest = {
+    /**
+     * Optional human-readable device identifier (e.g. `"Desktop Chrome"`, `"iPhone Safari"`).
+     */
+    device_label?: string;
+    /**
+     * Last revision known by the client (`0` for initial creation).
+     */
+    expected_revision: number;
+    /**
+     * When `true`, bypasses optimistic revision check and forcibly overwrites the server save.
+     */
+    force?: boolean;
+    /**
+     * Arbitrary JSON save payload (`<= 256 KiB` serialized).
+     */
+    payload_json: unknown;
+    /**
+     * Game-defined save schema version (`>= 1`).
+     */
+    schema_version: number;
+};
+
+/**
+ * Request body for `POST /api/v1/games/{slug}/playtime`.
+ */
+export type RecordPlaytimeRequest = {
+    delta_sec: number;
+};
+
+/**
+ * Public run details returned by `GET /api/v1/runs/{run_id}`.
+ */
+export type RunDetailResponse = {
+    anticheat_status: AnticheatStatus;
+    created_at: string;
+    daily_date?: string | null;
+    device_type: DeviceType;
+    duration_ms: number;
+    engine_version: number;
+    game_slug: string;
+    has_replay: boolean;
+    is_daily: boolean;
+    metadata: unknown;
+    mode_id: string;
+    run_id: string;
+    score: number;
+    season_id: number;
+    seed: string;
+    user_id: string;
+};
+
+/**
+ * Request body for `POST /api/v1/runs/start`.
+ */
+export type StartRunRequest = {
+    challenge_run_id?: string | null;
+    daily_date?: string | null;
+    device_type?: DeviceType;
+    game_slug: string;
+    is_daily?: boolean;
+    mode_id: string;
+};
+
+/**
+ * Response body returned by `POST /api/v1/runs/start`.
+ */
+export type StartRunResponse = {
+    engine_version: number;
+    expires_in_sec: number;
+    run_token: string;
+    seed: string;
+};
+
+/**
+ * Request body for `POST /api/v1/runs/submit`.
+ */
+export type SubmitRunRequest = {
+    duration_ms: number;
+    metadata?: unknown;
+    /**
+     * Optional `zstd`-compressed `postcard` replay encoded in base64 (decoded binary <= 64 KiB).
+     */
+    replay_blob?: string | null;
+    run_token: string;
+    score: number;
+};
+
+/**
+ * Response body returned by `POST /api/v1/runs/submit`.
+ */
+export type SubmitRunResponse = {
+    anticheat_reason?: string | null;
+    anticheat_status: AnticheatStatus;
+    is_new_best: boolean;
+    rank?: number | null;
+    run_id: string;
+    score: number;
+    total_players?: number | null;
 };
 
 /**
@@ -378,6 +585,166 @@ export type GetGameResponses = {
 
 export type GetGameResponse = GetGameResponses[keyof GetGameResponses];
 
+export type RecordPlaytimeData = {
+    body: RecordPlaytimeRequest;
+    path: {
+        /**
+         * Unique game slug
+         */
+        slug: string;
+    };
+    query?: never;
+    url: '/api/v1/games/{slug}/playtime';
+};
+
+export type RecordPlaytimeErrors = {
+    /**
+     * Missing or invalid Bearer token
+     */
+    401: ErrorEnvelope;
+    /**
+     * Account is banned
+     */
+    403: ErrorEnvelope;
+    /**
+     * Game not found or disabled
+     */
+    404: ErrorEnvelope;
+    /**
+     * delta_sec out of allowed range (1..=60)
+     */
+    422: ErrorEnvelope;
+    /**
+     * Playtime delta exceeds wall-clock elapsed or reporting rate limit
+     */
+    429: ErrorEnvelope;
+};
+
+export type RecordPlaytimeError = RecordPlaytimeErrors[keyof RecordPlaytimeErrors];
+
+export type RecordPlaytimeResponses = {
+    /**
+     * Playtime recorded
+     */
+    200: PlaytimeResponse;
+};
+
+export type RecordPlaytimeResponse = RecordPlaytimeResponses[keyof RecordPlaytimeResponses];
+
+export type DeleteGameSaveData = {
+    body?: never;
+    path: {
+        /**
+         * Unique kebab-case game slug
+         */
+        slug: string;
+    };
+    query?: never;
+    url: '/api/v1/games/{slug}/save';
+};
+
+export type DeleteGameSaveErrors = {
+    /**
+     * Missing or invalid Bearer token
+     */
+    401: ErrorEnvelope;
+    /**
+     * Game not found or disabled
+     */
+    404: ErrorEnvelope;
+};
+
+export type DeleteGameSaveError = DeleteGameSaveErrors[keyof DeleteGameSaveErrors];
+
+export type DeleteGameSaveResponses = {
+    /**
+     * Cloud save deletion result
+     */
+    200: DeleteGameSaveResponse;
+};
+
+export type DeleteGameSaveResponse2 = DeleteGameSaveResponses[keyof DeleteGameSaveResponses];
+
+export type GetGameSaveData = {
+    body?: never;
+    path: {
+        /**
+         * Unique kebab-case game slug
+         */
+        slug: string;
+    };
+    query?: never;
+    url: '/api/v1/games/{slug}/save';
+};
+
+export type GetGameSaveErrors = {
+    /**
+     * Missing or invalid Bearer token
+     */
+    401: ErrorEnvelope;
+    /**
+     * Game or cloud save not found
+     */
+    404: ErrorEnvelope;
+};
+
+export type GetGameSaveError = GetGameSaveErrors[keyof GetGameSaveErrors];
+
+export type GetGameSaveResponses = {
+    /**
+     * Persisted cloud save with elapsed offline seconds
+     */
+    200: GameSaveResponse;
+};
+
+export type GetGameSaveResponse = GetGameSaveResponses[keyof GetGameSaveResponses];
+
+export type PutGameSaveData = {
+    body: PutGameSaveRequest;
+    path: {
+        /**
+         * Unique kebab-case game slug
+         */
+        slug: string;
+    };
+    query?: never;
+    url: '/api/v1/games/{slug}/save';
+};
+
+export type PutGameSaveErrors = {
+    /**
+     * Missing or invalid Bearer token
+     */
+    401: ErrorEnvelope;
+    /**
+     * Game not found or disabled
+     */
+    404: ErrorEnvelope;
+    /**
+     * Revision conflict with newer cloud save
+     */
+    409: ErrorEnvelope;
+    /**
+     * Cloud save payload exceeds 256 KiB limit
+     */
+    413: ErrorEnvelope;
+    /**
+     * Invalid cloud save request parameters
+     */
+    422: ErrorEnvelope;
+};
+
+export type PutGameSaveError = PutGameSaveErrors[keyof PutGameSaveErrors];
+
+export type PutGameSaveResponses = {
+    /**
+     * Cloud save stored with incremented revision
+     */
+    200: GameSaveResponse;
+};
+
+export type PutGameSaveResponse = PutGameSaveResponses[keyof PutGameSaveResponses];
+
 export type HealthCheckData = {
     body?: never;
     path?: never;
@@ -402,6 +769,73 @@ export type HealthCheckResponses = {
 };
 
 export type HealthCheckResponse = HealthCheckResponses[keyof HealthCheckResponses];
+
+export type GetLeaderboardData = {
+    body?: never;
+    path: {
+        /**
+         * Unique kebab-case game slug
+         */
+        slug: string;
+        /**
+         * Mode identifier declared in game.json
+         */
+        mode: string;
+    };
+    query?: {
+        /**
+         * Device filter (`all`, `desktop`, or `mobile`). Defaults to `all`.
+         */
+        device?: LeaderboardDeviceFilter;
+        /**
+         * Time bucket (`all_time`, `weekly`, or `daily`). Defaults to `all_time`.
+         */
+        period?: LeaderboardPeriod;
+        /**
+         * Optional season identifier. Defaults to the game's `current_season_id`.
+         */
+        season?: number;
+        /**
+         * Audience scope (`all`, `friends`, or `around_me`). Defaults to `all`.
+         */
+        scope?: LeaderboardScope;
+        /**
+         * Maximum number of entries to return (`1..=100`, default `50`).
+         */
+        limit?: number;
+    };
+    url: '/api/v1/leaderboards/{slug}/{mode}';
+};
+
+export type GetLeaderboardErrors = {
+    /**
+     * Authentication required for around_me or friends scope
+     */
+    401: ErrorEnvelope;
+    /**
+     * Game or mode not found
+     */
+    404: ErrorEnvelope;
+    /**
+     * Invalid leaderboard query parameters
+     */
+    422: ErrorEnvelope;
+    /**
+     * Leaderboard store temporarily unavailable
+     */
+    503: ErrorEnvelope;
+};
+
+export type GetLeaderboardError = GetLeaderboardErrors[keyof GetLeaderboardErrors];
+
+export type GetLeaderboardResponses = {
+    /**
+     * Ranked leaderboard slice
+     */
+    200: LeaderboardResponse;
+};
+
+export type GetLeaderboardResponse = GetLeaderboardResponses[keyof GetLeaderboardResponses];
 
 export type GetMeData = {
     body?: never;
@@ -471,6 +905,156 @@ export type PatchMeProfileResponses = {
 };
 
 export type PatchMeProfileResponse = PatchMeProfileResponses[keyof PatchMeProfileResponses];
+
+export type StartRunData = {
+    body: StartRunRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/runs/start';
+};
+
+export type StartRunErrors = {
+    /**
+     * Missing or invalid Bearer token
+     */
+    401: ErrorEnvelope;
+    /**
+     * Game is server-authoritative only or user is banned
+     */
+    403: ErrorEnvelope;
+    /**
+     * Game, mode, or challenge run not found
+     */
+    404: ErrorEnvelope;
+    /**
+     * Invalid run start parameters
+     */
+    422: ErrorEnvelope;
+    /**
+     * Session store temporarily unavailable
+     */
+    503: ErrorEnvelope;
+};
+
+export type StartRunError = StartRunErrors[keyof StartRunErrors];
+
+export type StartRunResponses = {
+    /**
+     * Run token and seed issued
+     */
+    200: StartRunResponse;
+};
+
+export type StartRunResponse2 = StartRunResponses[keyof StartRunResponses];
+
+export type SubmitRunData = {
+    body: SubmitRunRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/runs/submit';
+};
+
+export type SubmitRunErrors = {
+    /**
+     * Missing, expired, reused, or foreign run_token
+     */
+    401: ErrorEnvelope;
+    /**
+     * Game is server-authoritative only or user is banned
+     */
+    403: ErrorEnvelope;
+    /**
+     * Game or mode not found
+     */
+    404: ErrorEnvelope;
+    /**
+     * Replay exceeds 64 KiB compressed or 128 KiB decoded limit
+     */
+    413: ErrorEnvelope;
+    /**
+     * Invalid submission payload or duplicate replay
+     */
+    422: ErrorEnvelope;
+    /**
+     * Session store temporarily unavailable
+     */
+    503: ErrorEnvelope;
+};
+
+export type SubmitRunError = SubmitRunErrors[keyof SubmitRunErrors];
+
+export type SubmitRunResponses = {
+    /**
+     * Run validated and persisted
+     */
+    200: SubmitRunResponse;
+};
+
+export type SubmitRunResponse2 = SubmitRunResponses[keyof SubmitRunResponses];
+
+export type GetRunData = {
+    body?: never;
+    path: {
+        /**
+         * Unique run identifier (UUIDv7)
+         */
+        run_id: string;
+    };
+    query?: never;
+    url: '/api/v1/runs/{run_id}';
+};
+
+export type GetRunErrors = {
+    /**
+     * Run not found, unverified, or private
+     */
+    404: ErrorEnvelope;
+};
+
+export type GetRunError = GetRunErrors[keyof GetRunErrors];
+
+export type GetRunResponses = {
+    /**
+     * Verified run details
+     */
+    200: RunDetailResponse;
+};
+
+export type GetRunResponse = GetRunResponses[keyof GetRunResponses];
+
+export type GetRunReplayData = {
+    body?: never;
+    path: {
+        /**
+         * Unique run identifier (UUIDv7)
+         */
+        run_id: string;
+    };
+    query?: never;
+    url: '/api/v1/runs/{run_id}/replay';
+};
+
+export type GetRunReplayErrors = {
+    /**
+     * Daily replay is hidden until 00:00 UTC the next day
+     */
+    403: ErrorEnvelope;
+    /**
+     * Run or replay not found
+     */
+    404: ErrorEnvelope;
+};
+
+export type GetRunReplayError = GetRunReplayErrors[keyof GetRunReplayErrors];
+
+export type GetRunReplayResponses = {
+    /**
+     * Compressed zstd replay payload
+     */
+    200: Blob | File;
+};
+
+export type GetRunReplayResponse = GetRunReplayResponses[keyof GetRunReplayResponses];
 
 export type CreateWsTicketData = {
     body?: never;

@@ -16,7 +16,9 @@ use crate::core::error::AppError;
 use crate::core::kms::{KmsCipher, build_kms_cipher};
 use crate::modules::anticheat::AnticheatEngine;
 use crate::modules::catalog::{CatalogRepository, PgCatalogRepository};
+use crate::modules::leaderboards::LeaderboardServices;
 use crate::modules::runs::RunsServices;
+use crate::modules::saves::{PgSavesRepository, SavesRepository};
 
 /// Per-dependency timeout used by [`LiveHealthProbe`].
 pub const HEALTH_PROBE_TIMEOUT: Duration = Duration::from_secs(2);
@@ -82,12 +84,15 @@ pub struct AppState {
     pub auth: AuthServices,
     pub catalog_repo: Arc<dyn CatalogRepository>,
     pub runs: RunsServices,
+    pub leaderboards: LeaderboardServices,
+    pub saves_repo: Arc<dyn SavesRepository>,
     pub kms: Arc<dyn KmsCipher>,
 }
 
 impl AppState {
     /// Builds production [`AppState`] wired to [`LiveHealthProbe`], [`AuthServices`],
-    /// [`PgCatalogRepository`], [`RunsServices`], and [`KmsCipher`].
+    /// [`PgCatalogRepository`], [`RunsServices`], [`LeaderboardServices`], [`PgSavesRepository`],
+    /// and [`KmsCipher`].
     pub fn new(config: AppConfig, pg: PgPool, valkey: ValkeyClient, idwick: IdwickClient) -> Self {
         let health_probe: Arc<dyn HealthProbe> =
             Arc::new(LiveHealthProbe::new(pg.clone(), valkey.clone()));
@@ -95,6 +100,8 @@ impl AppState {
         let catalog_repo: Arc<dyn CatalogRepository> =
             Arc::new(PgCatalogRepository::new(pg.clone()));
         let runs = RunsServices::live(pg.clone(), valkey.clone());
+        let leaderboards = LeaderboardServices::live(pg.clone(), valkey.clone());
+        let saves_repo: Arc<dyn SavesRepository> = Arc::new(PgSavesRepository::new(pg.clone()));
         let kms = build_kms_cipher(&config);
         Self {
             config: Arc::new(config),
@@ -105,6 +112,8 @@ impl AppState {
             auth,
             catalog_repo,
             runs,
+            leaderboards,
+            saves_repo,
             kms,
         }
     }
@@ -121,6 +130,8 @@ impl AppState {
         let catalog_repo: Arc<dyn CatalogRepository> =
             Arc::new(PgCatalogRepository::new(pg.clone()));
         let runs = RunsServices::live(pg.clone(), valkey.clone());
+        let leaderboards = LeaderboardServices::live(pg.clone(), valkey.clone());
+        let saves_repo: Arc<dyn SavesRepository> = Arc::new(PgSavesRepository::new(pg.clone()));
         let kms = build_kms_cipher(&config);
         Self {
             config: Arc::new(config),
@@ -131,6 +142,8 @@ impl AppState {
             auth,
             catalog_repo,
             runs,
+            leaderboards,
+            saves_repo,
             kms,
         }
     }
@@ -153,6 +166,20 @@ impl AppState {
     #[must_use]
     pub fn with_runs_services(mut self, runs: RunsServices) -> Self {
         self.runs = runs;
+        self
+    }
+
+    /// Replaces the [`LeaderboardServices`] bundle (useful for deterministic router unit tests).
+    #[must_use]
+    pub fn with_leaderboard_services(mut self, leaderboards: LeaderboardServices) -> Self {
+        self.leaderboards = leaderboards;
+        self
+    }
+
+    /// Replaces the [`SavesRepository`] implementation (useful for deterministic router unit tests).
+    #[must_use]
+    pub fn with_saves_repo(mut self, saves_repo: Arc<dyn SavesRepository>) -> Self {
+        self.saves_repo = saves_repo;
         self
     }
 
