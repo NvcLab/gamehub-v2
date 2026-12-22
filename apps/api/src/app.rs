@@ -63,7 +63,7 @@ use crate::modules::saves::handlers as saves_handlers;
 use crate::routes::health::{DependencyStatus, HealthResponse, HealthStatus};
 use crate::routes::{health, static_files};
 
-const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' wss: https:; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org";
+const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://telegram.org https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' wss: https:; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org";
 
 #[derive(OpenApi)]
 #[openapi(
