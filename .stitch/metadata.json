@@ -1,0 +1,96 @@
+{
+  "projectId": "5906398659979314296",
+  "title": "GameHub v2 — Modern Arcade System",
+  "url": "https://stitch.withgoogle.com/projects/5906398659979314296",
+  "designSystem": {
+    "assetName": "assets/14323463415553376550",
+    "displayName": "GameHub v2 — Modern Arcade Clean-Contrast",
+    "themes": ["DARK", "LIGHT"],
+    "fonts": {
+      "headline": "SPACE_GROTESK",
+      "body": "INTER",
+      "label": "JETBRAINS_MONO"
+    },
+    "roundness": "ROUND_EIGHT",
+    "primaryAccent": "#4F46E5"
+  },
+  "screens": [
+    {
+      "id": "d9e447c40b1846ccb5b6a7105ae2756b",
+      "title": "GameHub v2 — Desktop Home Hub",
+      "deviceType": "DESKTOP",
+      "theme": "DARK",
+      "route": "/"
+    },
+    {
+      "id": "cd986a815f6e40819b541c5379a06f93",
+      "title": "GameHub v2 — Desktop Home Hub (Light)",
+      "deviceType": "DESKTOP",
+      "theme": "LIGHT",
+      "route": "/"
+    },
+    {
+      "id": "f580f51cc37541f489549f7558d84d8d",
+      "title": "GameHub v2 — Mobile Home Hub",
+      "deviceType": "MOBILE",
+      "theme": "DARK",
+      "route": "/"
+    },
+    {
+      "id": "5ea99eb8abc9426d9500c4fda166e7eb",
+      "title": "GameHub v2 — Mobile Home Hub (Light)",
+      "deviceType": "MOBILE",
+      "theme": "LIGHT",
+      "route": "/"
+    },
+    {
+      "id": "7e36972d405f4659afbccd03f8c82563",
+      "title": "GameHub v2 — Snake GamePlayerPage",
+      "deviceType": "DESKTOP",
+      "theme": "DARK",
+      "route": "/games/snake"
+    },
+    {
+      "id": "fbb3b2b3d0614841b882b85b183aef9f",
+      "title": "GameHub v2 — Mobile Snake GamePlayerPage",
+      "deviceType": "MOBILE",
+      "theme": "DARK",
+      "route": "/games/snake"
+    },
+    {
+      "id": "36e6309b061c4461b39679cbaac6f105",
+      "title": "GameHub v2 — Desktop Gomoku PvP Room (/join/ARC-482)",
+      "deviceType": "DESKTOP",
+      "theme": "DARK",
+      "route": "/join/$code"
+    },
+    {
+      "id": "a39ac9638a05472b87eb344b01ef93d2",
+      "title": "GameHub v2 — Mobile Gomoku PvP Room (/join/ARC-482)",
+      "deviceType": "MOBILE",
+      "theme": "DARK",
+      "route": "/join/$code"
+    },
+    {
+      "id": "8b329e3ec41f46439138dce5103f95db",
+      "title": "GameHub v2 — Desktop Player Profile (/profile)",
+      "deviceType": "DESKTOP",
+      "theme": "DARK",
+      "route": "/profile"
+    },
+    {
+      "id": "b7cde35151aa42ed82c866777f90b108",
+      "title": "GameHub v2 — Mobile Daily Challenge & Archive (/daily)",
+      "deviceType": "MOBILE",
+      "theme": "DARK",
+      "route": "/daily"
+    },
+    {
+      "id": "328ca73fb71746279545ed78de214657",
+      "title": "GameHub v2 — Desktop Admin Control Center (/admin)",
+      "deviceType": "DESKTOP",
+      "theme": "DARK",
+      "route": "/admin"
+    }
+  ]
+}
