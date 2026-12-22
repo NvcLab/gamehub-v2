@@ -6,11 +6,17 @@ export const GRID_HEIGHT = 20 as const;
 export const TOTAL_CELLS = GRID_WIDTH * GRID_HEIGHT;
 export const INITIAL_LENGTH = 3 as const;
 export const POINTS_PER_APPLE = 10 as const;
-export const BASE_TICK_INTERVAL_MS = 145 as const;
-export const MIN_TICK_INTERVAL_MS = 65 as const;
-export const SPEED_STEP_MS_PER_APPLE = 6 as const;
+export const BASE_TICK_INTERVAL_MS = 165 as const;
+export const MIN_TICK_INTERVAL_MS = 58 as const;
+export const APPLES_PER_SPEED_LEVEL = 6 as const;
+export const MAX_SPEED_LEVEL = 15 as const;
+export const SPEED_CURVE_MS: readonly number[] = [
+  165, 154, 144, 134, 125, 117, 109, 102, 95, 88, 82, 76, 70, 64, 58,
+];
+export const COMBO_BONUS_STEP = 5 as const;
+export const MILESTONE_BONUS_POINTS = 50 as const;
 export const MAX_INPUT_QUEUE = 2 as const;
-export const COMBO_WINDOW_TICKS = 24 as const;
+export const COMBO_WINDOW_TICKS = 28 as const;
 export const MAX_REPLAY_TICKS = 200_000 as const;
 const MAX_COAST_TICKS = 25;
 
@@ -397,7 +403,6 @@ export class FallbackSnakeEngine implements SnakeEngineHandle {
     this.snake.unshift(nextHead);
     if (willGrow) {
       this.applesVal += 1;
-      this.scoreVal = this.applesVal * POINTS_PER_APPLE;
       if (this.lastAppleTick > 0 && this.tickVal - this.lastAppleTick <= COMBO_WINDOW_TICKS) {
         this.comboVal += 1;
       } else {
@@ -407,6 +412,11 @@ export class FallbackSnakeEngine implements SnakeEngineHandle {
         this.maxComboVal = this.comboVal;
       }
       this.lastAppleTick = this.tickVal;
+
+      const comboSteps = Math.min(4, Math.max(0, this.comboVal - 1));
+      const applePoints = POINTS_PER_APPLE + comboSteps * COMBO_BONUS_STEP;
+      const milestoneBonus = this.applesVal % 10 === 0 ? MILESTONE_BONUS_POINTS : 0;
+      this.scoreVal += applePoints + milestoneBonus;
 
       if (this.snake.length >= TOTAL_CELLS) {
         this.food = null;
@@ -438,11 +448,11 @@ export class FallbackSnakeEngine implements SnakeEngineHandle {
   }
 
   public snapshot(): SnakeSnapshot {
-    const speedLevel = Math.min(10, 1 + Math.floor(this.applesVal / 5));
-    const tickIntervalMs = Math.max(
-      MIN_TICK_INTERVAL_MS,
-      BASE_TICK_INTERVAL_MS - this.applesVal * SPEED_STEP_MS_PER_APPLE,
+    const speedLevel = Math.min(
+      MAX_SPEED_LEVEL,
+      1 + Math.floor(this.applesVal / APPLES_PER_SPEED_LEVEL),
     );
+    const tickIntervalMs = SPEED_CURVE_MS[speedLevel - 1] ?? MIN_TICK_INTERVAL_MS;
     return {
       width: GRID_WIDTH,
       height: GRID_HEIGHT,

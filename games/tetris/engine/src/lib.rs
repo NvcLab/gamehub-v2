@@ -59,8 +59,10 @@ pub const ACTION_HARD_DROP: u16 = 6;
 /// Replay action code for swapping with the Hold slot.
 pub const ACTION_HOLD: u16 = 7;
 
-/// Gravity drop intervals in ticks per row for levels 1..=15.
-const GRAVITY_TABLE_TICKS: [u32; 15] = [16, 14, 12, 10, 8, 7, 6, 5, 4, 3, 2, 2, 1, 1, 1];
+/// Gravity drop intervals in ticks per row for levels 1..=20.
+const GRAVITY_TABLE_TICKS: [u32; 20] = [
+    18, 16, 14, 12, 10, 8, 7, 6, 5, 4, 3, 3, 2, 2, 2, 1, 1, 1, 1, 1,
+];
 
 /// Supported Tetris gameplay modes (aligned with `games/tetris/game.json`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -386,6 +386,7 @@ export default function SnakeGame({ sdk }: GameComponentProps) {
         !engine.isGameOver()
       ) {
         const prevApples = currentSnap.apples;
+        const prevSpeedLevel = currentSnap.speed_level;
         prevSnapshotRef.current = currentSnap;
         tickAccumulatorMsRef.current -= currentSnap.tick_interval_ms;
         stepsProcessed += 1;
@@ -398,6 +399,21 @@ export default function SnakeGame({ sdk }: GameComponentProps) {
         if (currentSnap.apples > prevApples) {
           sdk.audio.playCue?.(currentSnap.combo >= 3 ? 'combo' : 'score');
           sdk.haptics.vibrate('success');
+          if (currentSnap.apples % 10 === 0) {
+            sdk.hud.toast(
+              sdk.env.locale === 'ru'
+                ? `Веха: ${currentSnap.apples} яблок! +50 очков`
+                : `Milestone: ${currentSnap.apples} apples! +50 pts`,
+              'success',
+            );
+          } else if (currentSnap.speed_level > prevSpeedLevel) {
+            sdk.hud.toast(
+              sdk.env.locale === 'ru'
+                ? `Уровень скорости ${currentSnap.speed_level}`
+                : `Speed level ${currentSnap.speed_level}`,
+              'info',
+            );
+          }
         }
 
         if (!alive || currentSnap.game_over) {
