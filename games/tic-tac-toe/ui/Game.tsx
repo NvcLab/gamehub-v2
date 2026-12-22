@@ -262,10 +262,13 @@ export default function TicTacToeGame({ sdk }: GameComponentProps) {
       if (
         event.target instanceof HTMLInputElement ||
         event.target instanceof HTMLTextAreaElement ||
-        event.target instanceof HTMLSelectElement
+        event.target instanceof HTMLSelectElement ||
+        (event.target instanceof HTMLElement && event.target.isContentEditable)
       ) {
         return;
       }
+      const isFocusedInteractive =
+        event.target instanceof HTMLButtonElement || event.target instanceof HTMLAnchorElement;
 
       const size = snapshot.size;
       const row = Math.floor(cursorIndex / size);
@@ -294,6 +297,7 @@ export default function TicTacToeGame({ sdk }: GameComponentProps) {
           break;
         case 'Enter':
         case 'Space':
+          if (isFocusedInteractive) return;
           if (snapshot.status.kind === 'in_progress' && !isBotTurn) {
             event.preventDefault();
             commitMove(cursorIndex);
@@ -371,7 +375,7 @@ export default function TicTacToeGame({ sdk }: GameComponentProps) {
   const starPoints = isGomoku ? GOMOKU_STAR_POINTS : isMedium ? MEDIUM_9X9_STAR_POINTS : null;
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-4 px-2 py-2 sm:px-4">
+    <div className="mx-auto flex h-full w-full max-w-2xl flex-col items-center gap-3 overflow-y-auto px-2 py-2 sm:px-4">
       {/* Opponent & difficulty controls */}
       <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/70 bg-card/85 px-3 py-2.5 shadow-sm">
         <div className="flex items-center gap-1.5">

@@ -1,5 +1,5 @@
-import { Check, Copy, Eye, LogOut, RotateCcw, Send, Users } from 'lucide-react';
-import { type FormEvent, type ReactNode, useState } from 'react';
+import { Check, Copy, Eye, Flag, LogOut, RotateCcw, Send, Users } from 'lucide-react';
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 
 export interface RoomShellSeat {
   readonly seat: number;
@@ -30,11 +30,23 @@ export interface RoomShellProps {
   readonly onSendChat: (text: string) => void;
   readonly onSendEmoji: (emoji: string) => void;
   readonly onVoteRematch: () => void;
+  readonly onForfeit?: () => void;
   readonly onLeave: () => void;
+  readonly seatLabels?: readonly string[];
   readonly children: ReactNode;
 }
 
-const QUICK_EMOJIS = ['👋', '🔥', '👏', '😮', '🤝'] as const;
+const QUICK_EMOJIS: ReadonlyArray<{
+  readonly emoji: string;
+  readonly labelEn: string;
+  readonly labelRu: string;
+}> = [
+  { emoji: '👋', labelEn: 'Wave', labelRu: 'Привет' },
+  { emoji: '🔥', labelEn: 'Fire', labelRu: 'Огонь' },
+  { emoji: '👏', labelEn: 'Clap', labelRu: 'Аплодисменты' },
+  { emoji: '😮', labelEn: 'Wow', labelRu: 'Ого' },
+  { emoji: '🤝', labelEn: 'Good game', labelRu: 'Хорошая игра' },
+];
 
 export function RoomShell({
   code,
@@ -50,19 +62,42 @@ export function RoomShell({
   onSendChat,
   onSendEmoji,
   onVoteRematch,
+  onForfeit,
   onLeave,
+  seatLabels,
   children,
 }: RoomShellProps) {
   const [copied, setCopied] = useState(false);
   const [draft, setDraft] = useState('');
+  const copyTimerRef = useRef<number | null>(null);
+  const chatListRef = useRef<HTMLDivElement | null>(null);
   const isRu = locale === 'ru';
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const lastChatMessageId = chat.at(-1)?.id;
+  useEffect(() => {
+    const el = chatListRef.current;
+    if (el && lastChatMessageId !== undefined) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [lastChatMessageId]);
 
   const copyInvite = async () => {
     const shareUrl = `${window.location.origin}/join/${code}`;
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => setCopied(false), 1800);
     } catch {
       setCopied(false);
     }
@@ -150,6 +185,17 @@ export function RoomShell({
             </button>
           ) : null}
 
+          {phase === 'playing' && yourSeat !== null && onForfeit ? (
+            <button
+              type="button"
+              onClick={onForfeit}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/20"
+            >
+              <Flag className="size-3.5" aria-hidden="true" />
+              {isRu ? 'Сдаться' : 'Forfeit'}
+            </button>
+          ) : null}
+
           <button
             type="button"
             onClick={onLeave}
@@ -187,7 +233,8 @@ export function RoomShell({
                           : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                       }`}
                     >
-                      {seat.seat === 0 ? 'X' : 'O'}
+                      {seatLabels?.[seat.seat] ??
+                        (maxPlayers === 2 ? (seat.seat === 0 ? 'X' : 'O') : `#${seat.seat + 1}`)}
                     </span>
                     <span className="truncate font-medium text-foreground">
                       {seat.display_name}
@@ -195,6 +242,25 @@ export function RoomShell({
                     </span>
                   </div>
                   <span
+                    role="img"
+                    title={
+                      seat.connected
+                        ? isRu
+                          ? 'В сети'
+                          : 'Online'
+                        : isRu
+                          ? 'Отключился'
+                          : 'Disconnected'
+                    }
+                    aria-label={
+                      seat.connected
+                        ? isRu
+                          ? 'В сети'
+                          : 'Online'
+                        : isRu
+                          ? 'Отключился'
+                          : 'Disconnected'
+                    }
                     className={`size-2 rounded-full ${
                       seat.connected ? 'bg-emerald-500' : 'bg-muted-foreground/40'
                     }`}
@@ -211,10 +277,11 @@ export function RoomShell({
 
           {/* Quick Emojis */}
           <div className="flex items-center justify-between gap-1 rounded-xl bg-muted/40 p-1.5">
-            {QUICK_EMOJIS.map((emoji) => (
+            {QUICK_EMOJIS.map(({ emoji, labelEn, labelRu }) => (
               <button
                 key={emoji}
                 type="button"
+                aria-label={isRu ? `Реакция: ${labelRu}` : `Reaction: ${labelEn}`}
                 onClick={() => onSendEmoji(emoji)}
                 className="flex size-8 items-center justify-center rounded-lg text-base transition-transform hover:scale-110 hover:bg-background"
               >
@@ -228,7 +295,10 @@ export function RoomShell({
             <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               {isRu ? 'Чат комнаты' : 'Room chat'}
             </h2>
-            <div className="flex h-48 flex-col gap-1.5 overflow-y-auto rounded-xl border border-border/60 bg-background/70 p-2.5 text-xs">
+            <div
+              ref={chatListRef}
+              className="flex h-48 flex-col gap-1.5 overflow-y-auto rounded-xl border border-border/60 bg-background/70 p-2.5 text-xs"
+            >
               {chat.length === 0 ? (
                 <span className="my-auto text-center text-muted-foreground">
                   {isRu ? 'Пока нет сообщений' : 'No messages yet'}
@@ -253,8 +323,9 @@ export function RoomShell({
               />
               <button
                 type="submit"
+                disabled={!draft.trim()}
                 aria-label={isRu ? 'Отправить' : 'Send'}
-                className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white transition-colors hover:bg-indigo-500"
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white transition-colors hover:bg-indigo-500 disabled:opacity-45"
               >
                 <Send className="size-3.5" aria-hidden="true" />
               </button>

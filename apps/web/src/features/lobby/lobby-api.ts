@@ -23,6 +23,25 @@ export type MatchmakingJoinResponseDto =
   | { readonly status: 'matched'; readonly room_code: string }
   | { readonly status: 'queued'; readonly position: number };
 
+export type MatchmakingStatusResponseDto =
+  | { readonly status: 'matched'; readonly room_code: string }
+  | { readonly status: 'queued'; readonly position: number }
+  | { readonly status: 'idle' };
+
+const GUEST_MM_STORAGE_KEY = 'gamehub.mm.guest_session_id';
+
+export function getOrCreateGuestMatchmakingId(): string {
+  if (typeof window === 'undefined') return 'guest-ssr';
+  const existing = window.sessionStorage.getItem(GUEST_MM_STORAGE_KEY);
+  if (existing && existing.trim().length > 0) return existing;
+  const generated =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? `g-${crypto.randomUUID()}`
+      : `g-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  window.sessionStorage.setItem(GUEST_MM_STORAGE_KEY, generated);
+  return generated;
+}
+
 function authHeaders(): HeadersInit {
   const token = useAuthStore.getState().accessToken;
   const headers: Record<string, string> = {
@@ -97,6 +116,19 @@ export async function leaveQuickMatch(guestSessionId?: string): Promise<void> {
     method: 'DELETE',
     headers: authHeaders(),
   });
+}
+
+export async function fetchMatchmakingStatus(
+  guestSessionId?: string,
+): Promise<MatchmakingStatusResponseDto> {
+  const qs = guestSessionId ? `?guest_session_id=${encodeURIComponent(guestSessionId)}` : '';
+  const res = await fetch(`/api/v1/matchmaking/status${qs}`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) {
+    return { status: 'idle' };
+  }
+  return (await res.json()) as MatchmakingStatusResponseDto;
 }
 
 export async function fetchWsTicket(): Promise<string | null> {

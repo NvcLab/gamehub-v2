@@ -1,6 +1,20 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, Check, ShieldOff, UserMinus, UserPlus, Users, X } from 'lucide-react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import {
+  Ban,
+  Check,
+  Clock,
+  ExternalLink,
+  RefreshCw,
+  ShieldOff,
+  Swords,
+  UserMinus,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { createPvpRoom } from '@/features/lobby/lobby-api';
 import { useAuthStore } from '@/stores/auth-store';
 import { useI18n } from '@/stores/locale-store';
 
@@ -46,20 +60,34 @@ async function fetchFriends(): Promise<FriendsListResponse> {
 export function FriendsPage() {
   const { locale } = useI18n();
   const isRu = locale === 'ru';
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const status = useAuthStore((s) => s.status);
   const login = useAuthStore((s) => s.login);
   const isAuthenticated = status === 'authenticated';
+  const isInitializing = status === 'initializing';
 
   const [usernameInput, setUsernameInput] = useState('');
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{
+    readonly kind: 'info' | 'error';
+    readonly text: string;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [invitingId, setInvitingId] = useState<string | null>(null);
 
   const friendsQuery = useQuery({
     queryKey: ['friends-list'],
     queryFn: fetchFriends,
     enabled: isAuthenticated,
   });
+
+  if (isInitializing) {
+    return (
+      <div className="mx-auto max-w-lg rounded-2xl border border-border/70 bg-card/80 p-8 text-center text-sm text-muted-foreground">
+        {isRu ? 'Загрузка профиля...' : 'Loading session...'}
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return (
@@ -70,8 +98,8 @@ export function FriendsPage() {
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {isRu
-            ? 'Войдите в аккаунт, чтобы добавлять друзей, видеть историю встреч и приглашать их в комнаты.'
-            : 'Sign in to add friends, track head-to-head results, and invite them to rooms.'}
+            ? 'Войдите в аккаунт, чтобы добавлять друзей, просматривать их профили, видеть счёт встреч и приглашать в игры.'
+            : 'Sign in to add friends, view their profiles, track head-to-head results, and invite them to games.'}
         </p>
         <button
           type="button"
@@ -86,9 +114,34 @@ export function FriendsPage() {
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['friends-list'] });
 
+  const runAction = async (
+    url: string,
+    method: 'POST' | 'DELETE',
+    errorText: string,
+    successText?: string,
+  ) => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await fetch(url, { method, headers: getAuthHeaders() });
+      if (!res.ok) {
+        setFeedback({ kind: 'error', text: errorText });
+        return;
+      }
+      if (successText) {
+        setFeedback({ kind: 'info', text: successText });
+      }
+      await refresh();
+    } catch {
+      setFeedback({ kind: 'error', text: errorText });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleAddFriend = async (event: FormEvent) => {
     event.preventDefault();
-    const target = usernameInput.trim();
+    const target = usernameInput.trim().replace(/^@/, '');
     if (!target) return;
     setBusy(true);
     setFeedback(null);
@@ -99,53 +152,83 @@ export function FriendsPage() {
         body: JSON.stringify({ username: target }),
       });
       if (!res.ok) {
-        setFeedback(
-          isRu ? 'Игрок не найден или заявка недоступна' : 'Player not found or unavailable',
-        );
+        setFeedback({
+          kind: 'error',
+          text: isRu ? 'Игрок не найден или заявка недоступна' : 'Player not found or unavailable',
+        });
       } else {
         setUsernameInput('');
-        setFeedback(isRu ? 'Заявка отправлена' : 'Friend request sent');
+        setFeedback({
+          kind: 'info',
+          text: isRu ? 'Заявка отправлена' : 'Friend request sent',
+        });
         await refresh();
       }
+    } catch {
+      setFeedback({
+        kind: 'error',
+        text: isRu ? 'Ошибка сети при отправке заявки' : 'Network error sending request',
+      });
     } finally {
       setBusy(false);
     }
   };
 
-  const acceptRequest = async (userId: string) => {
-    await fetch(`/api/v1/friends/${userId}/accept`, { method: 'POST', headers: getAuthHeaders() });
-    await refresh();
-  };
-
-  const removeFriend = async (userId: string) => {
-    await fetch(`/api/v1/friends/${userId}`, { method: 'DELETE', headers: getAuthHeaders() });
-    await refresh();
-  };
-
-  const blockUser = async (userId: string) => {
-    await fetch(`/api/v1/users/${userId}/block`, { method: 'POST', headers: getAuthHeaders() });
-    await refresh();
-  };
-
-  const unblockUser = async (userId: string) => {
-    await fetch(`/api/v1/users/${userId}/block`, { method: 'DELETE', headers: getAuthHeaders() });
-    await refresh();
+  const handleInviteToGame = async (entry: FriendEntry) => {
+    setInvitingId(entry.user_id);
+    setFeedback(null);
+    try {
+      const created = await createPvpRoom({
+        game_slug: 'tic-tac-toe',
+        mode_id: 'classic_3x3',
+        is_public: false,
+        is_ranked: true,
+      });
+      await fetch(`/api/v1/friends/${entry.user_id}/invite`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          room_code: created.room.code,
+          game_slug: 'tic-tac-toe',
+        }),
+      }).catch(() => {
+        // Best-effort invite notification; room link is still valid.
+      });
+      void navigate({ to: '/join/$code', params: { code: created.room.code } });
+    } catch {
+      setFeedback({
+        kind: 'error',
+        text: isRu ? 'Не удалось создать комнату для приглашения' : 'Could not create invite room',
+      });
+    } finally {
+      setInvitingId(null);
+    }
   };
 
   const data = friendsQuery.data;
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 pb-8">
-      <div>
-        <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-foreground">
-          <Users className="size-6 text-indigo-500" aria-hidden="true" />
-          {isRu ? 'Друзья' : 'Friends'}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {isRu
-            ? 'Добавляйте друзей по имени пользователя и следите за счётом личных встреч.'
-            : 'Add friends by username and track your head-to-head match history.'}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-foreground">
+            <Users className="size-6 text-indigo-500" aria-hidden="true" />
+            {isRu ? 'Друзья' : 'Friends'}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {isRu
+              ? 'Добавляйте друзей по имени пользователя, открывайте профили и приглашайте в онлайн-партии.'
+              : 'Add friends by username, inspect profiles, and invite them to live matches.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void friendsQuery.refetch()}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-border/70 bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <RefreshCw className="size-3.5" aria-hidden="true" />
+          {isRu ? 'Обновить' : 'Refresh'}
+        </button>
       </div>
 
       {/* Add Friend Form */}
@@ -168,45 +251,130 @@ export function FriendsPage() {
           <UserPlus className="size-4" aria-hidden="true" />
           {isRu ? 'Добавить' : 'Add friend'}
         </button>
-        {feedback ? <p className="w-full text-xs text-muted-foreground">{feedback}</p> : null}
+        {feedback ? (
+          <p
+            className={`w-full text-xs ${
+              feedback.kind === 'error'
+                ? 'text-destructive'
+                : 'text-emerald-600 dark:text-emerald-400'
+            }`}
+          >
+            {feedback.text}
+          </p>
+        ) : null}
       </form>
+
+      {friendsQuery.isError ? (
+        <div className="rounded-2xl border border-destructive/40 bg-destructive/10 p-6 text-center text-sm text-destructive">
+          <p>{isRu ? 'Не удалось загрузить список друзей.' : 'Could not load friends list.'}</p>
+          <button
+            type="button"
+            onClick={() => void friendsQuery.refetch()}
+            className="mt-3 rounded-xl border border-destructive/40 bg-background px-3.5 py-1.5 text-xs font-semibold text-foreground hover:bg-muted"
+          >
+            {isRu ? 'Повторить' : 'Retry'}
+          </button>
+        </div>
+      ) : null}
 
       {/* Incoming Requests */}
       {(data?.incoming_requests.length ?? 0) > 0 ? (
         <section className="space-y-2.5">
           <h2 className="text-sm font-semibold text-foreground">
-            {isRu ? 'Входящие заявки' : 'Incoming requests'}
+            {isRu ? 'Входящие заявки' : 'Incoming requests'} ({data?.incoming_requests.length})
           </h2>
           <div className="space-y-2">
             {data?.incoming_requests.map((entry) => (
               <div
                 key={entry.user_id}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-indigo-500/30 bg-indigo-500/5 px-4 py-3"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-500/30 bg-indigo-500/5 px-4 py-3"
               >
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-semibold text-foreground">
+                  <Link
+                    to="/u/$username"
+                    params={{ username: entry.username }}
+                    className="truncate text-sm font-semibold text-foreground hover:underline"
+                  >
                     {entry.display_name}
-                  </div>
+                  </Link>
                   <div className="text-xs text-muted-foreground">@{entry.username}</div>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => void acceptRequest(entry.user_id)}
-                    className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+                    disabled={busy}
+                    onClick={() =>
+                      void runAction(
+                        `/api/v1/friends/${entry.user_id}/accept`,
+                        'POST',
+                        isRu ? 'Не удалось принять заявку' : 'Failed to accept request',
+                      )
+                    }
+                    className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
                   >
                     <Check className="size-3.5" aria-hidden="true" />
                     {isRu ? 'Принять' : 'Accept'}
                   </button>
                   <button
                     type="button"
-                    onClick={() => void removeFriend(entry.user_id)}
+                    disabled={busy}
+                    onClick={() =>
+                      void runAction(
+                        `/api/v1/friends/${entry.user_id}`,
+                        'DELETE',
+                        isRu ? 'Не удалось отклонить заявку' : 'Failed to decline request',
+                      )
+                    }
                     aria-label={isRu ? 'Отклонить' : 'Decline'}
-                    className="inline-flex size-8 items-center justify-center rounded-xl border border-border/70 bg-background text-muted-foreground hover:text-foreground"
+                    className="inline-flex size-8 items-center justify-center rounded-xl border border-border/70 bg-background text-muted-foreground hover:text-foreground disabled:opacity-50"
                   >
                     <X className="size-3.5" aria-hidden="true" />
                   </button>
                 </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {/* Outgoing Requests */}
+      {(data?.outgoing_requests.length ?? 0) > 0 ? (
+        <section className="space-y-2.5">
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
+            <Clock className="size-3.5" aria-hidden="true" />
+            {isRu ? 'Исходящие заявки' : 'Sent requests'} ({data?.outgoing_requests.length})
+          </h2>
+          <div className="space-y-2">
+            {data?.outgoing_requests.map((entry) => (
+              <div
+                key={entry.user_id}
+                className="flex items-center justify-between gap-3 rounded-2xl border border-border/60 bg-card/70 px-4 py-2.5"
+              >
+                <div className="min-w-0">
+                  <Link
+                    to="/u/$username"
+                    params={{ username: entry.username }}
+                    className="truncate text-sm font-medium text-foreground hover:underline"
+                  >
+                    {entry.display_name}
+                  </Link>
+                  <div className="text-xs text-muted-foreground">@{entry.username}</div>
+                </div>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void runAction(
+                      `/api/v1/friends/${entry.user_id}`,
+                      'DELETE',
+                      isRu ? 'Не удалось отменить заявку' : 'Failed to cancel request',
+                    )
+                  }
+                  className="inline-flex items-center gap-1 rounded-xl border border-border/70 bg-background px-3 py-1 text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
+                >
+                  <X className="size-3.5" aria-hidden="true" />
+                  {isRu ? 'Отменить' : 'Cancel'}
+                </button>
               </div>
             ))}
           </div>
@@ -218,7 +386,11 @@ export function FriendsPage() {
         <h2 className="text-sm font-semibold text-foreground">
           {isRu ? 'Список друзей' : 'Your friends'} ({data?.friends.length ?? 0})
         </h2>
-        {(data?.friends.length ?? 0) === 0 ? (
+        {friendsQuery.isLoading ? (
+          <div className="rounded-2xl border border-border/70 bg-card/50 p-8 text-center text-sm text-muted-foreground">
+            {isRu ? 'Загрузка списка друзей...' : 'Loading friends...'}
+          </div>
+        ) : (data?.friends.length ?? 0) === 0 ? (
           <div className="rounded-2xl border border-dashed border-border/70 bg-card/50 p-8 text-center text-sm text-muted-foreground">
             {isRu ? 'Список друзей пока пуст.' : 'No friends added yet.'}
           </div>
@@ -227,34 +399,84 @@ export function FriendsPage() {
             {data?.friends.map((entry) => (
               <div
                 key={entry.user_id}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-border/70 bg-card/90 px-4 py-3 shadow-xs"
+                className="flex flex-col justify-between gap-3 rounded-2xl border border-border/70 bg-card/90 p-4 shadow-xs"
               >
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-semibold text-foreground">
-                    {entry.display_name}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <Link
+                      to="/u/$username"
+                      params={{ username: entry.username }}
+                      className="truncate text-sm font-semibold text-foreground hover:underline"
+                    >
+                      {entry.display_name}
+                    </Link>
+                    <div className="text-xs text-muted-foreground">@{entry.username}</div>
+                    <div className="mt-1 font-mono text-[11px] text-muted-foreground">
+                      {isRu
+                        ? `Личные встречи: ${entry.h2h.wins}В · ${entry.h2h.draws}Н · ${entry.h2h.losses}П`
+                        : `H2H: ${entry.h2h.wins}W · ${entry.h2h.draws}D · ${entry.h2h.losses}L`}
+                    </div>
                   </div>
-                  <div className="text-xs text-muted-foreground">@{entry.username}</div>
-                  <div className="mt-1 font-mono text-[11px] text-muted-foreground">
-                    H2H: {entry.h2h.wins}W · {entry.h2h.draws}D · {entry.h2h.losses}L
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-label={isRu ? 'Удалить из друзей' : 'Remove friend'}
+                      title={isRu ? 'Удалить из друзей' : 'Remove friend'}
+                      onClick={() =>
+                        void runAction(
+                          `/api/v1/friends/${entry.user_id}`,
+                          'DELETE',
+                          isRu ? 'Не удалось удалить друга' : 'Failed to remove friend',
+                        )
+                      }
+                      className="inline-flex size-8 items-center justify-center rounded-lg border border-border/70 bg-background text-muted-foreground hover:text-foreground disabled:opacity-50"
+                    >
+                      <UserMinus className="size-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-label={isRu ? 'Заблокировать' : 'Block user'}
+                      title={isRu ? 'Заблокировать' : 'Block user'}
+                      onClick={() =>
+                        void runAction(
+                          `/api/v1/users/${entry.user_id}/block`,
+                          'POST',
+                          isRu ? 'Не удалось заблокировать' : 'Failed to block user',
+                        )
+                      }
+                      className="inline-flex size-8 items-center justify-center rounded-lg border border-border/70 bg-background text-muted-foreground hover:text-destructive disabled:opacity-50"
+                    >
+                      <Ban className="size-3.5" aria-hidden="true" />
+                    </button>
                   </div>
                 </div>
-                <div className="flex items-center gap-1">
+
+                <div className="flex items-center gap-2 pt-1">
                   <button
                     type="button"
-                    title={isRu ? 'Удалить из друзей' : 'Remove friend'}
-                    onClick={() => void removeFriend(entry.user_id)}
-                    className="inline-flex size-8 items-center justify-center rounded-lg border border-border/70 bg-background text-muted-foreground hover:text-foreground"
+                    disabled={invitingId === entry.user_id}
+                    onClick={() => void handleInviteToGame(entry)}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-500 disabled:opacity-50"
                   >
-                    <UserMinus className="size-3.5" aria-hidden="true" />
+                    <Swords className="size-3.5" aria-hidden="true" />
+                    {invitingId === entry.user_id
+                      ? isRu
+                        ? 'Создаём...'
+                        : 'Creating...'
+                      : isRu
+                        ? 'Пригласить в игру'
+                        : 'Invite to game'}
                   </button>
-                  <button
-                    type="button"
-                    title={isRu ? 'Заблокировать' : 'Block user'}
-                    onClick={() => void blockUser(entry.user_id)}
-                    className="inline-flex size-8 items-center justify-center rounded-lg border border-border/70 bg-background text-muted-foreground hover:text-destructive"
+                  <Link
+                    to="/u/$username"
+                    params={{ username: entry.username }}
+                    className="inline-flex items-center gap-1 rounded-xl border border-border/70 bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
                   >
-                    <Ban className="size-3.5" aria-hidden="true" />
-                  </button>
+                    <ExternalLink className="size-3.5" aria-hidden="true" />
+                    {isRu ? 'Профиль' : 'Profile'}
+                  </Link>
                 </div>
               </div>
             ))}
@@ -277,8 +499,15 @@ export function FriendsPage() {
                 <span className="text-muted-foreground">@{entry.username}</span>
                 <button
                   type="button"
-                  onClick={() => void unblockUser(entry.user_id)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-background px-2.5 py-1 font-medium text-foreground hover:bg-muted"
+                  disabled={busy}
+                  onClick={() =>
+                    void runAction(
+                      `/api/v1/users/${entry.user_id}/block`,
+                      'DELETE',
+                      isRu ? 'Не удалось разблокировать' : 'Failed to unblock user',
+                    )
+                  }
+                  className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-background px-2.5 py-1 font-medium text-foreground hover:bg-muted disabled:opacity-50"
                 >
                   <ShieldOff className="size-3" aria-hidden="true" />
                   {isRu ? 'Разблокировать' : 'Unblock'}

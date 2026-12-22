@@ -1,11 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { ArrowRight, Globe, Lock, Plus, RefreshCw, Swords, Users, Zap } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { useAuthStore } from '@/stores/auth-store';
 import { useI18n } from '@/stores/locale-store';
 import {
   createPvpRoom,
+  fetchMatchmakingStatus,
   fetchPublicRooms,
+  getOrCreateGuestMatchmakingId,
   joinQuickMatch,
   leaveQuickMatch,
   type RoomSummaryDto,
@@ -16,6 +19,10 @@ const TTT_MODES = [
   { id: 'medium_9x9', labelEn: '9×9 (4 in a row)', labelRu: '9×9 (4 в ряд)' },
   { id: 'gomoku_15x15', labelEn: '15×15 (5 in a row)', labelRu: '15×15 (5 в ряд)' },
 ] as const;
+
+function resolveGuestMmId(): string | undefined {
+  return useAuthStore.getState().accessToken ? undefined : getOrCreateGuestMatchmakingId();
+}
 
 export function LobbyPage() {
   const { locale } = useI18n();
@@ -29,6 +36,38 @@ export function LobbyPage() {
   const [creating, setCreating] = useState(false);
   const [searching, setSearching] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const searchingRef = useRef(false);
+  searchingRef.current = searching;
+
+  useEffect(() => {
+    if (!searching) return;
+    let active = true;
+    const poll = async () => {
+      try {
+        const status = await fetchMatchmakingStatus(resolveGuestMmId());
+        if (!active) return;
+        if (status.status === 'matched') {
+          setSearching(false);
+          void navigate({ to: '/join/$code', params: { code: status.room_code } });
+        }
+      } catch {
+        // Keep polling on transient errors.
+      }
+    };
+    const timer = window.setInterval(() => void poll(), 1500);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [searching, navigate]);
+
+  useEffect(() => {
+    return () => {
+      if (searchingRef.current) {
+        void leaveQuickMatch(resolveGuestMmId());
+      }
+    };
+  }, []);
 
   const roomsQuery = useQuery({
     queryKey: ['pvp-public-rooms'],
@@ -57,9 +96,10 @@ export function LobbyPage() {
 
   const handleQuickMatch = async () => {
     setErrorMsg(null);
+    const guestId = resolveGuestMmId();
     if (searching) {
       setSearching(false);
-      await leaveQuickMatch();
+      await leaveQuickMatch(guestId);
       return;
     }
     setSearching(true);
@@ -67,6 +107,7 @@ export function LobbyPage() {
       const outcome = await joinQuickMatch({
         game_slug: 'tic-tac-toe',
         mode_id: selectedMode,
+        guest_session_id: guestId,
       });
       if (outcome.status === 'matched') {
         setSearching(false);
@@ -250,6 +291,12 @@ export function LobbyPage() {
         {roomsQuery.isLoading ? (
           <div className="rounded-2xl border border-border/70 bg-card/60 p-8 text-center text-sm text-muted-foreground">
             {isRu ? 'Загрузка комнат...' : 'Loading rooms...'}
+          </div>
+        ) : roomsQuery.isError ? (
+          <div className="rounded-2xl border border-destructive/40 bg-destructive/10 p-6 text-center text-sm text-destructive">
+            {isRu
+              ? 'Не удалось загрузить список комнат. Попробуйте обновить.'
+              : 'Could not load open rooms. Please refresh.'}
           </div>
         ) : (roomsQuery.data?.length ?? 0) === 0 ? (
           <div className="rounded-2xl border border-dashed border-border/70 bg-card/50 p-8 text-center text-sm text-muted-foreground">

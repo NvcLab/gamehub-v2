@@ -248,6 +248,12 @@ export function AppShell() {
               <span className="hidden xl:inline">{themeLabel}</span>
             </Button>
 
+            <Button variant="ghost" size="icon" asChild className="md:hidden size-9">
+              <Link to="/friends" aria-label={t('nav.friends')}>
+                <Users className="size-4" aria-hidden="true" />
+              </Link>
+            </Button>
+
             <NotificationBell />
 
             {isStaff ? (
