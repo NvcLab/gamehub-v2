@@ -1170,6 +1170,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "game-tic-tac-toe-engine"
+version = "1.0.0"
+dependencies = [
+ "game-core",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "gamehub-api"
 version = "0.1.0"
 dependencies = [
@@ -1183,6 +1194,7 @@ dependencies = [
  "game-2048-engine",
  "game-core",
  "game-tetris-engine",
+ "game-tic-tac-toe-engine",
  "getrandom 0.4.4",
  "hmac 0.13.0",
  "http",

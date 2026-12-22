@@ -1,0 +1,51 @@
+{
+  "title": "Tic-Tac-Toe & Gomoku",
+  "tagline": "Classic 3×3 duels and tactical 15×15 five-in-a-row",
+  "modes": {
+    "classic_3x3": "Classic 3×3",
+    "gomoku_15x15": "Gomoku 15×15"
+  },
+  "opponent": {
+    "bot": "vs Bot",
+    "local": "2 Players",
+    "easy": "Easy",
+    "medium": "Medium",
+    "hard": "Hard"
+  },
+  "players": {
+    "you": "You",
+    "bot": "Bot",
+    "playerX": "Player X",
+    "playerO": "Player O",
+    "draws": "Draws"
+  },
+  "hud": {
+    "turnX": "{{name}}'s turn (X)",
+    "turnO": "{{name}}'s turn (O)",
+    "thinking": "Bot is thinking...",
+    "moves": "Move {{count}}",
+    "goal3": "3 in a row",
+    "goal5": "5 in a row"
+  },
+  "status": {
+    "win": "{{name}} wins!",
+    "draw": "It's a draw",
+    "rematch": "Play again",
+    "swapSides": "Swap sides",
+    "newMatch": "New match",
+    "submitting": "Saving result..."
+  },
+  "controls": {
+    "boardLabel": "Tic-Tac-Toe board",
+    "cellLabel": "Row {{row}}, column {{col}}",
+    "hint": "Click a cell or use Arrow keys and Enter to place your mark."
+  },
+  "replay": {
+    "title": "Match replay",
+    "play": "Play",
+    "pause": "Pause",
+    "restart": "Restart",
+    "moveProgress": "Move {{current}} / {{total}}",
+    "invalidBlob": "Replay data could not be loaded."
+  }
+}
