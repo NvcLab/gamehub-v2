@@ -1,4 +1,5 @@
 pub mod achievements;
+pub mod admin;
 pub mod anticheat;
 pub mod auth;
 pub mod catalog;

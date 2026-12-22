@@ -10,6 +10,7 @@ import {
   Moon,
   Search,
   Settings,
+  Shield,
   Sun,
   Swords,
   Trophy,
@@ -96,6 +97,10 @@ export function AppShell() {
   const authStatus = useAuthStore((state) => state.status);
   const authError = useAuthStore((state) => state.error);
   const authUser = useAuthStore((state) => state.user);
+  const serverProfile = useAuthStore((state) => state.serverProfile);
+  const isStaff =
+    (serverProfile?.role ?? authUser?.role) === 'admin' ||
+    (serverProfile?.role ?? authUser?.role) === 'moderator';
   const login = useAuthStore((state) => state.login);
   const clearAuthError = useAuthStore((state) => state.clearError);
 
@@ -247,6 +252,15 @@ export function AppShell() {
             </Button>
 
             <NotificationBell />
+
+            {isStaff ? (
+              <Button variant="outline" size="sm" asChild className="h-9 px-2 sm:px-2.5 text-xs">
+                <Link to="/admin" aria-label={t('nav.admin')} data-testid="admin-nav-link">
+                  <Shield className="size-4 text-primary" aria-hidden="true" />
+                  <span className="hidden lg:inline">{t('nav.admin')}</span>
+                </Link>
+              </Button>
+            ) : null}
 
             {authMode === 'guest' && !isMiniApp ? (
               <Button
