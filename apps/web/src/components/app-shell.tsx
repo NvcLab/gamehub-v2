@@ -187,9 +187,6 @@ export function AppShell() {
               <span className="truncate text-[15px] sm:text-base font-semibold tracking-tight">
                 {t('brand.name')}
               </span>
-              <span className="hidden sm:inline font-mono text-xs text-muted-foreground shrink-0">
-                {t('brand.version')}
-              </span>
             </Link>
 
             <nav aria-label="Primary" className="hidden md:flex items-center gap-1">

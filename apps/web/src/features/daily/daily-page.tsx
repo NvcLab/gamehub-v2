@@ -303,7 +303,7 @@ export function DailyPage() {
                   </CardHeader>
 
                   <CardContent className="space-y-4">
-                    <div className="grid grid-cols-2 gap-2 rounded-lg border border-border bg-canvas/70 p-2.5">
+                    <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-canvas/70 px-3 py-2.5">
                       <div>
                         <p className="text-[11px] text-muted-foreground">
                           {t('daily.card.bestScore')}
@@ -314,16 +314,7 @@ export function DailyPage() {
                             : t('daily.card.noScore')}
                         </p>
                       </div>
-                      <div className="text-right">
-                        <p className="text-[11px] text-muted-foreground">{t('daily.card.seed')}</p>
-                        <p className="truncate font-mono text-xs text-foreground tabular-nums">
-                          {challenge.seed}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                      <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                      <span className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground tabular-nums">
                         <Users className="size-3.5" aria-hidden="true" />
                         <span>
                           {typeof challenge.user_rank === 'number'
@@ -460,9 +451,7 @@ export function DailyPage() {
                             {t('daily.archive.practiceBadge')}
                           </Badge>
                         </div>
-                        <p className="truncate font-mono text-[11px] text-muted-foreground tabular-nums">
-                          {item.mode_id} · {item.seed}
-                        </p>
+                        <p className="truncate text-xs text-muted-foreground">{item.mode_id}</p>
                       </div>
                     </div>
 
