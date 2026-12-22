@@ -10,3 +10,4 @@ pub mod progression;
 pub mod pvp;
 pub mod runs;
 pub mod saves;
+pub mod social;
