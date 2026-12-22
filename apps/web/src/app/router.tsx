@@ -4,14 +4,15 @@ import {
   createRouter,
   type RouterHistory,
 } from '@tanstack/react-router';
-import { Flame, Swords, User, Users } from 'lucide-react';
+import { Swords, Users } from 'lucide-react';
 import { AppShell } from '@/components/app-shell';
 import { AuthCallbackPage } from '@/features/auth/auth-callback-page';
+import { DailyPage } from '@/features/daily/daily-page';
 import { HomePage } from '@/features/home/home-page';
 import { LeaderboardsRoutePage } from '@/features/leaderboards/leaderboards-page';
 import { PlaceholderPage } from '@/features/placeholder/placeholder-page';
 import { GamePlayerRoutePage } from '@/features/player/game-player-page';
-import { ProfilePage } from '@/features/profile/profile-page';
+import { ProfilePage, PublicProfileRoutePage } from '@/features/profile/profile-page';
 import { SettingsPage } from '@/features/settings/settings-page';
 
 export interface GamePlayerSearchParams {
@@ -51,13 +52,7 @@ const authCallbackRoute = createRoute({
 const dailyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/daily',
-  component: () => (
-    <PlaceholderPage
-      titleKey="placeholder.daily.title"
-      descriptionKey="placeholder.daily.description"
-      icon={Flame}
-    />
-  ),
+  component: DailyPage,
 });
 
 const lobbyRoute = createRoute({
@@ -125,13 +120,7 @@ const profileRoute = createRoute({
 const publicUserRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/u/$username',
-  component: () => (
-    <PlaceholderPage
-      titleKey="placeholder.user.title"
-      descriptionKey="placeholder.user.description"
-      icon={User}
-    />
-  ),
+  component: PublicProfileRoutePage,
 });
 
 const settingsRoute = createRoute({

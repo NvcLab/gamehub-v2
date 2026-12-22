@@ -1,27 +1,45 @@
 import type { MeResponse } from '@gamehub/api-client';
-import { Link } from '@tanstack/react-router';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { Link, useParams } from '@tanstack/react-router';
 import {
   Award,
   Calendar,
+  Check,
+  Clock,
   Cloud,
+  Copy,
   ExternalLink,
   Flame,
   KeyRound,
   LogIn,
   LogOut,
+  Palette,
   Settings,
   Shield,
   ShieldCheck,
   Snowflake,
+  Sparkles,
   Trophy,
   User,
   Users,
+  X,
 } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
+import { AchievementsBrowser } from '@/features/profile/achievements-browser';
+import {
+  type AchievementItemDto,
+  fetchAchievements,
+  fetchGamesCatalog,
+  fetchSeasonLeaderboard,
+  patchMeProfilePreferences,
+  type SeasonLeaderboardMeDto,
+} from '@/lib/api';
+import { getCatalogGames, mergeCatalogWithRemote, resolveGameIcon } from '@/lib/game-catalog';
 import { isTelegramMiniApp } from '@/lib/telegram';
 import { useAuthStore } from '@/stores/auth-store';
 import { type LocaleKey, useI18n } from '@/stores/locale-store';
@@ -38,6 +56,13 @@ interface ProfileProgressionSummary {
   readonly seasonalNextXp: number;
   readonly dailyStreak: number;
   readonly streakFreezes: number;
+}
+
+interface ParsedProfileCustomizations {
+  readonly pinnedAchievements: readonly string[];
+  readonly selectedFrame: string | null;
+  readonly selectedBadge: string | null;
+  readonly totalPlaytimeSec: number;
 }
 
 const DEFAULT_PROGRESSION: ProfileProgressionSummary = {
@@ -60,16 +85,31 @@ function xpForLevel(level: number): number {
 function buildProgressionSummary(
   serverProfile: MeResponse | null,
   currentSeasonId?: number,
+  seasonMe?: SeasonLeaderboardMeDto | null,
 ): ProfileProgressionSummary {
   const seasonNumber =
     typeof currentSeasonId === 'number' && currentSeasonId >= 1
       ? currentSeasonId
       : DEFAULT_PROGRESSION.seasonNumber;
 
+  const seasonalLevel =
+    seasonMe && seasonMe.seasonal_level >= 1
+      ? seasonMe.seasonal_level
+      : DEFAULT_PROGRESSION.seasonalLevel;
+  const seasonalXp =
+    seasonMe && seasonMe.seasonal_xp >= 0 ? seasonMe.seasonal_xp : DEFAULT_PROGRESSION.seasonalXp;
+  const seasonalNextXp =
+    seasonMe && seasonMe.seasonal_xp > 0
+      ? Math.max(xpForLevel(seasonalLevel + 1), seasonalXp + 1)
+      : DEFAULT_PROGRESSION.seasonalNextXp;
+
   if (!serverProfile) {
     return {
       ...DEFAULT_PROGRESSION,
       seasonNumber,
+      seasonalLevel,
+      seasonalXp,
+      seasonalNextXp,
     };
   }
 
@@ -82,12 +122,101 @@ function buildProgressionSummary(
     eternalXp,
     eternalNextXp,
     seasonNumber,
-    seasonalLevel: DEFAULT_PROGRESSION.seasonalLevel,
-    seasonalXp: DEFAULT_PROGRESSION.seasonalXp,
-    seasonalNextXp: DEFAULT_PROGRESSION.seasonalNextXp,
+    seasonalLevel,
+    seasonalXp,
+    seasonalNextXp,
     dailyStreak: Math.max(0, serverProfile.daily_streak),
     streakFreezes: Math.max(0, serverProfile.streak_freezes_left),
   };
+}
+
+function parseProfileCustomizations(profileJson: unknown): ParsedProfileCustomizations {
+  if (!profileJson || typeof profileJson !== 'object' || Array.isArray(profileJson)) {
+    return {
+      pinnedAchievements: [],
+      selectedFrame: null,
+      selectedBadge: null,
+      totalPlaytimeSec: 0,
+    };
+  }
+  const record = profileJson as Record<string, unknown>;
+  const rawPinned = Array.isArray(record.pinned_achievements) ? record.pinned_achievements : [];
+  const pinnedAchievements = rawPinned
+    .filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0)
+    .slice(0, 3);
+
+  const selectedFrame =
+    typeof record.selected_frame === 'string' && record.selected_frame.trim().length > 0
+      ? record.selected_frame.trim()
+      : null;
+
+  const selectedBadge =
+    typeof record.selected_badge === 'string' && record.selected_badge.trim().length > 0
+      ? record.selected_badge.trim()
+      : null;
+
+  const rawPlaytime = record.total_playtime_sec ?? record.playtime_sec;
+  const totalPlaytimeSec =
+    typeof rawPlaytime === 'number' && Number.isFinite(rawPlaytime) && rawPlaytime > 0
+      ? Math.floor(rawPlaytime)
+      : 0;
+
+  return {
+    pinnedAchievements,
+    selectedFrame,
+    selectedBadge,
+    totalPlaytimeSec,
+  };
+}
+
+function formatUnlockLabel(itemId: string): string {
+  return itemId
+    .replace(/^(frame:|badge:|title:|accent:)/, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+function isFrameUnlock(itemId: string): boolean {
+  const lower = itemId.toLowerCase();
+  return lower.includes('frame') || lower.includes('accent') || lower.includes('border');
+}
+
+function getFrameRingClass(frameId: string | null): string {
+  if (!frameId) {
+    return 'border-primary/50';
+  }
+  const lower = frameId.toLowerCase();
+  if (lower.includes('emerald') || lower.includes('snake') || lower.includes('level_5')) {
+    return 'border-emerald-500 ring-2 ring-emerald-500/25';
+  }
+  if (
+    lower.includes('amber') ||
+    lower.includes('gold') ||
+    lower.includes('2048') ||
+    lower.includes('level_15')
+  ) {
+    return 'border-amber-500 ring-2 ring-amber-500/25';
+  }
+  if (lower.includes('rose') || lower.includes('crimson')) {
+    return 'border-rose-500 ring-2 ring-rose-500/25';
+  }
+  if (lower.includes('cyan') || lower.includes('sky')) {
+    return 'border-sky-500 ring-2 ring-sky-500/25';
+  }
+  return 'border-primary ring-2 ring-primary/30';
+}
+
+function formatPlaytime(
+  totalSeconds: number,
+  t: (key: LocaleKey, params?: Record<string, string | number>) => string,
+): string {
+  const totalMinutes = Math.floor(Math.max(0, totalSeconds) / 60);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours > 0) {
+    return t('profile.playtime.hoursMinutes', { hours, minutes });
+  }
+  return t('profile.playtime.minutes', { minutes });
 }
 
 function getInitials(displayName: string): string {
@@ -113,9 +242,10 @@ const GUEST_BENEFITS: ReadonlyArray<{
 ];
 
 export function ProfilePage() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const mode = useAuthStore((state) => state.mode);
   const user = useAuthStore((state) => state.user);
+  const accessToken = useAuthStore((state) => state.accessToken);
   const serverProfile = useAuthStore((state) => state.serverProfile);
   const bootstrap = useAuthStore((state) => state.bootstrap);
   const guest = useAuthStore((state) => state.guest);
@@ -123,8 +253,74 @@ export function ProfilePage() {
   const logout = useAuthStore((state) => state.logout);
   const getAccountManagementUrl = useAuthStore((state) => state.getAccountManagementUrl);
 
+  const [copiedId, setCopiedId] = useState(false);
+
   const isAuthenticated = (mode === 'oidc' || mode === 'telegram_miniapp') && user !== null;
   const inMiniApp = isTelegramMiniApp() || mode === 'telegram_miniapp';
+
+  const { data: remoteCatalog } = useQuery({
+    queryKey: ['games', 'catalog'],
+    queryFn: ({ signal }) => fetchGamesCatalog(signal),
+    enabled: isAuthenticated,
+    retry: false,
+    staleTime: 60_000,
+  });
+
+  const {
+    data: achievementsData,
+    isLoading: achievementsLoading,
+    isError: achievementsError,
+    refetch: refetchAchievements,
+  } = useQuery({
+    queryKey: ['achievements', user?.id ?? 'guest'],
+    queryFn: ({ signal }) => fetchAchievements(undefined, signal),
+    enabled: isAuthenticated && Boolean(accessToken),
+    retry: false,
+    staleTime: 60_000,
+  });
+
+  const { data: seasonLeaderboard } = useQuery({
+    queryKey: ['leaderboards', 'platform', 'season', user?.id ?? 'guest'],
+    queryFn: ({ signal }) => fetchSeasonLeaderboard({ limit: 5 }, signal),
+    enabled: isAuthenticated && Boolean(accessToken),
+    retry: false,
+    staleTime: 60_000,
+  });
+
+  const profilePatchMutation = useMutation({
+    mutationFn: (patch: Record<string, unknown>) => patchMeProfilePreferences(patch),
+    onSuccess: (updatedProfile) => {
+      useAuthStore.setState({ serverProfile: updatedProfile });
+    },
+  });
+
+  const gamesBySlug = useMemo(() => {
+    const merged = mergeCatalogWithRemote(getCatalogGames(), remoteCatalog?.games);
+    return new Map(merged.map((game) => [game.slug, game]));
+  }, [remoteCatalog?.games]);
+
+  const customizations = useMemo(
+    () => parseProfileCustomizations(serverProfile?.profile_json),
+    [serverProfile?.profile_json],
+  );
+
+  const achievementsById = useMemo(() => {
+    const map = new Map<string, AchievementItemDto>();
+    for (const item of achievementsData?.items ?? []) {
+      map.set(item.id, item);
+    }
+    return map;
+  }, [achievementsData?.items]);
+
+  const availableUnlocks = serverProfile?.unlocks ?? [];
+  const frameUnlocks = useMemo(
+    () => availableUnlocks.filter((id) => isFrameUnlock(id)),
+    [availableUnlocks],
+  );
+  const badgeUnlocks = useMemo(
+    () => availableUnlocks.filter((id) => !isFrameUnlock(id)),
+    [availableUnlocks],
+  );
 
   if (!isAuthenticated) {
     return (
@@ -215,7 +411,11 @@ export function ProfilePage() {
   }
 
   const accountManagementUrl = getAccountManagementUrl();
-  const progression = buildProgressionSummary(serverProfile, bootstrap?.current_season_id);
+  const progression = buildProgressionSummary(
+    serverProfile,
+    bootstrap?.current_season_id,
+    seasonLeaderboard?.me,
+  );
   const eternalPercent = Math.min(
     100,
     Math.max(0, Math.round((progression.eternalXp / progression.eternalNextXp) * 100)),
@@ -226,6 +426,35 @@ export function ProfilePage() {
   );
   const effectiveRole = serverProfile?.role ?? user.role;
   const showRoleBadge = effectiveRole === 'admin' || effectiveRole === 'moderator';
+  const playerMatchId = serverProfile?.id ?? user.id;
+  const avatarFrameClass = getFrameRingClass(customizations.selectedFrame);
+
+  const handleCopyMatchId = async () => {
+    try {
+      await navigator.clipboard?.writeText(playerMatchId);
+    } catch {
+      // Clipboard may be unavailable in restricted contexts; still surface feedback cleanly.
+    }
+    setCopiedId(true);
+    window.setTimeout(() => setCopiedId(false), 2000);
+  };
+
+  const handleTogglePinAchievement = (achievementId: string) => {
+    const current = customizations.pinnedAchievements;
+    const exists = current.includes(achievementId);
+    const next = exists
+      ? current.filter((id) => id !== achievementId)
+      : [...current, achievementId].slice(0, 3);
+    profilePatchMutation.mutate({ pinned_achievements: next });
+  };
+
+  const handleSelectFrame = (frameId: string | null) => {
+    profilePatchMutation.mutate({ selected_frame: frameId });
+  };
+
+  const handleSelectBadge = (badgeId: string | null) => {
+    profilePatchMutation.mutate({ selected_badge: badgeId });
+  };
 
   return (
     <div className="space-y-6" data-testid="profile-authenticated-view">
@@ -247,12 +476,14 @@ export function ProfilePage() {
                     src={user.avatarUrl}
                     alt={user.displayName}
                     referrerPolicy="no-referrer"
-                    className="size-16 rounded-2xl border-2 border-primary/50 object-cover"
+                    data-frame={customizations.selectedFrame ?? 'default'}
+                    className={`size-16 rounded-2xl border-2 object-cover ${avatarFrameClass}`}
                   />
                 ) : (
                   <div
                     data-testid="profile-avatar-initials"
-                    className="flex size-16 items-center justify-center rounded-2xl border-2 border-primary/50 bg-primary/15 font-mono text-xl font-bold text-primary"
+                    data-frame={customizations.selectedFrame ?? 'default'}
+                    className={`flex size-16 items-center justify-center rounded-2xl border-2 bg-primary/15 font-mono text-xl font-bold text-primary ${avatarFrameClass}`}
                   >
                     {getInitials(user.displayName)}
                   </div>
@@ -270,6 +501,13 @@ export function ProfilePage() {
                   >
                     {user.displayName}
                   </h2>
+
+                  {customizations.selectedBadge ? (
+                    <Badge variant="default" data-testid="profile-equipped-badge">
+                      <Sparkles className="size-3" aria-hidden="true" />
+                      <span>{formatUnlockLabel(customizations.selectedBadge)}</span>
+                    </Badge>
+                  ) : null}
 
                   {showRoleBadge ? (
                     <Badge
@@ -292,12 +530,40 @@ export function ProfilePage() {
                   </Badge>
                 </div>
 
-                <p
-                  data-testid="profile-username"
-                  className="font-mono text-sm text-muted-foreground truncate"
-                >
-                  @{user.username}
-                </p>
+                <div className="flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground">
+                  <span data-testid="profile-username" className="font-mono text-sm truncate">
+                    @{user.username}
+                  </span>
+
+                  <span className="inline-flex items-center gap-1 rounded-md border border-border bg-canvas/80 px-2 py-0.5 font-mono text-[11px] text-foreground tabular-nums">
+                    <span className="text-muted-foreground">{t('profile.matchId.label')}:</span>
+                    <code data-testid="profile-match-id" className="max-w-36 truncate">
+                      {playerMatchId}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyMatchId()}
+                      aria-label={t('profile.matchId.copy')}
+                      data-testid="copy-match-id-button"
+                      className="ml-0.5 inline-flex items-center text-muted-foreground hover:text-foreground cursor-pointer"
+                    >
+                      {copiedId ? (
+                        <Check className="size-3 text-emerald-500" aria-hidden="true" />
+                      ) : (
+                        <Copy className="size-3" aria-hidden="true" />
+                      )}
+                    </button>
+                  </span>
+
+                  <span
+                    data-testid="profile-playtime"
+                    className="inline-flex items-center gap-1 rounded-md border border-border bg-canvas/80 px-2 py-0.5 font-mono text-[11px] text-foreground tabular-nums"
+                  >
+                    <Clock className="size-3 text-muted-foreground" aria-hidden="true" />
+                    <span>{t('profile.playtime.label')}:</span>
+                    <span>{formatPlaytime(customizations.totalPlaytimeSec, t)}</span>
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -438,34 +704,295 @@ export function ProfilePage() {
 
       <Card data-testid="profile-achievement-showcase">
         <CardHeader>
-          <div className="flex items-center gap-2">
-            <Award className="size-4 text-primary" aria-hidden="true" />
-            <CardTitle>{t('profile.showcase.title')}</CardTitle>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Award className="size-4 text-primary" aria-hidden="true" />
+              <CardTitle>{t('profile.showcase.title')}</CardTitle>
+            </div>
+            {profilePatchMutation.isPending ? (
+              <span className="font-mono text-xs text-muted-foreground">
+                {t('profile.showcase.saving')}
+              </span>
+            ) : null}
           </div>
           <CardDescription>{t('profile.showcase.subtitle')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {SHOWCASE_SLOTS.map((slot) => (
-              <div
-                key={slot}
-                data-testid={`achievement-slot-${slot}`}
-                className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-canvas/60 px-4 py-6 text-center"
-              >
-                <span className="flex size-10 items-center justify-center rounded-xl border border-border bg-elevated text-muted-foreground">
-                  <Award className="size-5" aria-hidden="true" />
-                </span>
-                <p className="text-xs font-semibold text-foreground">
-                  {t('profile.showcase.slotLabel', { slot })}
-                </p>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  {t('profile.showcase.slotEmpty')}
-                </p>
-              </div>
-            ))}
+            {SHOWCASE_SLOTS.map((slot, index) => {
+              const pinnedId = customizations.pinnedAchievements[index];
+              const achievement = pinnedId ? achievementsById.get(pinnedId) : undefined;
+              if (!pinnedId || !achievement) {
+                return (
+                  <div
+                    key={slot}
+                    data-testid={`achievement-slot-${slot}`}
+                    className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-canvas/60 px-4 py-6 text-center"
+                  >
+                    <span className="flex size-10 items-center justify-center rounded-xl border border-border bg-elevated text-muted-foreground">
+                      <Award className="size-5" aria-hidden="true" />
+                    </span>
+                    <p className="text-xs font-semibold text-foreground">
+                      {t('profile.showcase.slotLabel', { slot })}
+                    </p>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      {t('profile.showcase.slotEmpty')}
+                    </p>
+                  </div>
+                );
+              }
+
+              const game = achievement.game_slug
+                ? gamesBySlug.get(achievement.game_slug)
+                : undefined;
+              const Icon = resolveGameIcon(achievement.icon || 'Award');
+              const copy = achievement.locales[locale] ?? achievement.locales.en;
+
+              return (
+                <div
+                  key={slot}
+                  data-game-accent={game?.accent ?? 'indigo'}
+                  data-testid={`achievement-slot-${slot}`}
+                  className="relative flex flex-col justify-between gap-2.5 overflow-hidden rounded-xl border border-border bg-canvas/80 px-4 py-4 pl-5"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="game-accent-rail absolute inset-y-0 left-0 w-[3px]"
+                  />
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="game-accent-surface flex size-9 shrink-0 items-center justify-center rounded-lg border">
+                      <Icon className="size-4" aria-hidden="true" />
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleTogglePinAchievement(achievement.id)}
+                      disabled={profilePatchMutation.isPending}
+                      aria-label={t('profile.showcase.unpin')}
+                      data-testid={`unpin-slot-${slot}`}
+                      className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-elevated hover:text-foreground cursor-pointer"
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-sm font-semibold text-foreground leading-snug">
+                      {copy.title}
+                    </p>
+                    <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                      {t('profile.achievements.rarity', {
+                        percent: achievement.rarity_percent.toFixed(1),
+                      })}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </CardContent>
       </Card>
+
+      <Card data-testid="profile-cosmetics-picker">
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <Palette className="size-4 text-primary" aria-hidden="true" />
+            <CardTitle>{t('profile.cosmetics.title')}</CardTitle>
+          </div>
+          <CardDescription>{t('profile.cosmetics.subtitle')}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {availableUnlocks.length === 0 ? (
+            <p className="text-xs text-muted-foreground" data-testid="profile-cosmetics-empty">
+              {t('profile.cosmetics.empty')}
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-muted-foreground">
+                  {t('profile.cosmetics.framesLabel')}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant={customizations.selectedFrame === null ? 'default' : 'outline'}
+                    size="sm"
+                    disabled={profilePatchMutation.isPending}
+                    onClick={() => handleSelectFrame(null)}
+                    data-testid="cosmetic-frame-default"
+                    className="h-8 text-xs"
+                  >
+                    {t('profile.cosmetics.defaultFrame')}
+                  </Button>
+                  {frameUnlocks.map((frameId) => (
+                    <Button
+                      key={frameId}
+                      variant={customizations.selectedFrame === frameId ? 'default' : 'outline'}
+                      size="sm"
+                      disabled={profilePatchMutation.isPending}
+                      onClick={() => handleSelectFrame(frameId)}
+                      data-testid={`cosmetic-frame-${frameId}`}
+                      className="h-8 text-xs"
+                    >
+                      {formatUnlockLabel(frameId)}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-muted-foreground">
+                  {t('profile.cosmetics.badgesLabel')}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant={customizations.selectedBadge === null ? 'default' : 'outline'}
+                    size="sm"
+                    disabled={profilePatchMutation.isPending}
+                    onClick={() => handleSelectBadge(null)}
+                    data-testid="cosmetic-badge-none"
+                    className="h-8 text-xs"
+                  >
+                    {t('profile.cosmetics.noBadge')}
+                  </Button>
+                  {badgeUnlocks.map((badgeId) => (
+                    <Button
+                      key={badgeId}
+                      variant={customizations.selectedBadge === badgeId ? 'default' : 'outline'}
+                      size="sm"
+                      disabled={profilePatchMutation.isPending}
+                      onClick={() => handleSelectBadge(badgeId)}
+                      data-testid={`cosmetic-badge-${badgeId}`}
+                      className="h-8 text-xs"
+                    >
+                      {formatUnlockLabel(badgeId)}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <AchievementsBrowser
+        items={achievementsData?.items ?? []}
+        total={achievementsData?.total ?? 0}
+        unlockedCount={achievementsData?.unlocked_count ?? 0}
+        isLoading={achievementsLoading}
+        isError={achievementsError}
+        onRetry={() => void refetchAchievements()}
+        gamesBySlug={gamesBySlug}
+        pinnedIds={customizations.pinnedAchievements}
+        canPin
+        isSavingPin={profilePatchMutation.isPending}
+        onTogglePin={handleTogglePinAchievement}
+      />
+    </div>
+  );
+}
+
+export function PublicProfileRoutePage() {
+  const { username } = useParams({ from: '/u/$username' });
+  const { t } = useI18n();
+  const user = useAuthStore((state) => state.user);
+  const serverProfile = useAuthStore((state) => state.serverProfile);
+
+  const isOwnProfile = Boolean(user && user.username.toLowerCase() === username.toLowerCase());
+
+  const { data: seasonLeaderboard } = useQuery({
+    queryKey: ['leaderboards', 'platform', 'season', 'public-lookup'],
+    queryFn: ({ signal }) => fetchSeasonLeaderboard({ limit: 50 }, signal),
+    retry: false,
+    staleTime: 60_000,
+  });
+
+  const seasonMatch = useMemo(
+    () =>
+      seasonLeaderboard?.entries.find(
+        (entry) => entry.username.toLowerCase() === username.toLowerCase(),
+      ) ?? null,
+    [seasonLeaderboard?.entries, username],
+  );
+
+  const displayName = isOwnProfile
+    ? (serverProfile?.display_name ?? user?.displayName ?? username)
+    : (seasonMatch?.display_name ?? username);
+  const avatarUrl = isOwnProfile
+    ? (serverProfile?.avatar_url ?? user?.avatarUrl ?? null)
+    : (seasonMatch?.avatar_url ?? null);
+  const level = isOwnProfile ? (serverProfile?.level ?? 1) : (seasonMatch?.eternal_level ?? null);
+  const customizations = isOwnProfile
+    ? parseProfileCustomizations(serverProfile?.profile_json)
+    : null;
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6" data-testid="public-profile-view">
+      <Card className="overflow-hidden">
+        <div className="h-1 w-full bg-primary" aria-hidden="true" />
+        <CardContent className="p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-4 min-w-0">
+              {avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt={displayName}
+                  referrerPolicy="no-referrer"
+                  className={`size-16 rounded-2xl border-2 object-cover ${getFrameRingClass(customizations?.selectedFrame ?? null)}`}
+                />
+              ) : (
+                <div
+                  className={`flex size-16 items-center justify-center rounded-2xl border-2 bg-primary/15 font-mono text-xl font-bold text-primary ${getFrameRingClass(customizations?.selectedFrame ?? null)}`}
+                >
+                  {getInitials(displayName)}
+                </div>
+              )}
+
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-xl font-bold tracking-tight text-foreground truncate">
+                    {displayName}
+                  </h1>
+                  <Badge variant="outline">{t('profile.public.badge')}</Badge>
+                  {level ? (
+                    <Badge variant="default" className="font-mono tabular-nums">
+                      {t('profile.levelBadge', { level })}
+                    </Badge>
+                  ) : null}
+                </div>
+                <p className="font-mono text-sm text-muted-foreground">@{username}</p>
+                {seasonMatch ? (
+                  <p className="font-mono text-xs text-primary tabular-nums">
+                    {t('profile.public.seasonRank', {
+                      rank: seasonMatch.rank,
+                      level: seasonMatch.seasonal_level,
+                    })}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {isOwnProfile ? (
+                <Button size="sm" asChild>
+                  <Link to="/profile">{t('profile.public.editOwn')}</Link>
+                </Button>
+              ) : null}
+              <Button variant="outline" size="sm" asChild>
+                <Link to="/leaderboards">{t('profile.public.backLeaderboards')}</Link>
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {!isOwnProfile && !seasonMatch ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              {t('profile.public.unavailableTitle', { username })}
+            </CardTitle>
+            <CardDescription>{t('profile.public.unavailableDescription')}</CardDescription>
+          </CardHeader>
+        </Card>
+      ) : null}
     </div>
   );
 }

@@ -1,17 +1,56 @@
 import {
+  type AchievementItemDto,
+  type AchievementsListResponse,
   type BootstrapResponse,
   createGameHubApiClient,
+  type DailyArchiveChallengeDto,
+  type DailyArchiveResponse,
+  type DailyChallengeItemDto,
+  type DailyStreakSummaryDto,
+  type DailyTodayResponse,
   type GamesListResponse,
   getBootstrap,
+  getDailyArchive,
+  getDailyToday,
   getMe,
+  getSeasonLeaderboard,
   type HealthResponse,
   healthCheck,
+  listAchievements,
   listGames,
+  listNotifications,
+  type MarkNotificationsReadRequest,
+  type MarkNotificationsReadResponse,
   type MeResponse,
+  markNotificationsRead,
+  type NotificationItemDto,
+  type NotificationKind,
+  type NotificationsListResponse,
   patchMeProfile,
+  type SeasonLeaderboardEntryDto,
+  type SeasonLeaderboardMeDto,
+  type SeasonLeaderboardResponse,
 } from '@gamehub/api-client';
 import type { GameRuns, RunFinishPayload, RunResult, RunStartResult } from '@gamehub/game-sdk';
 import { useAuthStore } from '@/stores/auth-store';
+
+export type {
+  AchievementItemDto,
+  AchievementsListResponse,
+  DailyArchiveChallengeDto,
+  DailyArchiveResponse,
+  DailyChallengeItemDto,
+  DailyStreakSummaryDto,
+  DailyTodayResponse,
+  MarkNotificationsReadRequest,
+  MarkNotificationsReadResponse,
+  NotificationItemDto,
+  NotificationKind,
+  NotificationsListResponse,
+  SeasonLeaderboardEntryDto,
+  SeasonLeaderboardMeDto,
+  SeasonLeaderboardResponse,
+};
 
 export type LeaderboardScope = 'all' | 'friends' | 'around_me';
 export type LeaderboardDevice = 'all' | 'desktop' | 'mobile';
@@ -367,36 +406,112 @@ export function createAuthenticatedRunsAdapter(
   };
 }
 
-export interface DailyChallengeItem {
-  readonly game_slug: string;
-  readonly mode_id: string;
-  readonly seed: string;
-  readonly completed?: boolean;
-  readonly user_best_score?: number | null;
-  readonly total_participants?: number;
-}
-
-export interface DailyTodayResponse {
-  readonly date: string;
-  readonly resets_at?: string;
-  readonly current_streak?: number;
-  readonly streak_freezes_left?: number;
-  readonly challenges: readonly DailyChallengeItem[];
-}
-
 export async function fetchDailyToday(signal?: AbortSignal): Promise<DailyTodayResponse> {
-  const response = await fetch(buildApiUrl('/api/v1/daily/today'), {
-    method: 'GET',
+  const response = await getDailyToday({
+    client: apiClient,
     signal,
-    headers: {
-      Accept: 'application/json',
-      ...buildAuthHeaders(),
-    },
+    headers: buildAuthHeaders(),
   });
 
-  if (!response.ok) {
-    throw new Error(`Daily endpoint unavailable (${response.status})`);
+  if (response.data) {
+    return response.data;
   }
 
-  return (await response.json()) as DailyTodayResponse;
+  throw new Error('Daily endpoint unavailable');
+}
+
+export async function fetchDailyArchive(
+  date: string,
+  signal?: AbortSignal,
+): Promise<DailyArchiveResponse> {
+  const response = await getDailyArchive({
+    client: apiClient,
+    path: { date },
+    signal,
+    headers: buildAuthHeaders(),
+  });
+
+  if (response.data) {
+    return response.data;
+  }
+
+  throw new Error('Daily archive unavailable');
+}
+
+export async function fetchAchievements(
+  options?: { readonly gameSlug?: string },
+  signal?: AbortSignal,
+): Promise<AchievementsListResponse> {
+  const response = await listAchievements({
+    client: apiClient,
+    query: options?.gameSlug ? { game_slug: options.gameSlug } : undefined,
+    signal,
+    headers: buildAuthHeaders(),
+  });
+
+  if (response.data) {
+    return response.data;
+  }
+
+  throw new Error('Achievements endpoint unavailable');
+}
+
+export async function fetchNotifications(
+  options?: { readonly limit?: number; readonly unreadOnly?: boolean },
+  signal?: AbortSignal,
+): Promise<NotificationsListResponse> {
+  const response = await listNotifications({
+    client: apiClient,
+    query: {
+      limit: options?.limit,
+      unread_only: options?.unreadOnly,
+    },
+    signal,
+    headers: buildAuthHeaders(),
+  });
+
+  if (response.data) {
+    return response.data;
+  }
+
+  throw new Error('Notifications endpoint unavailable');
+}
+
+export async function markNotificationsAsRead(
+  body: MarkNotificationsReadRequest,
+  signal?: AbortSignal,
+): Promise<MarkNotificationsReadResponse> {
+  const response = await markNotificationsRead({
+    client: apiClient,
+    body,
+    signal,
+    headers: buildAuthHeaders(),
+  });
+
+  if (response.data) {
+    return response.data;
+  }
+
+  throw new Error('Failed to mark notifications as read');
+}
+
+export async function fetchSeasonLeaderboard(
+  options?: { readonly limit?: number; readonly season?: number },
+  signal?: AbortSignal,
+): Promise<SeasonLeaderboardResponse> {
+  const response = await getSeasonLeaderboard({
+    client: apiClient,
+    query: {
+      limit: options?.limit,
+      season: options?.season,
+    },
+    signal,
+    headers: buildAuthHeaders(),
+  });
+
+  if (response.data) {
+    return response.data;
+  }
+
+  throw new Error('Season leaderboard unavailable');
 }
