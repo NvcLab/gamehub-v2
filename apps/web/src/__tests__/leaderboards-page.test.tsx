@@ -47,7 +47,7 @@ describe('LeaderboardsPage (/leaderboards)', () => {
             user_id: 'usr-1',
             username: 'speedster',
             display_name: 'Speedster',
-            score: mode === 'sprint_40' ? 42_350 : 18_400,
+            score: mode === 'sprint' ? 42_350 : 18_400,
             rating: mode === 'gomoku_ranked' ? 1742 : null,
             rating_rd: mode === 'gomoku_ranked' ? 45 : null,
             device: 'desktop',

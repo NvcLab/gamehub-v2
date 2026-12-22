@@ -146,7 +146,7 @@ describe('GamePlayerPage (/games/$slug)', () => {
 
     await user.click(screen.getByTestId('drawer-mode-sprint'));
     await waitFor(() => {
-      expect(screen.getByTestId('hud-mode-badge')).toHaveTextContent('40-Line Sprint');
+      expect(screen.getByTestId('hud-mode-badge')).toHaveTextContent('Sprint 40');
       expect(router.state.location.searchStr).toContain('mode=sprint');
     });
 
