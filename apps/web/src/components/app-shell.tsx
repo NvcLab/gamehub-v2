@@ -1,11 +1,14 @@
+import { useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useRouter, useRouterState } from '@tanstack/react-router';
 import {
   AlertCircle,
+  AlertTriangle,
   Flame,
   Gamepad2,
   Home,
   Languages,
   LogIn,
+  Megaphone,
   Monitor,
   Moon,
   Search,
@@ -22,6 +25,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CommandPalette } from '@/components/command-palette';
 import { NotificationBell } from '@/components/notification-bell';
 import { Button } from '@/components/ui/button';
+import { fetchPlatformConfig } from '@/features/admin/admin-api';
 import { useTelegramMiniApp } from '@/hooks/use-telegram-miniapp';
 import { extractStartAppParam, resolveStartAppParam } from '@/lib/link-resolver';
 import { getTelegramWebApp } from '@/lib/telegram';
@@ -89,8 +93,26 @@ export function AppShell() {
   const startAppHandledRef = useRef(false);
   const hideChrome = isGamePlayerRoute(pathname);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [dismissedAnnouncementId, setDismissedAnnouncementId] = useState<string | null>(null);
 
   const { locale, toggleLocale, t } = useI18n();
+
+  const platformConfigQuery = useQuery({
+    queryKey: ['platform', 'config'],
+    queryFn: ({ signal }) => fetchPlatformConfig(signal),
+    staleTime: 60_000,
+    retry: false,
+    enabled: !hideChrome,
+  });
+
+  const maintenanceActive = Boolean(platformConfigQuery.data?.maintenance_mode);
+  const maintenanceMessage =
+    platformConfigQuery.data?.maintenance_message?.trim() ||
+    t('platform.banner.maintenanceDefault');
+  const topAnnouncement =
+    (platformConfigQuery.data?.announcements ?? []).find(
+      (item) => item.is_active && item.id !== dismissedAnnouncementId,
+    ) ?? null;
   const theme = useThemeStore((state) => state.theme);
   const cycleTheme = useThemeStore((state) => state.cycleTheme);
   const authMode = useAuthStore((state) => state.mode);
@@ -313,6 +335,41 @@ export function AppShell() {
           </div>
         </div>
       </header>
+
+      {maintenanceActive ? (
+        <div
+          role="status"
+          data-testid="platform-maintenance-banner"
+          className="border-b border-amber-500/30 bg-amber-500/10"
+        >
+          <div className="mx-auto flex w-full max-w-7xl items-center gap-2 px-4 py-2 text-xs text-amber-700 dark:text-amber-300 md:px-6">
+            <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+            <span className="font-medium">{maintenanceMessage}</span>
+          </div>
+        </div>
+      ) : topAnnouncement ? (
+        <div
+          role="status"
+          data-testid="platform-announcement-banner"
+          className="border-b border-primary/25 bg-primary/10"
+        >
+          <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-2 px-4 py-2 text-xs text-foreground md:px-6">
+            <div className="flex min-w-0 items-center gap-2">
+              <Megaphone className="size-4 shrink-0 text-primary" aria-hidden="true" />
+              <span className="font-semibold shrink-0">{topAnnouncement.title}:</span>
+              <span className="truncate text-muted-foreground">{topAnnouncement.body}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDismissedAnnouncementId(topAnnouncement.id)}
+              aria-label={t('platform.banner.dismissAria')}
+              className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-elevated hover:text-foreground cursor-pointer"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {authStatus === 'error' && authError && pathname !== '/auth/callback' ? (
         <div

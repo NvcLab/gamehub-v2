@@ -1,0 +1,356 @@
+use axum::Json;
+use axum::extract::{Path, State};
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use crate::core::auth::{AdminUser, ModeratorUser};
+use crate::core::error::AppError;
+use crate::core::state::AppState;
+use crate::modules::admin::{AnnouncementRow, write_audit_log};
+use crate::modules::pvp::engine::RoomSummary;
+
+const GLOBAL_SETTINGS_KEY: &str = "global";
+const MAX_MAINTENANCE_MESSAGE_CHARS: usize = 500;
+
+#[allow(clippy::struct_excessive_bools)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PlatformFeatureFlags {
+    pub guest_play: bool,
+    pub pvp_rooms: bool,
+    pub quick_match: bool,
+    pub room_chat: bool,
+    pub daily_challenges: bool,
+    pub replays: bool,
+}
+
+impl Default for PlatformFeatureFlags {
+    fn default() -> Self {
+        Self {
+            guest_play: true,
+            pvp_rooms: true,
+            quick_match: true,
+            room_chat: true,
+            daily_challenges: true,
+            replays: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PlatformLimits {
+    pub max_active_rooms_per_user: u32,
+    pub chat_cooldown_ms: u32,
+    pub max_chat_length: u32,
+}
+
+impl Default for PlatformLimits {
+    fn default() -> Self {
+        Self {
+            max_active_rooms_per_user: 3,
+            chat_cooldown_ms: 1500,
+            max_chat_length: 240,
+        }
+    }
+}
+
+impl PlatformLimits {
+    #[must_use]
+    pub fn clamped(self) -> Self {
+        Self {
+            max_active_rooms_per_user: self.max_active_rooms_per_user.clamp(1, 20),
+            chat_cooldown_ms: self.chat_cooldown_ms.clamp(200, 30_000),
+            max_chat_length: self.max_chat_length.clamp(20, 1000),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PlatformSettingsConfig {
+    pub maintenance_mode: bool,
+    pub maintenance_message: String,
+    pub feature_flags: PlatformFeatureFlags,
+    pub limits: PlatformLimits,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AdminSettingsResponse {
+    pub maintenance_mode: bool,
+    pub maintenance_message: String,
+    pub feature_flags: PlatformFeatureFlags,
+    pub limits: PlatformLimits,
+    pub updated_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PlatformPublicConfigResponse {
+    pub maintenance_mode: bool,
+    pub maintenance_message: String,
+    pub feature_flags: PlatformFeatureFlags,
+    pub limits: PlatformLimits,
+    pub announcements: Vec<AnnouncementRow>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct UpdatePlatformSettingsRequest {
+    pub maintenance_mode: Option<bool>,
+    pub maintenance_message: Option<String>,
+    pub feature_flags: Option<PlatformFeatureFlags>,
+    pub limits: Option<PlatformLimits>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AdminRoomsResponse {
+    pub rooms: Vec<RoomSummary>,
+}
+
+async fn load_global_settings(
+    state: &AppState,
+) -> Result<(PlatformSettingsConfig, Option<DateTime<Utc>>), AppError> {
+    let row = sqlx::query_as::<_, (Value, DateTime<Utc>)>(
+        "SELECT value_json, updated_at FROM platform_settings WHERE key = $1",
+    )
+    .bind(GLOBAL_SETTINGS_KEY)
+    .fetch_optional(&state.pg)
+    .await
+    .map_err(|err| {
+        tracing::error!(error = %err, "failed to load global platform_settings");
+        AppError::internal("Failed to load platform settings")
+    })?;
+
+    match row {
+        Some((value, updated_at)) => {
+            let parsed = serde_json::from_value::<PlatformSettingsConfig>(value).unwrap_or_else(
+                |err| {
+                    tracing::warn!(error = %err, "invalid global platform_settings JSON; using defaults");
+                    PlatformSettingsConfig::default()
+                },
+            );
+            Ok((parsed, Some(updated_at)))
+        }
+        None => Ok((PlatformSettingsConfig::default(), None)),
+    }
+}
+
+fn merge_settings(
+    current: PlatformSettingsConfig,
+    req: UpdatePlatformSettingsRequest,
+) -> Result<PlatformSettingsConfig, AppError> {
+    let maintenance_message = match req.maintenance_message {
+        Some(msg) => {
+            let trimmed = msg.trim().to_owned();
+            if trimmed.chars().count() > MAX_MAINTENANCE_MESSAGE_CHARS {
+                return Err(AppError::validation_failed(
+                    "maintenance_message must be at most 500 characters",
+                ));
+            }
+            trimmed
+        }
+        None => current.maintenance_message,
+    };
+
+    Ok(PlatformSettingsConfig {
+        maintenance_mode: req.maintenance_mode.unwrap_or(current.maintenance_mode),
+        maintenance_message,
+        feature_flags: req.feature_flags.unwrap_or(current.feature_flags),
+        limits: req.limits.unwrap_or(current.limits).clamped(),
+    })
+}
+
+/// `GET /api/v1/platform/config` — public platform maintenance state, feature flags, limits, and active announcements.
+pub async fn get_public_platform_config(
+    State(state): State<AppState>,
+) -> Result<Json<PlatformPublicConfigResponse>, AppError> {
+    let (settings, _) = load_global_settings(&state).await?;
+
+    let announcements = sqlx::query_as::<_, AnnouncementRow>(
+        "SELECT id, title, body, kind, is_active, starts_at, ends_at, created_at
+         FROM platform_announcements
+         WHERE is_active = true
+           AND starts_at <= now()
+           AND (ends_at IS NULL OR ends_at > now())
+         ORDER BY starts_at DESC
+         LIMIT 10",
+    )
+    .fetch_all(&state.pg)
+    .await
+    .map_err(|err| {
+        tracing::error!(error = %err, "failed to load active platform announcements");
+        AppError::internal("Failed to load platform config")
+    })?;
+
+    Ok(Json(PlatformPublicConfigResponse {
+        maintenance_mode: settings.maintenance_mode,
+        maintenance_message: settings.maintenance_message,
+        feature_flags: settings.feature_flags,
+        limits: settings.limits,
+        announcements,
+    }))
+}
+
+/// `GET /api/v1/admin/settings` — reads global platform settings for administrators.
+pub async fn get_admin_settings(
+    State(state): State<AppState>,
+    AdminUser(_actor): AdminUser,
+) -> Result<Json<AdminSettingsResponse>, AppError> {
+    let (settings, updated_at) = load_global_settings(&state).await?;
+
+    Ok(Json(AdminSettingsResponse {
+        maintenance_mode: settings.maintenance_mode,
+        maintenance_message: settings.maintenance_message,
+        feature_flags: settings.feature_flags,
+        limits: settings.limits,
+        updated_at,
+    }))
+}
+
+/// `PATCH /api/v1/admin/settings` — updates global platform settings and records an audit log entry.
+pub async fn update_admin_settings(
+    State(state): State<AppState>,
+    AdminUser(actor): AdminUser,
+    Json(req): Json<UpdatePlatformSettingsRequest>,
+) -> Result<Json<AdminSettingsResponse>, AppError> {
+    let (current, _) = load_global_settings(&state).await?;
+    let next = merge_settings(current, req)?;
+
+    let value_json = serde_json::to_value(&next).map_err(|err| {
+        tracing::error!(error = %err, "failed to serialize platform_settings");
+        AppError::internal("Failed to serialize platform settings")
+    })?;
+
+    let updated_at: DateTime<Utc> = sqlx::query_scalar(
+        "INSERT INTO platform_settings (key, value_json, updated_by, updated_at)
+         VALUES ($1, $2, $3, now())
+         ON CONFLICT (key) DO UPDATE SET
+             value_json = EXCLUDED.value_json,
+             updated_by = EXCLUDED.updated_by,
+             updated_at = now()
+         RETURNING updated_at",
+    )
+    .bind(GLOBAL_SETTINGS_KEY)
+    .bind(&value_json)
+    .bind(actor.id)
+    .fetch_one(&state.pg)
+    .await
+    .map_err(|err| {
+        tracing::error!(error = %err, "failed to update global platform_settings");
+        AppError::internal("Failed to update platform settings")
+    })?;
+
+    write_audit_log(
+        &state,
+        actor.id,
+        "platform.settings.updated",
+        "platform_settings",
+        GLOBAL_SETTINGS_KEY,
+        value_json,
+    )
+    .await?;
+
+    Ok(Json(AdminSettingsResponse {
+        maintenance_mode: next.maintenance_mode,
+        maintenance_message: next.maintenance_message,
+        feature_flags: next.feature_flags,
+        limits: next.limits,
+        updated_at: Some(updated_at),
+    }))
+}
+
+/// `GET /api/v1/admin/rooms` — lists all active `PvP` rooms (public and private) for staff.
+pub async fn list_admin_rooms(
+    State(state): State<AppState>,
+    ModeratorUser(_actor): ModeratorUser,
+) -> Result<Json<AdminRoomsResponse>, AppError> {
+    let rooms = state.pvp.rooms.list_all_rooms().await;
+    Ok(Json(AdminRoomsResponse { rooms }))
+}
+
+/// `DELETE /api/v1/admin/rooms/{code}` — force-closes an active `PvP` room and logs the action.
+pub async fn force_close_admin_room(
+    State(state): State<AppState>,
+    ModeratorUser(actor): ModeratorUser,
+    Path(code): Path<String>,
+) -> Result<Json<Value>, AppError> {
+    let normalized = code.trim().to_ascii_uppercase();
+    let Some(closed) = state.pvp.rooms.force_close_room(&normalized).await else {
+        return Err(AppError::not_found("Room not found"));
+    };
+
+    write_audit_log(
+        &state,
+        actor.id,
+        "room.force_closed",
+        "pvp_room",
+        &closed.code,
+        json!({
+            "game_slug": closed.game_slug,
+            "mode_id": closed.mode_id,
+            "player_count": closed.player_count,
+            "spectator_count": closed.spectator_count,
+        }),
+    )
+    .await?;
+
+    Ok(Json(json!({
+        "closed": true,
+        "code": closed.code,
+    })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn platform_limits_clamps_out_of_bounds_values() {
+        let clamped = PlatformLimits {
+            max_active_rooms_per_user: 0,
+            chat_cooldown_ms: 50,
+            max_chat_length: 9999,
+        }
+        .clamped();
+
+        assert_eq!(clamped.max_active_rooms_per_user, 1);
+        assert_eq!(clamped.chat_cooldown_ms, 200);
+        assert_eq!(clamped.max_chat_length, 1000);
+    }
+
+    #[test]
+    fn merge_settings_preserves_unspecified_fields_and_trims_message() {
+        let current = PlatformSettingsConfig::default();
+        let merged = merge_settings(
+            current,
+            UpdatePlatformSettingsRequest {
+                maintenance_mode: Some(true),
+                maintenance_message: Some("  Scheduled deploy  ".to_owned()),
+                feature_flags: None,
+                limits: None,
+            },
+        );
+        assert!(merged.is_ok());
+        if let Ok(next) = merged {
+            assert!(next.maintenance_mode);
+            assert_eq!(next.maintenance_message, "Scheduled deploy");
+            assert!(next.feature_flags.guest_play);
+            assert_eq!(next.limits.max_active_rooms_per_user, 3);
+        }
+    }
+
+    #[test]
+    fn merge_settings_rejects_excessively_long_message() {
+        let current = PlatformSettingsConfig::default();
+        let merged = merge_settings(
+            current,
+            UpdatePlatformSettingsRequest {
+                maintenance_mode: None,
+                maintenance_message: Some("x".repeat(MAX_MAINTENANCE_MESSAGE_CHARS + 1)),
+                feature_flags: None,
+                limits: None,
+            },
+        );
+        assert!(merged.is_err());
+    }
+}

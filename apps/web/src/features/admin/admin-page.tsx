@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Ban,
   CheckCircle2,
+  Film,
   Gamepad2,
   LogIn,
   Megaphone,
@@ -12,6 +13,8 @@ import {
   Server,
   Shield,
   ShieldAlert,
+  SlidersHorizontal,
+  Sparkles,
   Trash2,
   Users,
   XCircle,
@@ -23,10 +26,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { HealthCard } from '@/features/home/health-card';
 import { WasmSmokeCard } from '@/features/home/wasm-smoke-card';
+import { type ReplayTarget, ReplayViewerModal } from '@/features/replays/replay-viewer-modal';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
 import { useI18n } from '@/stores/locale-store';
 import {
+  type AdminUserRow,
   createAdminAnnouncement,
   deleteAdminAnnouncement,
   fetchAdminAnnouncements,
@@ -35,12 +40,36 @@ import {
   fetchAdminOverview,
   fetchAdminUsers,
   fetchFlaggedRuns,
+  patchAdminAnnouncement,
   patchAdminGame,
+  patchAdminUserProgression,
+  patchAdminUserRole,
   patchAdminUserSanctions,
   reviewFlaggedRun,
 } from './admin-api';
+import { AdminRoomsCard } from './admin-rooms-card';
+import { AdminSettingsTab } from './admin-settings-tab';
 
-type AdminTab = 'overview' | 'users' | 'anticheat' | 'games' | 'announcements' | 'audit' | 'system';
+type AdminTab =
+  'overview' | 'settings' | 'users' | 'anticheat' | 'games' | 'announcements' | 'audit' | 'system';
+
+type BanDurationOption = '24h' | '7d' | '30d' | 'permanent';
+
+const XP_MULTIPLIER_OPTIONS = [0.5, 1, 1.5, 2, 3] as const;
+
+function computeBannedUntil(duration: BanDurationOption): string | null {
+  const now = Date.now();
+  if (duration === '24h') {
+    return new Date(now + 24 * 60 * 60 * 1000).toISOString();
+  }
+  if (duration === '7d') {
+    return new Date(now + 7 * 24 * 60 * 60 * 1000).toISOString();
+  }
+  if (duration === '30d') {
+    return new Date(now + 30 * 24 * 60 * 60 * 1000).toISOString();
+  }
+  return null;
+}
 
 export function AdminPage() {
   const { t } = useI18n();
@@ -55,6 +84,12 @@ export function AdminPage() {
 
   const [tab, setTab] = useState<AdminTab>('overview');
   const [userSearch, setUserSearch] = useState('');
+  const [banDurationByUser, setBanDurationByUser] = useState<Record<string, BanDurationOption>>({});
+  const [banReasonByUser, setBanReasonByUser] = useState<Record<string, string>>({});
+  const [editingProgressionUserId, setEditingProgressionUserId] = useState<string | null>(null);
+  const [progDraft, setProgDraft] = useState({ xp: '0', level: '1', freezes: '0' });
+  const [replayTarget, setReplayTarget] = useState<ReplayTarget | null>(null);
+  const [sortOrderDraft, setSortOrderDraft] = useState<Record<string, string>>({});
   const [annTitle, setAnnTitle] = useState('');
   const [annBody, setAnnBody] = useState('');
   const [annKind, setAnnKind] = useState<'info' | 'warning' | 'event' | 'maintenance'>('info');
@@ -106,12 +141,46 @@ export function AdminPage() {
       readonly userId: string;
       readonly is_banned?: boolean;
       readonly leaderboard_banned?: boolean;
+      readonly banned_until?: string | null;
+      readonly reason?: string;
     }) =>
       patchAdminUserSanctions(vars.userId, {
         is_banned: vars.is_banned,
         leaderboard_banned: vars.leaderboard_banned,
+        banned_until: vars.banned_until,
+        reason: vars.reason,
       }),
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
+    },
+  });
+
+  const roleMutation = useMutation({
+    mutationFn: (vars: {
+      readonly userId: string;
+      readonly role: 'user' | 'moderator' | 'admin';
+    }) => patchAdminUserRole(vars.userId, vars.role),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
+    },
+  });
+
+  const progressionMutation = useMutation({
+    mutationFn: (vars: {
+      readonly userId: string;
+      readonly xp: number;
+      readonly level: number;
+      readonly streak_freezes_left: number;
+    }) =>
+      patchAdminUserProgression(vars.userId, {
+        xp: vars.xp,
+        level: vars.level,
+        streak_freezes_left: vars.streak_freezes_left,
+      }),
+    onSuccess: () => {
+      setEditingProgressionUserId(null);
       void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
     },
@@ -132,10 +201,14 @@ export function AdminPage() {
       readonly slug: string;
       readonly is_enabled?: boolean;
       readonly is_featured?: boolean;
+      readonly sort_order?: number;
+      readonly xp_multiplier?: number;
     }) =>
       patchAdminGame(vars.slug, {
         is_enabled: vars.is_enabled,
         is_featured: vars.is_featured,
+        sort_order: vars.sort_order,
+        xp_multiplier: vars.xp_multiplier,
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'games'] });
@@ -156,6 +229,18 @@ export function AdminPage() {
       setAnnBody('');
       void queryClient.invalidateQueries({ queryKey: ['admin', 'announcements'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'overview'] });
+      void queryClient.invalidateQueries({ queryKey: ['platform', 'config'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
+    },
+  });
+
+  const toggleAnnouncementMutation = useMutation({
+    mutationFn: (vars: { readonly id: string; readonly is_active: boolean }) =>
+      patchAdminAnnouncement(vars.id, { is_active: vars.is_active }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'announcements'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'overview'] });
+      void queryClient.invalidateQueries({ queryKey: ['platform', 'config'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
     },
   });
@@ -165,9 +250,23 @@ export function AdminPage() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'announcements'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'overview'] });
+      void queryClient.invalidateQueries({ queryKey: ['platform', 'config'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
     },
   });
+
+  const openProgressionEditor = (u: AdminUserRow) => {
+    if (editingProgressionUserId === u.id) {
+      setEditingProgressionUserId(null);
+      return;
+    }
+    setEditingProgressionUserId(u.id);
+    setProgDraft({
+      xp: String(u.xp),
+      level: String(u.level),
+      freezes: String(u.streak_freezes_left ?? 0),
+    });
+  };
 
   if (!isStaff) {
     return (
@@ -203,6 +302,7 @@ export function AdminPage() {
     readonly icon: typeof Activity;
   }> = [
     { id: 'overview', label: t('admin.tabs.overview'), icon: Activity },
+    { id: 'settings', label: t('admin.tabs.settings'), icon: SlidersHorizontal },
     { id: 'users', label: t('admin.tabs.users'), icon: Users },
     { id: 'anticheat', label: t('admin.tabs.anticheat'), icon: ShieldAlert },
     { id: 'games', label: t('admin.tabs.games'), icon: Gamepad2 },
@@ -288,6 +388,8 @@ export function AdminPage() {
         </section>
       ) : null}
 
+      {tab === 'settings' ? <AdminSettingsTab isAdmin={isAdmin} /> : null}
+
       {tab === 'users' ? (
         <Card className="border-border bg-surface">
           <CardHeader className="space-y-3">
@@ -306,69 +408,210 @@ export function AdminPage() {
               />
             </div>
           </CardHeader>
-          <CardContent className="space-y-2">
-            {(usersQuery.data?.users ?? []).map((u) => (
-              <div
-                key={u.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-canvas/60 px-3 py-2.5 text-sm"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium text-foreground">{u.display_name}</span>
-                    <span className="font-mono text-xs text-muted-foreground">@{u.username}</span>
-                    <Badge variant="outline" className="font-mono text-[10px]">
-                      {u.role}
-                    </Badge>
-                    {u.is_banned ? (
-                      <Badge variant="destructive" className="text-[10px]">
-                        {t('admin.users.banned')}
-                      </Badge>
-                    ) : null}
-                    {u.leaderboard_banned ? (
-                      <Badge variant="secondary" className="text-[10px]">
-                        {t('admin.users.lbBanned')}
-                      </Badge>
+          <CardContent className="space-y-2.5">
+            {(usersQuery.data?.users ?? []).map((u) => {
+              const isSelf = u.id === authUser?.id;
+              const banDuration = banDurationByUser[u.id] ?? '24h';
+              const banReason = banReasonByUser[u.id] ?? '';
+              const isEditingProg = editingProgressionUserId === u.id;
+              return (
+                <div
+                  key={u.id}
+                  className="space-y-2 rounded-lg border border-border bg-canvas/60 px-3 py-2.5 text-sm"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-foreground">{u.display_name}</span>
+                        <span className="font-mono text-xs text-muted-foreground">
+                          @{u.username}
+                        </span>
+                        <Badge variant="outline" className="font-mono text-[10px]">
+                          {u.role}
+                        </Badge>
+                        {u.is_banned ? (
+                          <Badge variant="destructive" className="text-[10px]">
+                            {t('admin.users.banned')}
+                          </Badge>
+                        ) : null}
+                        {u.leaderboard_banned ? (
+                          <Badge variant="secondary" className="text-[10px]">
+                            {t('admin.users.lbBanned')}
+                          </Badge>
+                        ) : null}
+                      </div>
+                      <p className="font-mono text-xs text-muted-foreground">
+                        Lv. {u.level} · {u.xp.toLocaleString()} XP
+                        {typeof u.streak_freezes_left === 'number'
+                          ? ` · ${u.streak_freezes_left} ${t('admin.users.freezesLabel')}`
+                          : ''}
+                      </p>
+                    </div>
+
+                    {isAdmin ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {!isSelf ? (
+                          <select
+                            aria-label={`${t('admin.users.roleLabel')} ${u.username}`}
+                            value={u.role}
+                            disabled={roleMutation.isPending}
+                            onChange={(e) =>
+                              roleMutation.mutate({
+                                userId: u.id,
+                                role: e.target.value as 'user' | 'moderator' | 'admin',
+                              })
+                            }
+                            className="h-8 rounded-md border border-border bg-surface px-2 font-mono text-xs text-foreground"
+                          >
+                            <option value="user">user</option>
+                            <option value="moderator">moderator</option>
+                            <option value="admin">admin</option>
+                          </select>
+                        ) : null}
+
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openProgressionEditor(u)}
+                        >
+                          <Sparkles className="size-3.5" aria-hidden="true" />
+                          <span>{t('admin.users.editProgression')}</span>
+                        </Button>
+
+                        {!isSelf ? (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={sanctionMutation.isPending}
+                            onClick={() =>
+                              sanctionMutation.mutate({
+                                userId: u.id,
+                                leaderboard_banned: !u.leaderboard_banned,
+                              })
+                            }
+                          >
+                            {u.leaderboard_banned
+                              ? t('admin.users.unbanLeaderboard')
+                              : t('admin.users.banLeaderboard')}
+                          </Button>
+                        ) : null}
+                      </div>
                     ) : null}
                   </div>
-                  <p className="font-mono text-xs text-muted-foreground">
-                    Lv. {u.level} · {u.xp.toLocaleString()} XP
-                  </p>
+
+                  {isAdmin && !isSelf ? (
+                    <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-2">
+                      {!u.is_banned ? (
+                        <>
+                          <select
+                            value={banDuration}
+                            onChange={(e) =>
+                              setBanDurationByUser((prev) => ({
+                                ...prev,
+                                [u.id]: e.target.value as BanDurationOption,
+                              }))
+                            }
+                            className="h-8 rounded-md border border-border bg-surface px-2 text-xs text-foreground"
+                          >
+                            <option value="24h">{t('admin.users.banDuration24h')}</option>
+                            <option value="7d">{t('admin.users.banDuration7d')}</option>
+                            <option value="30d">{t('admin.users.banDuration30d')}</option>
+                            <option value="permanent">
+                              {t('admin.users.banDurationPermanent')}
+                            </option>
+                          </select>
+                          <Input
+                            value={banReason}
+                            onChange={(e) =>
+                              setBanReasonByUser((prev) => ({ ...prev, [u.id]: e.target.value }))
+                            }
+                            placeholder={t('admin.users.banReasonPlaceholder')}
+                            className="h-8 w-44 text-xs sm:w-56"
+                          />
+                        </>
+                      ) : null}
+                      <Button
+                        variant={u.is_banned ? 'outline' : 'destructive'}
+                        size="sm"
+                        disabled={sanctionMutation.isPending}
+                        onClick={() =>
+                          sanctionMutation.mutate({
+                            userId: u.id,
+                            is_banned: !u.is_banned,
+                            banned_until: u.is_banned ? null : computeBannedUntil(banDuration),
+                            reason: banReason.trim() || undefined,
+                          })
+                        }
+                      >
+                        <Ban className="size-3.5" aria-hidden="true" />
+                        <span>{u.is_banned ? t('admin.users.unban') : t('admin.users.ban')}</span>
+                      </Button>
+                    </div>
+                  ) : null}
+
+                  {isAdmin && isEditingProg ? (
+                    <div className="flex flex-wrap items-end gap-2 border-t border-border/60 pt-2">
+                      <div className="space-y-1">
+                        <span className="block text-[11px] text-muted-foreground">XP</span>
+                        <Input
+                          type="number"
+                          min={0}
+                          value={progDraft.xp}
+                          onChange={(e) =>
+                            setProgDraft((prev) => ({ ...prev, xp: e.target.value }))
+                          }
+                          className="h-8 w-28 font-mono text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <span className="block text-[11px] text-muted-foreground">Lv</span>
+                        <Input
+                          type="number"
+                          min={1}
+                          value={progDraft.level}
+                          onChange={(e) =>
+                            setProgDraft((prev) => ({ ...prev, level: e.target.value }))
+                          }
+                          className="h-8 w-20 font-mono text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <span className="block text-[11px] text-muted-foreground">
+                          {t('admin.users.freezesLabel')}
+                        </span>
+                        <Input
+                          type="number"
+                          min={0}
+                          max={99}
+                          value={progDraft.freezes}
+                          onChange={(e) =>
+                            setProgDraft((prev) => ({ ...prev, freezes: e.target.value }))
+                          }
+                          className="h-8 w-20 font-mono text-xs"
+                        />
+                      </div>
+                      <Button
+                        size="sm"
+                        disabled={progressionMutation.isPending}
+                        onClick={() =>
+                          progressionMutation.mutate({
+                            userId: u.id,
+                            xp: Math.max(0, Number.parseInt(progDraft.xp, 10) || 0),
+                            level: Math.max(1, Number.parseInt(progDraft.level, 10) || 1),
+                            streak_freezes_left: Math.max(
+                              0,
+                              Math.min(99, Number.parseInt(progDraft.freezes, 10) || 0),
+                            ),
+                          })
+                        }
+                      >
+                        {t('admin.users.saveProgression')}
+                      </Button>
+                    </div>
+                  ) : null}
                 </div>
-                {isAdmin && u.id !== authUser?.id ? (
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={sanctionMutation.isPending}
-                      onClick={() =>
-                        sanctionMutation.mutate({
-                          userId: u.id,
-                          leaderboard_banned: !u.leaderboard_banned,
-                        })
-                      }
-                    >
-                      {u.leaderboard_banned
-                        ? t('admin.users.unbanLeaderboard')
-                        : t('admin.users.banLeaderboard')}
-                    </Button>
-                    <Button
-                      variant={u.is_banned ? 'outline' : 'destructive'}
-                      size="sm"
-                      disabled={sanctionMutation.isPending}
-                      onClick={() =>
-                        sanctionMutation.mutate({
-                          userId: u.id,
-                          is_banned: !u.is_banned,
-                        })
-                      }
-                    >
-                      <Ban className="size-3.5" aria-hidden="true" />
-                      <span>{u.is_banned ? t('admin.users.unban') : t('admin.users.ban')}</span>
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
-            ))}
+              );
+            })}
             {!usersQuery.isLoading && (usersQuery.data?.users.length ?? 0) === 0 ? (
               <p className="text-sm text-muted-foreground">{t('admin.empty')}</p>
             ) : null}
@@ -401,7 +644,25 @@ export function AdminPage() {
                     {run.anticheat_reason ?? 'flagged'} · {(run.duration_ms / 1000).toFixed(1)}s
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    data-testid={`admin-watch-replay-${run.id}`}
+                    onClick={() =>
+                      setReplayTarget({
+                        runId: run.id,
+                        gameSlug: run.game_slug,
+                        modeId: run.mode_id,
+                        playerName: run.username,
+                        username: run.username,
+                        scoreLabel: run.score.toLocaleString(),
+                      })
+                    }
+                  >
+                    <Film className="size-3.5" aria-hidden="true" />
+                    <span>{t('admin.anticheat.watchReplay')}</span>
+                  </Button>
                   <Button
                     variant="outline"
                     size="sm"
@@ -436,46 +697,97 @@ export function AdminPage() {
             <CardTitle className="text-base">{t('admin.tabs.games')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
-            {(gamesQuery.data?.games ?? []).map((game) => (
-              <div
-                key={game.slug}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-canvas/60 px-3 py-2.5 text-sm"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="font-mono font-semibold text-foreground">{game.slug}</span>
-                  <Badge variant="outline" className="font-mono text-[10px]">
-                    v{game.version}
-                  </Badge>
-                  <Badge variant="secondary" className="text-[10px]">
-                    {game.category}
-                  </Badge>
-                </div>
-                {isAdmin ? (
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant={game.is_featured ? 'default' : 'outline'}
-                      size="sm"
-                      disabled={gameMutation.isPending}
-                      onClick={() =>
-                        gameMutation.mutate({ slug: game.slug, is_featured: !game.is_featured })
-                      }
-                    >
-                      {game.is_featured ? t('admin.games.featured') : t('admin.games.feature')}
-                    </Button>
-                    <Button
-                      variant={game.is_enabled ? 'outline' : 'destructive'}
-                      size="sm"
-                      disabled={gameMutation.isPending}
-                      onClick={() =>
-                        gameMutation.mutate({ slug: game.slug, is_enabled: !game.is_enabled })
-                      }
-                    >
-                      {game.is_enabled ? t('admin.games.disable') : t('admin.games.enable')}
-                    </Button>
+            {(gamesQuery.data?.games ?? []).map((game) => {
+              const currentOrder = sortOrderDraft[game.slug] ?? String(game.sort_order);
+              const currentMultiplier = game.xp_multiplier ?? 1;
+              return (
+                <div
+                  key={game.slug}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-canvas/60 px-3 py-2.5 text-sm"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono font-semibold text-foreground">{game.slug}</span>
+                    <Badge variant="outline" className="font-mono text-[10px]">
+                      v{game.version}
+                    </Badge>
+                    <Badge variant="secondary" className="text-[10px]">
+                      {game.category}
+                    </Badge>
                   </div>
-                ) : null}
-              </div>
-            ))}
+                  {isAdmin ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                        <label htmlFor={`admin-game-order-${game.slug}`}>
+                          {t('admin.games.sortOrder')}
+                        </label>
+                        <Input
+                          id={`admin-game-order-${game.slug}`}
+                          type="number"
+                          value={currentOrder}
+                          onChange={(e) =>
+                            setSortOrderDraft((prev) => ({
+                              ...prev,
+                              [game.slug]: e.target.value,
+                            }))
+                          }
+                          onBlur={() => {
+                            const parsed = Number.parseInt(currentOrder, 10);
+                            if (Number.isFinite(parsed) && parsed !== game.sort_order) {
+                              gameMutation.mutate({ slug: game.slug, sort_order: parsed });
+                            }
+                          }}
+                          className="h-8 w-16 font-mono text-xs"
+                        />
+                      </div>
+                      <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                        <label htmlFor={`admin-game-xp-${game.slug}`}>
+                          {t('admin.games.xpMultiplier')}
+                        </label>
+                        <select
+                          id={`admin-game-xp-${game.slug}`}
+                          aria-label={`${t('admin.games.xpMultiplier')} ${game.slug}`}
+                          value={String(currentMultiplier)}
+                          disabled={gameMutation.isPending}
+                          onChange={(e) => {
+                            const val = Number.parseFloat(e.target.value);
+                            if (Number.isFinite(val)) {
+                              gameMutation.mutate({ slug: game.slug, xp_multiplier: val });
+                            }
+                          }}
+                          className="h-8 rounded-md border border-border bg-surface px-2 font-mono text-xs text-foreground"
+                        >
+                          {XP_MULTIPLIER_OPTIONS.map((m) => (
+                            <option key={m} value={String(m)}>
+                              {m}x
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <Button
+                        variant={game.is_featured ? 'default' : 'outline'}
+                        size="sm"
+                        disabled={gameMutation.isPending}
+                        onClick={() =>
+                          gameMutation.mutate({ slug: game.slug, is_featured: !game.is_featured })
+                        }
+                      >
+                        {game.is_featured ? t('admin.games.featured') : t('admin.games.feature')}
+                      </Button>
+                      <Button
+                        variant={game.is_enabled ? 'outline' : 'destructive'}
+                        size="sm"
+                        disabled={gameMutation.isPending}
+                        onClick={() =>
+                          gameMutation.mutate({ slug: game.slug, is_enabled: !game.is_enabled })
+                        }
+                      >
+                        {game.is_enabled ? t('admin.games.disable') : t('admin.games.enable')}
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
           </CardContent>
         </Card>
       ) : null}
@@ -535,24 +847,46 @@ export function AdminPage() {
                   className="flex items-start justify-between gap-3 rounded-lg border border-border bg-canvas/60 px-3 py-2.5 text-sm"
                 >
                   <div className="space-y-0.5">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium text-foreground">{ann.title}</span>
                       <Badge variant="outline" className="font-mono text-[10px]">
                         {ann.kind}
                       </Badge>
+                      {!ann.is_active ? (
+                        <Badge variant="secondary" className="text-[10px]">
+                          {t('admin.announcements.inactive')}
+                        </Badge>
+                      ) : null}
                     </div>
                     <p className="text-xs text-muted-foreground">{ann.body}</p>
                   </div>
                   {isAdmin ? (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      disabled={deleteAnnouncementMutation.isPending}
-                      onClick={() => deleteAnnouncementMutation.mutate(ann.id)}
-                      aria-label={t('admin.announcements.deleteAria')}
-                    >
-                      <Trash2 className="size-4 text-destructive" aria-hidden="true" />
-                    </Button>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={toggleAnnouncementMutation.isPending}
+                        onClick={() =>
+                          toggleAnnouncementMutation.mutate({
+                            id: ann.id,
+                            is_active: !ann.is_active,
+                          })
+                        }
+                      >
+                        {ann.is_active
+                          ? t('admin.announcements.deactivate')
+                          : t('admin.announcements.activate')}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        disabled={deleteAnnouncementMutation.isPending}
+                        onClick={() => deleteAnnouncementMutation.mutate(ann.id)}
+                        aria-label={t('admin.announcements.deleteAria')}
+                      >
+                        <Trash2 className="size-4 text-destructive" aria-hidden="true" />
+                      </Button>
+                    </div>
                   ) : null}
                 </div>
               ))}
@@ -598,14 +932,23 @@ export function AdminPage() {
       ) : null}
 
       {tab === 'system' ? (
-        <section
-          data-testid="admin-system-diagnostics"
-          className="grid grid-cols-1 gap-4 lg:grid-cols-2"
-        >
-          <HealthCard badgeTestId="health-card-status" />
-          <WasmSmokeCard />
-        </section>
+        <div className="space-y-4">
+          <AdminRoomsCard />
+          <section
+            data-testid="admin-system-diagnostics"
+            className="grid grid-cols-1 gap-4 lg:grid-cols-2"
+          >
+            <HealthCard badgeTestId="health-card-status" />
+            <WasmSmokeCard />
+          </section>
+        </div>
       ) : null}
+
+      <ReplayViewerModal
+        open={Boolean(replayTarget)}
+        target={replayTarget}
+        onClose={() => setReplayTarget(null)}
+      />
     </div>
   );
 }

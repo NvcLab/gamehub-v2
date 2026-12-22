@@ -700,3 +700,37 @@ export async function fetchSeasonLeaderboard(
 
   throw new Error('Season leaderboard unavailable');
 }
+
+export interface PublicUserProfileResponse {
+  readonly id?: string;
+  readonly username: string;
+  readonly display_name: string;
+  readonly avatar_url?: string | null;
+  readonly level?: number;
+  readonly xp?: number;
+  readonly daily_streak?: number;
+  readonly profile_json?: Record<string, unknown> | null;
+  readonly created_at?: string;
+}
+
+export async function fetchPublicUserProfile(
+  username: string,
+  signal?: AbortSignal,
+): Promise<PublicUserProfileResponse | null> {
+  const response = await fetch(buildApiUrl(`/api/v1/users/${encodeURIComponent(username)}`), {
+    method: 'GET',
+    signal,
+    headers: {
+      Accept: 'application/json',
+      ...buildAuthHeaders(),
+    },
+  });
+
+  if (response.status === 404) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error(`Public profile request failed (${response.status})`);
+  }
+  return (await response.json()) as PublicUserProfileResponse;
+}

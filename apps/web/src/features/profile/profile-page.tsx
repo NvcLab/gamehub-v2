@@ -35,6 +35,7 @@ import {
   type AchievementItemDto,
   fetchAchievements,
   fetchGamesCatalog,
+  fetchPublicUserProfile,
   fetchSeasonLeaderboard,
   patchMeProfilePreferences,
   type SeasonLeaderboardMeDto,
@@ -904,6 +905,14 @@ export function PublicProfileRoutePage() {
 
   const isOwnProfile = Boolean(user && user.username.toLowerCase() === username.toLowerCase());
 
+  const { data: publicProfile } = useQuery({
+    queryKey: ['users', 'public', username.toLowerCase()],
+    queryFn: ({ signal }) => fetchPublicUserProfile(username, signal),
+    enabled: !isOwnProfile,
+    retry: false,
+    staleTime: 60_000,
+  });
+
   const { data: seasonLeaderboard } = useQuery({
     queryKey: ['leaderboards', 'platform', 'season', 'public-lookup'],
     queryFn: ({ signal }) => fetchSeasonLeaderboard({ limit: 50 }, signal),
@@ -919,16 +928,21 @@ export function PublicProfileRoutePage() {
     [seasonLeaderboard?.entries, username],
   );
 
+  const hasRemoteProfile = Boolean(publicProfile || seasonMatch);
   const displayName = isOwnProfile
     ? (serverProfile?.display_name ?? user?.displayName ?? username)
-    : (seasonMatch?.display_name ?? username);
+    : (publicProfile?.display_name ?? seasonMatch?.display_name ?? username);
   const avatarUrl = isOwnProfile
     ? (serverProfile?.avatar_url ?? user?.avatarUrl ?? null)
-    : (seasonMatch?.avatar_url ?? null);
-  const level = isOwnProfile ? (serverProfile?.level ?? 1) : (seasonMatch?.eternal_level ?? null);
+    : (publicProfile?.avatar_url ?? seasonMatch?.avatar_url ?? null);
+  const level = isOwnProfile
+    ? (serverProfile?.level ?? 1)
+    : (publicProfile?.level ?? seasonMatch?.eternal_level ?? null);
   const customizations = isOwnProfile
     ? parseProfileCustomizations(serverProfile?.profile_json)
-    : null;
+    : publicProfile?.profile_json
+      ? parseProfileCustomizations(publicProfile.profile_json)
+      : null;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6" data-testid="public-profile-view">
@@ -990,7 +1004,7 @@ export function PublicProfileRoutePage() {
         </CardContent>
       </Card>
 
-      {!isOwnProfile && !seasonMatch ? (
+      {!isOwnProfile && !hasRemoteProfile ? (
         <Card>
           <CardHeader>
             <CardTitle className="text-base">
