@@ -150,7 +150,7 @@ describe('DailyPage (/daily)', () => {
     expect(snakeCard).toHaveTextContent('#4 of 42');
     expect(screen.getByTestId('daily-play-snake')).toHaveAttribute(
       'href',
-      '/games/snake?mode=classic',
+      '/games/snake?mode=classic&daily=true',
     );
 
     const tileCard = screen.getByTestId('daily-challenge-card-2048');

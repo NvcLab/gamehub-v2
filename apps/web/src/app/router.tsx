@@ -19,6 +19,7 @@ import { SettingsPage } from '@/features/settings/settings-page';
 export interface GamePlayerSearchParams {
   readonly mode?: string;
   readonly challenge?: string;
+  readonly daily?: boolean;
 }
 
 export interface LeaderboardsSearchParams {
@@ -86,6 +87,10 @@ const gamePlayerRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): GamePlayerSearchParams => ({
     mode: readOptionalStringParam(search.mode),
     challenge: readOptionalStringParam(search.challenge),
+    daily:
+      search.daily === true || search.daily === 'true' || search.daily === '1' || search.daily === 1
+        ? true
+        : undefined,
   }),
   component: GamePlayerRoutePage,
 });

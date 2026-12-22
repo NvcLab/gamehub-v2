@@ -69,6 +69,7 @@ export interface GamePlayerPageProps {
   readonly slug: string;
   readonly mode?: string;
   readonly challenge?: string;
+  readonly isDaily?: boolean;
   readonly loadGameModule?: GameModuleLoader;
   readonly savesOverride?: SaveManager;
   readonly runsOverride?: GameRuns;
@@ -128,6 +129,7 @@ export function GamePlayerPage({
   slug,
   mode,
   challenge,
+  isDaily = false,
   loadGameModule = loadDiscoveredGameModule,
   savesOverride,
   runsOverride,
@@ -447,6 +449,7 @@ export function GamePlayerPage({
         ? createAuthenticatedRunsAdapter(slug, {
             defaultModeId: activeMode.id,
             challengeRunId: challenge ?? null,
+            isDaily: isDaily && !challenge && activeMode.dailyEligible,
             deviceType: detectDeviceType(),
           })
         : undefined);
@@ -515,6 +518,10 @@ export function GamePlayerPage({
           setChallengeShareUrl(null);
           void queryClient.invalidateQueries({ queryKey: ['leaderboard-preview'] });
           void queryClient.invalidateQueries({ queryKey: ['leaderboard'] });
+          void queryClient.invalidateQueries({ queryKey: ['daily'] });
+          if (isAuthenticated) {
+            void useAuthStore.getState().syncServerProfile();
+          }
           setRecentRuns((prev) => [
             {
               runId: payload.runId ?? `local-${Date.now()}`,
@@ -552,6 +559,8 @@ export function GamePlayerPage({
     challenge,
     challengeContext,
     colorblindPalette,
+    isDaily,
+    activeMode.dailyEligible,
     locale,
     login,
     mobileControlsLayout,
@@ -1025,8 +1034,13 @@ export function GamePlayerPage({
 
 export function GamePlayerRoutePage() {
   const { slug } = useParams({ strict: false }) as { slug: string };
-  const search = useSearch({ strict: false }) as { mode?: string; challenge?: string };
+  const search = useSearch({ strict: false }) as {
+    mode?: string;
+    challenge?: string;
+    daily?: boolean | string;
+  };
   const navigate = useNavigate();
+  const isDaily = search.daily === true || search.daily === '1' || search.daily === 'true';
 
   const handleModeChange = useCallback(
     (nextModeId: string) => {
@@ -1048,6 +1062,7 @@ export function GamePlayerRoutePage() {
       slug={slug}
       mode={search.mode}
       challenge={search.challenge}
+      isDaily={isDaily}
       onModeChange={handleModeChange}
     />
   );

@@ -325,6 +325,7 @@ export function createAuthenticatedRunsAdapter(
   options: {
     readonly defaultModeId: string;
     readonly challengeRunId?: string | null;
+    readonly isDaily?: boolean;
     readonly deviceType?: 'desktop' | 'mobile';
     readonly getAccessToken?: () => string | null;
   },
@@ -352,6 +353,7 @@ export function createAuthenticatedRunsAdapter(
           game_slug: slug,
           mode_id: modeId ?? options.defaultModeId,
           device_type: options.deviceType,
+          is_daily: options.isDaily ?? false,
           challenge_run_id: options.challengeRunId ?? undefined,
         }),
       });

@@ -341,7 +341,7 @@ export function DailyPage() {
                         <Link
                           to="/games/$slug"
                           params={{ slug: challenge.game_slug }}
-                          search={{ mode: challenge.mode_id }}
+                          search={{ mode: challenge.mode_id, daily: true }}
                           data-testid={`daily-play-${challenge.game_slug}`}
                         >
                           <Play className="size-3.5" aria-hidden="true" />
