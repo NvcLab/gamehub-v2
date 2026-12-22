@@ -1,7 +1,7 @@
 {
-  "name": "GameHub v2",
+  "name": "GameHub",
   "short_name": "GameHub",
-  "description": "Modern Arcade platform with deterministic Rust/WASM game engines, Daily Challenges, and real-time PvP.",
+  "description": "Play Snake, 2048, Tetris, and Tic-Tac-Toe solo, in daily challenges, or online with friends.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
