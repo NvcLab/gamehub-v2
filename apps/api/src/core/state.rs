@@ -13,6 +13,7 @@ use uuid::Uuid;
 use crate::core::auth::AuthServices;
 use crate::core::config::AppConfig;
 use crate::core::error::AppError;
+use crate::core::events::DomainEventBus;
 use crate::core::kms::{KmsCipher, build_kms_cipher};
 use crate::modules::anticheat::AnticheatEngine;
 use crate::modules::catalog::{CatalogRepository, PgCatalogRepository};
@@ -87,12 +88,13 @@ pub struct AppState {
     pub leaderboards: LeaderboardServices,
     pub saves_repo: Arc<dyn SavesRepository>,
     pub kms: Arc<dyn KmsCipher>,
+    pub event_bus: Arc<DomainEventBus>,
 }
 
 impl AppState {
     /// Builds production [`AppState`] wired to [`LiveHealthProbe`], [`AuthServices`],
     /// [`PgCatalogRepository`], [`RunsServices`], [`LeaderboardServices`], [`PgSavesRepository`],
-    /// and [`KmsCipher`].
+    /// [`KmsCipher`], and [`DomainEventBus`].
     pub fn new(config: AppConfig, pg: PgPool, valkey: ValkeyClient, idwick: IdwickClient) -> Self {
         let health_probe: Arc<dyn HealthProbe> =
             Arc::new(LiveHealthProbe::new(pg.clone(), valkey.clone()));
@@ -103,6 +105,7 @@ impl AppState {
         let leaderboards = LeaderboardServices::live(pg.clone(), valkey.clone());
         let saves_repo: Arc<dyn SavesRepository> = Arc::new(PgSavesRepository::new(pg.clone()));
         let kms = build_kms_cipher(&config);
+        let event_bus = Arc::new(DomainEventBus::new());
         Self {
             config: Arc::new(config),
             pg,
@@ -115,6 +118,7 @@ impl AppState {
             leaderboards,
             saves_repo,
             kms,
+            event_bus,
         }
     }
 
@@ -133,6 +137,7 @@ impl AppState {
         let leaderboards = LeaderboardServices::live(pg.clone(), valkey.clone());
         let saves_repo: Arc<dyn SavesRepository> = Arc::new(PgSavesRepository::new(pg.clone()));
         let kms = build_kms_cipher(&config);
+        let event_bus = Arc::new(DomainEventBus::new());
         Self {
             config: Arc::new(config),
             pg,
@@ -145,6 +150,7 @@ impl AppState {
             leaderboards,
             saves_repo,
             kms,
+            event_bus,
         }
     }
 
@@ -194,6 +200,13 @@ impl AppState {
     #[must_use]
     pub fn with_kms(mut self, kms: Arc<dyn KmsCipher>) -> Self {
         self.kms = kms;
+        self
+    }
+
+    /// Replaces the [`DomainEventBus`] instance (useful for registering subscribers or tests).
+    #[must_use]
+    pub fn with_event_bus(mut self, event_bus: Arc<DomainEventBus>) -> Self {
+        self.event_bus = event_bus;
         self
     }
 
