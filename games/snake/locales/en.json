@@ -1,0 +1,54 @@
+{
+  "title": "Snake",
+  "tagline": "Classic grid survival, wrap-around & Daily seeds",
+  "modes": {
+    "classic": "Classic",
+    "wrap": "Wrap-Around"
+  },
+  "hud": {
+    "apples": "Apples",
+    "speed": "Speed",
+    "combo": "Combo",
+    "length": "Length",
+    "ticks": "Ticks",
+    "speedValue": "{{level}}x",
+    "comboValue": "x{{combo}}"
+  },
+  "controls": {
+    "hintDesktop": "Use Arrow keys or WASD to steer. Press Space or Enter to start.",
+    "hintMobile": "Swipe the board or use the D-Pad below to steer.",
+    "dpadLabel": "Snake direction controls",
+    "up": "Up",
+    "down": "Down",
+    "left": "Left",
+    "right": "Right"
+  },
+  "status": {
+    "ready": "Ready",
+    "startPrompt": "Press any direction or tap Start",
+    "startButton": "Start Run",
+    "paused": "Paused",
+    "gameOver": "Game Over",
+    "submitting": "Verifying run...",
+    "wasmBadge": "WASM",
+    "fallbackBadge": "JS Engine",
+    "seedLabel": "Seed {{seed}}",
+    "reason": {
+      "wall_collision": "Hit the arena wall",
+      "self_collision": "Collided with tail",
+      "board_full": "Perfect board clear!"
+    }
+  },
+  "replay": {
+    "title": "Snake Replay",
+    "play": "Play",
+    "pause": "Pause",
+    "restart": "Restart",
+    "speed": "Playback speed",
+    "scrubber": "Replay tick scrubber",
+    "tickProgress": "Tick {{current}} / {{total}}",
+    "scoreLabel": "Score {{score}}",
+    "applesLabel": "Apples {{apples}}",
+    "invalidBlob": "Unable to decode replay data."
+  }
+}

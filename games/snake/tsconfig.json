@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "types": ["vite/client", "node"]
+  },
+  "include": ["ui/**/*.ts", "ui/**/*.tsx", "locales/**/*.json", "game.json", "vitest.config.ts"]
+}

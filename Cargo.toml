@@ -1,9 +1,9 @@
 [workspace]
 resolver = "3"
-# Phase 4 adds "games/*/engine".
 members = [
     "apps/api",
     "crates/game-core",
+    "games/*/engine",
 ]
 
 [workspace.package]

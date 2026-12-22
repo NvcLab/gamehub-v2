@@ -1,0 +1,154 @@
+{
+  "slug": "snake",
+  "version": "1.0.0",
+  "engineVersion": 1,
+  "category": "arcade",
+  "icon": "Gamepad2",
+  "accent": "emerald",
+  "displayMode": "standard",
+  "defaultEnabled": true,
+  "sortOrder": 10,
+  "supportedDevices": ["desktop", "mobile"],
+  "tags": ["arcade", "solo", "daily", "classic", "wrap", "snake", "змейка"],
+  "anticheat": {
+    "strategy": "deterministic_replay",
+    "minDurationMs": 2000,
+    "minScoreForXp": 20
+  },
+  "saves": {
+    "enabled": false,
+    "schemaVersion": 1
+  },
+  "multiplayer": {
+    "enabled": false,
+    "minPlayers": 2,
+    "maxPlayers": 2,
+    "supportsSpectators": false,
+    "supportsAi": false
+  },
+  "capabilities": {
+    "replay": true,
+    "saves": false,
+    "daily": true,
+    "challenge": true,
+    "multiplayer": false,
+    "offline": true,
+    "touchControls": true
+  },
+  "daily": {
+    "enabled": true,
+    "defaultModeId": "classic"
+  },
+  "modes": [
+    {
+      "id": "classic",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": true,
+      "splitDeviceLeaderboard": true,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Classic",
+          "description": "Solid arena walls and rising arcade speed."
+        },
+        "ru": {
+          "title": "Классика",
+          "description": "Твёрдые стены и нарастающая аркадная скорость."
+        }
+      }
+    },
+    {
+      "id": "wrap",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": true,
+      "splitDeviceLeaderboard": true,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Wrap-Around",
+          "description": "Pass through arena edges and chase endless combos."
+        },
+        "ru": {
+          "title": "Без стен",
+          "description": "Проходите сквозь края поля и собирайте длинные серии."
+        }
+      }
+    }
+  ],
+  "defaultSettings": {
+    "gridLines": true,
+    "showControlsHint": true
+  },
+  "achievements": [
+    {
+      "id": "snake_first_century",
+      "kind": "one_shot",
+      "xpReward": 50,
+      "icon": "Apple",
+      "rule": {
+        "metric": "score",
+        "op": ">=",
+        "target": 100
+      },
+      "locales": {
+        "en": {
+          "title": "First Century",
+          "description": "Reach 100 points in a single Snake run."
+        },
+        "ru": {
+          "title": "Первая сотня",
+          "description": "Наберите 100 очков за один забег в Змейке."
+        }
+      }
+    },
+    {
+      "id": "snake_apple_hunter",
+      "kind": "tiered",
+      "icon": "Trophy",
+      "tiers": [
+        { "tier": 1, "target": 15, "xpReward": 75 },
+        { "tier": 2, "target": 40, "xpReward": 150 },
+        { "tier": 3, "target": 80, "xpReward": 300 }
+      ],
+      "rule": {
+        "metric": "metadata.apples",
+        "op": ">="
+      },
+      "locales": {
+        "en": {
+          "title": "Apple Hunter",
+          "description": "Eat target apples in a single run to grow your snake."
+        },
+        "ru": {
+          "title": "Охотник за яблоками",
+          "description": "Съешьте целевое число яблок за один забег."
+        }
+      }
+    },
+    {
+      "id": "snake_hyper_reflex",
+      "kind": "secret",
+      "secret": true,
+      "xpReward": 200,
+      "icon": "Zap",
+      "rule": {
+        "modeId": "classic",
+        "metric": "score",
+        "op": ">=",
+        "target": 500
+      },
+      "locales": {
+        "en": {
+          "title": "Hyper Reflex",
+          "description": "Score 500+ points in Classic mode with solid walls."
+        },
+        "ru": {
+          "title": "Гиперрефлекс",
+          "description": "Наберите 500+ очков в режиме Классика со стенами."
+        }
+      }
+    }
+  ]
+}

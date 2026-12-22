@@ -6,7 +6,7 @@ export type ResolvedGameModule = GameModule<ResolvedGameComponent>;
 export type GameModuleLoader = (slug: string) => Promise<ResolvedGameModule | null>;
 
 const DISCOVERED_GAME_UI_MODULES = import.meta.glob<ResolvedGameModule>(
-  '../../../../games/*/ui/Game.tsx',
+  '../../../../../games/*/ui/Game.tsx',
 );
 
 function normalizeModulePath(slug: string): string | null {
@@ -14,7 +14,7 @@ function normalizeModulePath(slug: string): string | null {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanSlug)) {
     return null;
   }
-  return `../../../../games/${cleanSlug}/ui/Game.tsx`;
+  return `../../../../../games/${cleanSlug}/ui/Game.tsx`;
 }
 
 export function hasDiscoveredGameModule(slug: string): boolean {

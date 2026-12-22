@@ -179,7 +179,7 @@ mod tests {
         let compressed = compress_zstd(&raw, 3)?;
 
         let verdict = engine
-            .verify_submission(base_input("snake"), Some(compressed))
+            .verify_submission(base_input("unregistered-arcade-test"), Some(compressed))
             .await?;
         assert_eq!(verdict.status, AnticheatStatus::Verified);
         assert_eq!(verdict.computed_score, Some(500));

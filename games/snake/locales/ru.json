@@ -1,0 +1,54 @@
+{
+  "title": "Змейка",
+  "tagline": "Классическая аркада, режим без стен и Daily-сиды",
+  "modes": {
+    "classic": "Классика",
+    "wrap": "Без стен"
+  },
+  "hud": {
+    "apples": "Яблоки",
+    "speed": "Скорость",
+    "combo": "Комбо",
+    "length": "Длина",
+    "ticks": "Тики",
+    "speedValue": "{{level}}x",
+    "comboValue": "x{{combo}}"
+  },
+  "controls": {
+    "hintDesktop": "Управляйте стрелками или WASD. Нажмите Пробел или Enter для старта.",
+    "hintMobile": "Свайпайте по полю или используйте D-Pad ниже.",
+    "dpadLabel": "Управление направлением змейки",
+    "up": "Вверх",
+    "down": "Вниз",
+    "left": "Влево",
+    "right": "Вправо"
+  },
+  "status": {
+    "ready": "Готово",
+    "startPrompt": "Нажмите направление или кнопку Старт",
+    "startButton": "Начать забег",
+    "paused": "Пауза",
+    "gameOver": "Игра окончена",
+    "submitting": "Проверка забега...",
+    "wasmBadge": "WASM",
+    "fallbackBadge": "JS-движок",
+    "seedLabel": "Сид {{seed}}",
+    "reason": {
+      "wall_collision": "Столкновение со стеной",
+      "self_collision": "Столкновение с хвостом",
+      "board_full": "Идеальное заполнение поля!"
+    }
+  },
+  "replay": {
+    "title": "Повтор Змейки",
+    "play": "Воспроизвести",
+    "pause": "Пауза",
+    "restart": "Сначала",
+    "speed": "Скорость воспроизведения",
+    "scrubber": "Перемотка повтора по тикам",
+    "tickProgress": "Тик {{current}} / {{total}}",
+    "scoreLabel": "Счёт {{score}}",
+    "applesLabel": "Яблоки {{apples}}",
+    "invalidBlob": "Не удалось декодировать данные повтора."
+  }
+}
