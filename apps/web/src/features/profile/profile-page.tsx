@@ -2,6 +2,7 @@ import type { MeResponse } from '@gamehub/api-client';
 import { Link } from '@tanstack/react-router';
 import {
   Award,
+  Calendar,
   Cloud,
   ExternalLink,
   Flame,
@@ -12,7 +13,6 @@ import {
   Shield,
   ShieldCheck,
   Snowflake,
-  Sparkles,
   Trophy,
   User,
   Users,
@@ -162,7 +162,7 @@ export function ProfilePage() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-canvas/80 px-4 py-3">
-              <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              <span className="text-xs font-medium text-muted-foreground">
                 {t('profile.guest.idLabel')}
               </span>
               <code
@@ -372,7 +372,7 @@ export function ProfilePage() {
           <CardHeader className="space-y-1">
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2 text-sm">
-                <Sparkles className="size-4 text-violet-500" aria-hidden="true" />
+                <Calendar className="size-4 text-muted-foreground" aria-hidden="true" />
                 <span>{t('profile.seasonalXp.title')}</span>
               </CardTitle>
               <Badge variant="secondary" className="font-mono tabular-nums">

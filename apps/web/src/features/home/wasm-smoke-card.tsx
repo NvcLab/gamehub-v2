@@ -124,9 +124,7 @@ export function WasmSmokeCard() {
 
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-canvas/70 px-4 py-3">
           <div className="space-y-0.5 min-w-0">
-            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              {t('wasm.resultLabel')}
-            </p>
+            <p className="text-xs font-medium text-muted-foreground">{t('wasm.resultLabel')}</p>
             <p
               className="text-xs text-muted-foreground break-all"
               data-testid="wasm-result-summary"
@@ -142,7 +140,7 @@ export function WasmSmokeCard() {
           </div>
 
           <div
-            className="font-mono text-3xl font-bold tracking-tight text-primary tabular-nums"
+            className="font-mono text-3xl font-semibold tracking-tight text-foreground tabular-nums"
             data-testid="wasm-result-value"
           >
             {result ? result.value : '—'}

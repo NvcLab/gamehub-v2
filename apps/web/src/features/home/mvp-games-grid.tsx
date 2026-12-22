@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ArrowRight, Flame, RotateCcw, Search, Swords, User, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -71,13 +70,16 @@ export function MvpGamesGrid({ remoteOverrides }: MvpGamesGridProps) {
     <section aria-labelledby="mvp-games-heading" className="space-y-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h2 id="mvp-games-heading" className="text-xl font-bold tracking-tight text-foreground">
+          <div className="flex flex-wrap items-baseline gap-3">
+            <h2
+              id="mvp-games-heading"
+              className="text-lg font-semibold tracking-tight text-foreground sm:text-xl"
+            >
               {t('games.sectionTitle')}
             </h2>
             <span
               data-testid="catalog-count"
-              className="rounded-full border border-border bg-elevated px-2.5 py-0.5 font-mono text-[11px] font-medium text-muted-foreground tabular-nums"
+              className="font-mono text-xs text-muted-foreground tabular-nums"
             >
               {t('games.countSummary', { visible: visibleGames.length, total: enabledCount })}
             </span>
@@ -85,7 +87,7 @@ export function MvpGamesGrid({ remoteOverrides }: MvpGamesGridProps) {
           <p className="text-sm text-muted-foreground">{t('games.sectionSubtitle')}</p>
         </div>
 
-        <div className="relative w-full lg:w-80">
+        <div className="relative w-full lg:w-72">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
@@ -105,9 +107,9 @@ export function MvpGamesGrid({ remoteOverrides }: MvpGamesGridProps) {
               onClick={() => setQuery('')}
               aria-label={t('games.searchClearAria')}
               data-testid="catalog-search-clear"
-              className="absolute right-2.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-elevated hover:text-foreground cursor-pointer"
+              className="absolute right-2 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-elevated hover:text-foreground cursor-pointer"
             >
-              <X className="size-3.5" aria-hidden="true" />
+              <X className="size-4" aria-hidden="true" />
             </button>
           ) : null}
         </div>
@@ -127,9 +129,9 @@ export function MvpGamesGrid({ remoteOverrides }: MvpGamesGridProps) {
               data-testid={`catalog-filter-${category}`}
               onClick={() => setActiveFilter(category)}
               className={cn(
-                'inline-flex min-h-[36px] items-center rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'inline-flex h-9 items-center rounded-lg border px-3 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 isSelected
-                  ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                  ? 'border-foreground bg-foreground text-background'
                   : 'border-border bg-surface text-muted-foreground hover:bg-elevated hover:text-foreground',
               )}
             >
@@ -142,9 +144,9 @@ export function MvpGamesGrid({ remoteOverrides }: MvpGamesGridProps) {
       {visibleGames.length === 0 ? (
         <div
           data-testid="catalog-empty-state"
-          className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-surface/60 px-6 py-12 text-center"
+          className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-surface/60 px-6 py-12 text-center"
         >
-          <p className="text-base font-semibold text-foreground">{t('games.emptyTitle')}</p>
+          <p className="text-base font-medium text-foreground">{t('games.emptyTitle')}</p>
           <p className="max-w-md text-sm text-muted-foreground">{t('games.emptyDescription')}</p>
           {hasActiveFilters ? (
             <Button
@@ -156,7 +158,7 @@ export function MvpGamesGrid({ remoteOverrides }: MvpGamesGridProps) {
               }}
               data-testid="catalog-reset-filters"
             >
-              <RotateCcw className="size-3.5" aria-hidden="true" />
+              <RotateCcw className="size-4" aria-hidden="true" />
               <span>{t('games.resetFilters')}</span>
             </Button>
           ) : null}
@@ -177,16 +179,31 @@ export function MvpGamesGrid({ remoteOverrides }: MvpGamesGridProps) {
                 data-testid={`game-card-${game.slug}`}
                 className="game-accent-card group relative flex flex-col justify-between overflow-hidden"
               >
+                <span
+                  aria-hidden="true"
+                  className="game-accent-rail absolute inset-y-0 left-0 w-[3px]"
+                />
+
                 <div>
-                  <div className="game-accent-bar h-1 w-full" aria-hidden="true" />
-                  <CardHeader className="space-y-3">
+                  <CardHeader className="space-y-3 pl-6">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="game-accent-surface flex size-10 items-center justify-center rounded-lg border">
-                        <Icon className="size-5" aria-hidden="true" />
+                      <span className="game-accent-surface flex size-9 items-center justify-center rounded-lg border">
+                        <Icon className="size-4" aria-hidden="true" />
                       </span>
-                      <Badge variant="outline" className="font-mono text-[11px]">
-                        {game.slug}
-                      </Badge>
+                      <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'size-1.5 rounded-full',
+                            game.status === 'ready' ? 'bg-emerald-500' : 'bg-muted-foreground/50',
+                          )}
+                        />
+                        <span>
+                          {game.status === 'ready'
+                            ? t('games.status.ready')
+                            : t('games.status.planned')}
+                        </span>
+                      </span>
                     </div>
 
                     <div className="space-y-1">
@@ -195,36 +212,29 @@ export function MvpGamesGrid({ remoteOverrides }: MvpGamesGridProps) {
                     </div>
                   </CardHeader>
 
-                  <CardContent className="flex flex-wrap items-center gap-1.5 pt-0">
+                  <CardContent className="flex flex-wrap items-center gap-2 pl-6 pt-0">
                     {game.capabilities.solo ? (
-                      <Badge variant="secondary" className="text-[11px]">
-                        <User className="size-3" aria-hidden="true" />
+                      <span className="inline-flex items-center gap-1 rounded-md border border-border bg-canvas/70 px-2 py-0.5 text-xs text-muted-foreground">
+                        <User className="size-3.5" aria-hidden="true" />
                         <span>{t('games.capability.solo')}</span>
-                      </Badge>
+                      </span>
                     ) : null}
                     {game.capabilities.pvp ? (
-                      <Badge variant="default" className="text-[11px]">
-                        <Swords className="size-3" aria-hidden="true" />
+                      <span className="inline-flex items-center gap-1 rounded-md border border-border bg-canvas/70 px-2 py-0.5 text-xs text-muted-foreground">
+                        <Swords className="size-3.5" aria-hidden="true" />
                         <span>{t('games.capability.pvp')}</span>
-                      </Badge>
+                      </span>
                     ) : null}
                     {game.capabilities.daily ? (
-                      <Badge variant="warning" className="text-[11px]">
-                        <Flame className="size-3" aria-hidden="true" />
+                      <span className="inline-flex items-center gap-1 rounded-md border border-border bg-canvas/70 px-2 py-0.5 text-xs text-muted-foreground">
+                        <Flame className="size-3.5" aria-hidden="true" />
                         <span>{t('games.capability.daily')}</span>
-                      </Badge>
+                      </span>
                     ) : null}
                   </CardContent>
                 </div>
 
-                <CardFooter className="flex items-center justify-between gap-2 border-t border-border/70 pt-3">
-                  <Badge
-                    variant={game.status === 'ready' ? 'success' : 'outline'}
-                    className="text-[11px]"
-                  >
-                    {game.status === 'ready' ? t('games.status.ready') : t('games.status.planned')}
-                  </Badge>
-
+                <CardFooter className="flex items-center justify-end border-t border-border py-3 pl-6">
                   <Button variant="ghost" size="sm" asChild className="h-8 px-2.5 text-xs">
                     <Link
                       to="/games/$slug"
@@ -232,7 +242,7 @@ export function MvpGamesGrid({ remoteOverrides }: MvpGamesGridProps) {
                       data-testid={`play-game-${game.slug}`}
                     >
                       <span>{t('games.playAction')}</span>
-                      <ArrowRight className="size-3.5" aria-hidden="true" />
+                      <ArrowRight className="size-4" aria-hidden="true" />
                     </Link>
                   </Button>
                 </CardFooter>

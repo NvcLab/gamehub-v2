@@ -5,6 +5,7 @@ import {
   Contrast,
   Eye,
   Heart,
+  History,
   Keyboard,
   Languages,
   Monitor,
@@ -12,8 +13,8 @@ import {
   Palette,
   RotateCcw,
   Shield,
+  SlidersHorizontal,
   Smartphone,
-  Sparkles,
   Sun,
   UserPlus,
   Vibrate,
@@ -428,16 +429,20 @@ export function SettingsPage() {
                     data-testid={`keybind-row-${action}`}
                     className="flex items-center justify-between gap-2 rounded-xl border border-border bg-canvas/60 px-3 py-2"
                   >
-                    <div className="min-w-0">
+                    <div className="min-w-0 space-y-1">
                       <p className="truncate text-xs font-medium text-foreground">
                         {t(ACTION_LABEL_KEYS[action])}
                       </p>
-                      <p
+                      <div
                         data-testid={`keybind-value-${action}`}
-                        className="truncate font-mono text-[11px] text-muted-foreground"
+                        className="flex flex-wrap items-center gap-1"
                       >
-                        {codes.join(' / ')}
-                      </p>
+                        {codes.map((code) => (
+                          <kbd key={code} className="kbd-keycap">
+                            {code}
+                          </kbd>
+                        ))}
+                      </div>
                     </div>
                     <Button
                       variant={isListening ? 'default' : 'outline'}
@@ -511,7 +516,10 @@ export function SettingsPage() {
         <CardContent className="space-y-5">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-start gap-3 min-w-0">
-              <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+              <SlidersHorizontal
+                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
               <div className="space-y-0.5">
                 <label
                   htmlFor="settings-reduced-motion"
@@ -676,7 +684,10 @@ export function SettingsPage() {
 
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-start gap-3 min-w-0">
-              <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+              <History
+                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
               <div className="space-y-0.5">
                 <label
                   htmlFor="settings-privacy-match-history"
