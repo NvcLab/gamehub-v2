@@ -312,6 +312,7 @@ impl TestHarness {
                 display_name: Some("TMA Pilot".to_owned()),
                 avatar_url: Some("https://t.me/i/userpic/pilot.jpg".to_owned()),
                 roles: vec!["user".to_owned()],
+                ..VerifiedIdentity::default()
             },
         });
 
@@ -370,6 +371,7 @@ fn identity(sub: &str, username: &str, roles: &[&str]) -> VerifiedIdentity {
         display_name: Some(format!("{username} Display")),
         avatar_url: Some(format!("https://cdn.example/{username}.png")),
         roles: roles.iter().map(|r| (*r).to_owned()).collect(),
+        ..VerifiedIdentity::default()
     }
 }
 
@@ -410,6 +412,7 @@ async fn valid_jwt_returns_200_on_me_and_syncs_upsert() -> Result<(), Box<dyn Er
             display_name: Some("Alice Prime".to_owned()),
             avatar_url: Some("https://cdn.example/alice-v2.png".to_owned()),
             roles: vec!["gamehub:moderator".to_owned()],
+            ..VerifiedIdentity::default()
         },
     )?;
 

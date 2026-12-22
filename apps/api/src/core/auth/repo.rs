@@ -55,28 +55,22 @@ impl UserRepository for PgUserRepository {
                 .as_deref()
                 .map(str::trim)
                 .filter(|s| !s.is_empty());
+            let clean_username = sanitize_optional_username(identity.username.as_deref());
+            let idwick_profile_patch = build_idwick_profile_patch(identity);
+            let normalized_locale = normalize_supported_locale(identity.locale.as_deref());
 
-            let updated: Option<UserRecord> = sqlx::query_as(
-                "UPDATE users
-                 SET display_name = COALESCE($2, display_name),
-                     avatar_url = COALESCE($3, avatar_url),
-                     role = $4,
-                     last_seen_at = now()
-                 WHERE idwick_sub = $1
-                 RETURNING *",
-            )
-            .bind(&identity.sub)
-            .bind(clean_display_name.as_deref())
-            .bind(clean_avatar)
-            .bind(resolved_role)
-            .fetch_optional(&self.pg)
-            .await
-            .map_err(|err| {
-                tracing::error!(error = %err, "failed to update user projection");
-                AppError::internal("Failed to persist user profile")
-            })?;
-
-            if let Some(user) = updated {
+            if let Some(user) = self
+                .update_existing_user(
+                    identity,
+                    resolved_role,
+                    clean_display_name.as_deref(),
+                    clean_avatar,
+                    clean_username.as_deref(),
+                    idwick_profile_patch.as_ref(),
+                    normalized_locale,
+                )
+                .await?
+            {
                 return Ok(user);
             }
 
@@ -85,6 +79,8 @@ impl UserRepository for PgUserRepository {
                 resolved_role,
                 clean_display_name.as_deref(),
                 clean_avatar,
+                idwick_profile_patch.as_ref(),
+                normalized_locale,
             )
             .await
         })
@@ -154,12 +150,103 @@ impl UserRepository for PgUserRepository {
 }
 
 impl PgUserRepository {
+    #[allow(clippy::too_many_arguments)]
+    async fn update_existing_user(
+        &self,
+        identity: &VerifiedIdentity,
+        resolved_role: UserRole,
+        clean_display_name: Option<&str>,
+        clean_avatar: Option<&str>,
+        clean_username: Option<&str>,
+        idwick_profile_patch: Option<&Value>,
+        normalized_locale: Option<&str>,
+    ) -> Result<Option<UserRecord>, AppError> {
+        let updated_result: Result<Option<UserRecord>, sqlx::Error> = sqlx::query_as(
+            "UPDATE users
+             SET username = COALESCE($5, username),
+                 display_name = COALESCE($2, display_name),
+                 avatar_url = COALESCE($3, avatar_url),
+                 role = $4,
+                 profile_json = CASE
+                     WHEN $6::jsonb IS NOT NULL THEN
+                         CASE
+                             WHEN $7::text IS NOT NULL AND (
+                                 NOT (users.profile_json ? 'locale')
+                                 OR (users.profile_json->>'idwick_locale') IS DISTINCT FROM ($6->>'idwick_locale')
+                             ) THEN (users.profile_json || $6::jsonb) || jsonb_build_object('locale', $7::text)
+                             ELSE users.profile_json || $6::jsonb
+                         END
+                     ELSE users.profile_json
+                 END,
+                 last_seen_at = now()
+             WHERE idwick_sub = $1
+             RETURNING *",
+        )
+        .bind(&identity.sub)
+        .bind(clean_display_name)
+        .bind(clean_avatar)
+        .bind(resolved_role)
+        .bind(clean_username)
+        .bind(idwick_profile_patch)
+        .bind(normalized_locale)
+        .fetch_optional(&self.pg)
+        .await;
+
+        match updated_result {
+            Ok(record) => Ok(record),
+            Err(err) if is_pg_unique_violation(&err) => {
+                tracing::debug!(
+                    sub = %identity.sub,
+                    "username sync collided with existing user; keeping current username"
+                );
+                sqlx::query_as(
+                    "UPDATE users
+                     SET display_name = COALESCE($2, display_name),
+                         avatar_url = COALESCE($3, avatar_url),
+                         role = $4,
+                         profile_json = CASE
+                             WHEN $5::jsonb IS NOT NULL THEN
+                                 CASE
+                                     WHEN $6::text IS NOT NULL AND (
+                                         NOT (users.profile_json ? 'locale')
+                                         OR (users.profile_json->>'idwick_locale') IS DISTINCT FROM ($5->>'idwick_locale')
+                                     ) THEN (users.profile_json || $5::jsonb) || jsonb_build_object('locale', $6::text)
+                                     ELSE users.profile_json || $5::jsonb
+                                 END
+                             ELSE users.profile_json
+                         END,
+                         last_seen_at = now()
+                     WHERE idwick_sub = $1
+                     RETURNING *",
+                )
+                .bind(&identity.sub)
+                .bind(clean_display_name)
+                .bind(clean_avatar)
+                .bind(resolved_role)
+                .bind(idwick_profile_patch)
+                .bind(normalized_locale)
+                .fetch_optional(&self.pg)
+                .await
+                .map_err(|fallback_err| {
+                    tracing::error!(error = %fallback_err, "failed to update user projection");
+                    AppError::internal("Failed to persist user profile")
+                })
+            }
+            Err(err) => {
+                tracing::error!(error = %err, "failed to update user projection");
+                Err(AppError::internal("Failed to persist user profile"))
+            }
+        }
+    }
+
     async fn insert_new_user(
         &self,
         identity: &VerifiedIdentity,
         resolved_role: UserRole,
         clean_display_name: Option<&str>,
         clean_avatar: Option<&str>,
+        idwick_profile_patch: Option<&Value>,
+        normalized_locale: Option<&str>,
     ) -> Result<UserRecord, AppError> {
         let base_username = derive_base_username(identity);
         let insert_display_name = clean_display_name
@@ -174,15 +261,27 @@ impl PgUserRepository {
             })
             .unwrap_or_else(|| base_username.clone());
 
+        let mut initial_profile = Map::new();
+        if let Some(Value::Object(map)) = idwick_profile_patch {
+            for (k, v) in map {
+                initial_profile.insert(k.clone(), v.clone());
+            }
+        }
+        if let Some(loc) = normalized_locale {
+            initial_profile.insert("locale".to_owned(), Value::String(loc.to_owned()));
+        }
+        let initial_profile_json = Value::Object(initial_profile);
+
         for attempt in 0..MAX_USERNAME_INSERT_ATTEMPTS {
             let candidate = candidate_username(&base_username, &identity.sub, attempt)?;
             let inserted: Result<UserRecord, sqlx::Error> = sqlx::query_as(
-                "INSERT INTO users (idwick_sub, username, display_name, avatar_url, role, last_seen_at)
-                 VALUES ($1, $2, $3, $4, $5, now())
+                "INSERT INTO users (idwick_sub, username, display_name, avatar_url, role, profile_json, last_seen_at)
+                 VALUES ($1, $2, $3, $4, $5, $6, now())
                  ON CONFLICT (idwick_sub) DO UPDATE
-                 SET display_name = COALESCE($6, users.display_name),
+                 SET display_name = COALESCE($7, users.display_name),
                      avatar_url = COALESCE(EXCLUDED.avatar_url, users.avatar_url),
                      role = EXCLUDED.role,
+                     profile_json = users.profile_json || EXCLUDED.profile_json,
                      last_seen_at = now()
                  RETURNING *",
             )
@@ -191,6 +290,7 @@ impl PgUserRepository {
             .bind(&insert_display_name)
             .bind(clean_avatar)
             .bind(resolved_role)
+            .bind(&initial_profile_json)
             .bind(clean_display_name)
             .fetch_one(&self.pg)
             .await;
@@ -346,6 +446,58 @@ fn json_depth(value: &Value) -> usize {
         Value::Object(map) => 1 + map.values().map(json_depth).max().unwrap_or(0),
         Value::Array(items) => 1 + items.iter().map(json_depth).max().unwrap_or(0),
         _ => 1,
+    }
+}
+
+fn sanitize_optional_username(raw: Option<&str>) -> Option<String> {
+    let source = raw?.trim();
+    let sanitized: String = source
+        .chars()
+        .filter(|ch| ch.is_ascii_alphanumeric() || *ch == '_' || *ch == '-')
+        .map(|ch| ch.to_ascii_lowercase())
+        .take(MAX_USERNAME_LEN)
+        .collect();
+    let trimmed = sanitized.trim_matches(|ch| ch == '_' || ch == '-');
+    if trimmed.len() >= MIN_USERNAME_LEN {
+        Some(trimmed.to_owned())
+    } else {
+        None
+    }
+}
+
+fn normalize_supported_locale(raw: Option<&str>) -> Option<&'static str> {
+    let trimmed = raw?.trim().to_ascii_lowercase();
+    if trimmed == "ru" || trimmed.starts_with("ru-") || trimmed.starts_with("ru_") {
+        return Some("ru");
+    }
+    if trimmed == "en" || trimmed.starts_with("en-") || trimmed.starts_with("en_") {
+        return Some("en");
+    }
+    None
+}
+
+fn build_idwick_profile_patch(identity: &VerifiedIdentity) -> Option<Value> {
+    let mut map = Map::new();
+    if let Some(locale) = identity
+        .locale
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        map.insert("idwick_locale".to_owned(), Value::String(locale.to_owned()));
+    }
+    if let Some(zoneinfo) = identity
+        .zoneinfo
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        map.insert("zoneinfo".to_owned(), Value::String(zoneinfo.to_owned()));
+    }
+    if map.is_empty() {
+        None
+    } else {
+        Some(Value::Object(map))
     }
 }
 

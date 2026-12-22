@@ -11,7 +11,9 @@ use fred::clients::Client as ValkeyClient;
 use http::HeaderMap;
 use http::header::AUTHORIZATION;
 use http::request::Parts;
-use idwick_sdk::{IdwickClaims, IdwickClient, IdwickError, SecretString, UserProfile};
+use idwick_sdk::{
+    IdwickClaims, IdwickClient, IdwickError, SecretString, UserInfoResponse, UserProfile,
+};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -50,12 +52,14 @@ const MAX_GUEST_ID_LEN: usize = 64;
 pub type AuthFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T, AppError>> + Send + 'a>>;
 
 /// Normalized identity extracted from a verified `idwick` OIDC JWT or TMA session token.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct VerifiedIdentity {
     pub sub: String,
     pub username: Option<String>,
     pub display_name: Option<String>,
     pub avatar_url: Option<String>,
+    pub locale: Option<String>,
+    pub zoneinfo: Option<String>,
     pub roles: Vec<String>,
 }
 
@@ -83,7 +87,28 @@ impl VerifiedIdentity {
             username: clean_optional_string(claims.preferred_username),
             display_name: clean_optional_string(claims.name),
             avatar_url: clean_optional_string(claims.picture),
+            locale: clean_optional_string(claims.locale),
+            zoneinfo: clean_optional_string(claims.zoneinfo),
             roles,
+        }
+    }
+
+    /// Fills any missing profile fields from an `idwick` `/oauth/userinfo` response.
+    pub fn merge_userinfo(&mut self, info: UserInfoResponse) {
+        if self.username.is_none() {
+            self.username = clean_optional_string(info.preferred_username);
+        }
+        if self.display_name.is_none() {
+            self.display_name = clean_optional_string(info.name);
+        }
+        if self.avatar_url.is_none() {
+            self.avatar_url = clean_optional_string(info.picture);
+        }
+        if self.locale.is_none() {
+            self.locale = clean_optional_string(info.locale);
+        }
+        if self.zoneinfo.is_none() {
+            self.zoneinfo = clean_optional_string(info.zoneinfo);
         }
     }
 
@@ -99,6 +124,8 @@ impl VerifiedIdentity {
             username: clean_optional_string(profile.username),
             display_name: clean_optional_string(profile.display_name),
             avatar_url: clean_optional_string(profile.avatar_url),
+            locale: clean_optional_string(profile.locale),
+            zoneinfo: clean_optional_string(profile.zoneinfo),
             roles,
         }
     }
@@ -187,7 +214,25 @@ impl TokenVerifier for IdwickTokenVerifier {
     fn verify_access_token<'a>(&'a self, token: &'a str) -> AuthFuture<'a, VerifiedIdentity> {
         Box::pin(async move {
             match self.client.verify_access_token(token).await {
-                Ok(claims) => Ok(VerifiedIdentity::from_idwick_claims(claims)),
+                Ok(claims) => {
+                    let mut identity = VerifiedIdentity::from_idwick_claims(claims);
+                    if identity.username.is_none()
+                        || identity.display_name.is_none()
+                        || identity.locale.is_none()
+                    {
+                        let secret_token = SecretString::from(token.to_owned());
+                        match self.client.userinfo(&secret_token).await {
+                            Ok(info) => identity.merge_userinfo(info),
+                            Err(err) => {
+                                tracing::debug!(
+                                    error = %err,
+                                    "optional idwick userinfo enrichment failed; continuing with JWT claims"
+                                );
+                            }
+                        }
+                    }
+                    Ok(identity)
+                }
                 Err(IdwickError::JwksFetch(err)) => {
                     tracing::warn!(error = %err, "idwick JWKS fetch failed");
                     Err(AppError::service_unavailable(
@@ -455,6 +500,8 @@ mod tests {
             username: Some("Arcade_Player".to_owned()),
             display_name: Some("Arcade Player".to_owned()),
             avatar_url: Some("https://cdn.example/avatar.png".to_owned()),
+            locale: Some("ru-RU".to_owned()),
+            zoneinfo: Some("Europe/Moscow".to_owned()),
             roles: roles.iter().map(|r| (*r).to_owned()).collect(),
         }
     }

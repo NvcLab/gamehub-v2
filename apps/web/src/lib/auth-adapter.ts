@@ -24,6 +24,8 @@ export interface AuthUser {
   readonly displayName: string;
   readonly avatarUrl?: string;
   readonly email?: string;
+  readonly locale?: string;
+  readonly zoneinfo?: string;
   readonly role: AuthRole;
 }
 
@@ -301,6 +303,14 @@ function mapUserInfoToAuthUser(info: UserInfoResponse): AuthUser {
     avatarUrl:
       typeof info.picture === 'string' && info.picture.length > 0 ? info.picture : undefined,
     email: typeof info.email === 'string' && info.email.length > 0 ? info.email : undefined,
+    locale:
+      typeof info.locale === 'string' && info.locale.trim().length > 0
+        ? info.locale.trim()
+        : undefined,
+    zoneinfo:
+      typeof info.zoneinfo === 'string' && info.zoneinfo.trim().length > 0
+        ? info.zoneinfo.trim()
+        : undefined,
     role: normalizeRole(info.role, info.roles),
   };
 }
@@ -757,7 +767,7 @@ export function createAuthAdapter(config: AuthAdapterConfig = {}): AuthAdapter {
     },
 
     getAccountManagementUrl(): string {
-      return `${currentIssuer}/account`;
+      return `${currentIssuer}/profile`;
     },
   };
 

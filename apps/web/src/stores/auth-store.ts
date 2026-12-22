@@ -1,4 +1,5 @@
 import type { BootstrapResponse, MeResponse } from '@gamehub/api-client';
+import type { GameLocale } from '@gamehub/game-sdk';
 import { create } from 'zustand';
 import { fetchBootstrap, fetchMe } from '@/lib/api';
 import {
@@ -11,6 +12,7 @@ import {
   hasExplicitOidcClientIdOverride,
   type LogoutOptions,
 } from '@/lib/auth-adapter';
+import { useLocaleStore } from '@/stores/locale-store';
 
 export type AuthStatus =
   'idle' | 'initializing' | 'authenticating' | 'authenticated' | 'guest' | 'error';
@@ -66,6 +68,27 @@ function resolveAdapter(override?: AuthAdapter): AuthAdapter {
 
 function getErrorMessage(err: unknown): string {
   return err instanceof Error ? err.message : 'Authentication failed';
+}
+
+export function normalizeSupportedLocale(raw: unknown): GameLocale | null {
+  if (typeof raw !== 'string') {
+    return null;
+  }
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === 'ru' || normalized.startsWith('ru-') || normalized.startsWith('ru_')) {
+    return 'ru';
+  }
+  if (normalized === 'en' || normalized.startsWith('en-') || normalized.startsWith('en_')) {
+    return 'en';
+  }
+  return null;
+}
+
+function applyLocaleFromIdentity(rawLocale: unknown): void {
+  const supported = normalizeSupportedLocale(rawLocale);
+  if (supported) {
+    useLocaleStore.getState().setLocale(supported);
+  }
 }
 
 async function runWithTimeout<T>(
@@ -146,16 +169,43 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       if (get().accessToken !== accessToken) {
         return null;
       }
+      const profileObj =
+        me.profile_json && typeof me.profile_json === 'object' && !Array.isArray(me.profile_json)
+          ? (me.profile_json as Record<string, unknown>)
+          : null;
+      const serverLocale =
+        typeof profileObj?.locale === 'string'
+          ? profileObj.locale
+          : typeof profileObj?.idwick_locale === 'string'
+            ? profileObj.idwick_locale
+            : undefined;
+      const serverZoneinfo =
+        typeof profileObj?.zoneinfo === 'string' ? profileObj.zoneinfo : undefined;
+
       const currentUser = get().user;
+      const isGenericFallbackUsername =
+        me.username.startsWith('player_') &&
+        Boolean(currentUser?.username) &&
+        !currentUser?.username.startsWith('player_');
       const nextUser: AuthUser | null = currentUser
         ? {
             ...currentUser,
-            username: me.username || currentUser.username,
-            displayName: me.display_name || currentUser.displayName,
+            username: isGenericFallbackUsername
+              ? currentUser.username
+              : me.username || currentUser.username,
+            displayName:
+              isGenericFallbackUsername && me.display_name === me.username
+                ? currentUser.displayName
+                : me.display_name || currentUser.displayName,
             avatarUrl: me.avatar_url ?? currentUser.avatarUrl,
+            locale: currentUser.locale ?? serverLocale,
+            zoneinfo: currentUser.zoneinfo ?? serverZoneinfo,
             role: me.role,
           }
         : null;
+      if (!currentUser?.locale && serverLocale) {
+        applyLocaleFromIdentity(serverLocale);
+      }
       set({
         serverProfile: me,
         user: nextUser,
@@ -282,6 +332,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     set({ status: 'authenticating', error: null });
     try {
       const { session, returnTo } = await adapter.completeOidcCallback(search);
+      applyLocaleFromIdentity(session.user.locale);
       set({
         mode: 'oidc',
         status: 'authenticated',

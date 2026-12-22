@@ -16,6 +16,7 @@ use gamehub_api::core::db::run_migrations;
 use gamehub_api::core::models::UserRole;
 
 #[tokio::test]
+#[allow(clippy::too_many_lines)]
 async fn pg_user_repository_upsert_handles_collisions_role_sync_and_profile_patch()
 -> Result<(), Box<dyn Error>> {
     let Ok(database_url) = std::env::var("TEST_DATABASE_URL") else {
@@ -41,6 +42,8 @@ async fn pg_user_repository_upsert_handles_collisions_role_sync_and_profile_patc
         username: Some(shared_username.clone()),
         display_name: Some("First Player".to_owned()),
         avatar_url: Some("https://cdn.example/1.png".to_owned()),
+        locale: Some("en-US".to_owned()),
+        zoneinfo: Some("UTC".to_owned()),
         roles: Vec::new(),
     };
     let created = repo
@@ -57,6 +60,7 @@ async fn pg_user_repository_upsert_handles_collisions_role_sync_and_profile_patc
         display_name: Some("Second Player".to_owned()),
         avatar_url: None,
         roles: vec!["gamehub:moderator".to_owned()],
+        ..VerifiedIdentity::default()
     };
     let collided = repo
         .upsert_from_identity(&colliding_identity, UserRole::Moderator)
@@ -65,21 +69,27 @@ async fn pg_user_repository_upsert_handles_collisions_role_sync_and_profile_patc
     assert_ne!(collided.username, created.username);
     assert_eq!(collided.role, UserRole::Moderator);
 
-    // Updating the first user syncs role + display_name while preserving username.
+    // Updating the first user syncs role, username, display_name, locale, and zoneinfo from idwick.
+    let synced_username = format!("synced_{suffix}");
     let promoted_identity = VerifiedIdentity {
         sub: first_identity.sub.clone(),
-        username: Some("ignored_rename".to_owned()),
+        username: Some(synced_username.clone()),
         display_name: Some("First Admin".to_owned()),
         avatar_url: Some("https://cdn.example/1-admin.png".to_owned()),
+        locale: Some("ru-RU".to_owned()),
+        zoneinfo: Some("Europe/Moscow".to_owned()),
         roles: vec!["gamehub:admin".to_owned()],
     };
     let promoted = repo
         .upsert_from_identity(&promoted_identity, UserRole::Admin)
         .await?;
     assert_eq!(promoted.id, created.id);
-    assert_eq!(promoted.username, created.username);
+    assert_eq!(promoted.username, synced_username);
     assert_eq!(promoted.display_name, "First Admin");
     assert_eq!(promoted.role, UserRole::Admin);
+    assert_eq!(promoted.profile_json["locale"], "ru");
+    assert_eq!(promoted.profile_json["idwick_locale"], "ru-RU");
+    assert_eq!(promoted.profile_json["zoneinfo"], "Europe/Moscow");
 
     // find_by_id returns the persisted record.
     let fetched = repo
