@@ -14,6 +14,8 @@ use uuid::Uuid;
 
 use crate::core::auth::AuthUser;
 use crate::core::error::AppError;
+use crate::core::events::DomainEvent;
+use crate::core::models_progression::NotificationKind;
 use crate::core::models_pvp::{
     FriendshipStatus, MAX_WEB_PUSH_SUBSCRIPTIONS, canonical_friendship_pair,
 };
@@ -30,7 +32,7 @@ const ALLOWED_PUSH_HOST_SUFFIXES: &[&str] = &[
     ".notify.windows.com",
 ];
 
-/// Builds the `Axum` router for Friends, Blocklist, Web Push, and Telegram Bot Webhook.
+/// Builds the `Axum` router for Friends, Blocklist, Public Profiles, Web Push, and Telegram Bot Webhook.
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/v1/friends", get(list_friends))
@@ -39,7 +41,12 @@ pub fn router() -> Router<AppState> {
             "/api/v1/friends/{user_id}/accept",
             post(accept_friend_request),
         )
+        .route(
+            "/api/v1/friends/{user_id}/invite",
+            post(invite_friend_to_room),
+        )
         .route("/api/v1/friends/{user_id}", delete(remove_friendship))
+        .route("/api/v1/users/{user_id}", get(get_public_user_profile))
         .route(
             "/api/v1/users/{user_id}/block",
             post(block_user).delete(unblock_user),
@@ -49,6 +56,96 @@ pub fn router() -> Router<AppState> {
             post(subscribe_web_push).delete(unsubscribe_web_push),
         )
         .route("/api/v1/webhooks/telegram", post(telegram_bot_webhook))
+}
+
+/// Public profile response returned by `GET /api/v1/users/{username}`.
+#[derive(Debug, Clone, Serialize, FromRow)]
+pub struct PublicUserProfileDto {
+    pub id: Uuid,
+    pub username: String,
+    pub display_name: String,
+    pub avatar_url: Option<String>,
+    pub level: i32,
+    pub xp: i64,
+    pub daily_streak: i32,
+    pub created_at: DateTime<Utc>,
+    pub profile_json: Value,
+}
+
+/// `GET /api/v1/users/{username}` — returns public profile metadata for any non-banned user.
+pub async fn get_public_user_profile(
+    State(state): State<AppState>,
+    Path(username): Path<String>,
+) -> Result<Json<PublicUserProfileDto>, AppError> {
+    let trimmed = username.trim();
+    if trimmed.is_empty() {
+        return Err(AppError::not_found("User not found"));
+    }
+
+    let profile = sqlx::query_as::<_, PublicUserProfileDto>(
+        "SELECT id, username, display_name, avatar_url, level, xp, daily_streak, created_at, profile_json \
+         FROM users \
+         WHERE LOWER(username) = LOWER($1) \
+           AND is_banned = FALSE \
+           AND (banned_until IS NULL OR banned_until <= NOW()) \
+           AND anonymized_at IS NULL",
+    )
+    .bind(trimmed)
+    .fetch_optional(&state.pg)
+    .await
+    .map_err(|err| {
+        tracing::error!(error = %err, username = %trimmed, "failed to load public user profile");
+        AppError::internal("Failed to load user profile")
+    })?
+    .ok_or_else(|| AppError::not_found("User not found"))?;
+
+    Ok(Json(profile))
+}
+
+async fn insert_notification(
+    pg: &sqlx::PgPool,
+    user_id: Uuid,
+    kind: NotificationKind,
+    payload: Value,
+) {
+    if let Err(err) =
+        sqlx::query("INSERT INTO notifications (user_id, kind, payload_json) VALUES ($1, $2, $3)")
+            .bind(user_id)
+            .bind(kind)
+            .bind(payload)
+            .execute(pg)
+            .await
+    {
+        tracing::warn!(error = %err, %user_id, ?kind, "failed to insert social notification");
+    }
+}
+
+async fn notify_friend_accepted(
+    state: &AppState,
+    acceptor: &crate::core::models::UserRecord,
+    target_id: Uuid,
+) {
+    insert_notification(
+        &state.pg,
+        target_id,
+        NotificationKind::FriendRequest,
+        json!({
+            "event": "friend_accepted",
+            "from_user_id": acceptor.id,
+            "from_username": acceptor.username,
+            "from_display_name": acceptor.display_name,
+            "title": format!("{} accepted your friend request", acceptor.display_name),
+            "body": format!("@{}", acceptor.username),
+        }),
+    )
+    .await;
+    state
+        .event_bus
+        .publish(DomainEvent::FriendAccepted {
+            user_id: acceptor.id,
+            friend_id: target_id,
+        })
+        .await;
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -242,6 +339,9 @@ pub async fn send_friend_request(
                 .execute(&state.pg)
                 .await
                 .map_err(|_| AppError::internal("Failed to accept mutual friend request"))?;
+
+                notify_friend_accepted(&state, &me, target_id).await;
+
                 return Ok(Json(json!({ "status": "accepted", "user_id": target_id })));
             }
             FriendshipStatus::Pending => {
@@ -260,6 +360,21 @@ pub async fn send_friend_request(
     .execute(&state.pg)
     .await
     .map_err(|_| AppError::internal("Failed to create friend request"))?;
+
+    insert_notification(
+        &state.pg,
+        target_id,
+        NotificationKind::FriendRequest,
+        json!({
+            "event": "friend_request",
+            "from_user_id": me.id,
+            "from_username": me.username,
+            "from_display_name": me.display_name,
+            "title": format!("{} sent you a friend request", me.display_name),
+            "body": format!("@{}", me.username),
+        }),
+    )
+    .await;
 
     Ok(Json(json!({ "status": "pending", "user_id": target_id })))
 }
@@ -289,7 +404,73 @@ pub async fn accept_friend_request(
         return Err(AppError::not_found("Pending friend request not found"));
     }
 
+    notify_friend_accepted(&state, &me, target_id).await;
+
     Ok(Json(json!({ "status": "accepted", "user_id": target_id })))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct InviteFriendPayload {
+    pub room_code: String,
+    pub game_slug: String,
+}
+
+/// `POST /api/v1/friends/{friend_id}/invite` — sends a game room invite notification to an accepted friend.
+pub async fn invite_friend_to_room(
+    State(state): State<AppState>,
+    AuthUser(me): AuthUser,
+    Path(friend_id): Path<Uuid>,
+    Json(payload): Json<InviteFriendPayload>,
+) -> Result<Json<Value>, AppError> {
+    let room_code = payload.room_code.trim().to_ascii_uppercase();
+    let game_slug = payload.game_slug.trim();
+    if room_code.is_empty() || game_slug.is_empty() {
+        return Err(AppError::validation_failed(
+            "Both `room_code` and `game_slug` are required",
+        ));
+    }
+
+    let Some((user_a, user_b)) = canonical_friendship_pair(me.id, friend_id) else {
+        return Err(AppError::validation_failed(
+            "You cannot invite yourself to a room",
+        ));
+    };
+
+    let status = sqlx::query_scalar::<_, FriendshipStatus>(
+        "SELECT status FROM friendships WHERE user_a_id = $1 AND user_b_id = $2",
+    )
+    .bind(user_a)
+    .bind(user_b)
+    .fetch_optional(&state.pg)
+    .await
+    .map_err(|_| AppError::internal("Failed to check friendship status"))?;
+
+    if status != Some(FriendshipStatus::Accepted) {
+        return Err(AppError::forbidden(
+            "You can only invite accepted friends to a room",
+        ));
+    }
+
+    sqlx::query("INSERT INTO notifications (user_id, kind, payload_json) VALUES ($1, $2, $3)")
+        .bind(friend_id)
+        .bind(NotificationKind::Invite)
+        .bind(json!({
+            "room_code": room_code,
+            "game_slug": game_slug,
+            "inviter_id": me.id,
+            "inviter_username": me.username,
+            "inviter_display_name": me.display_name,
+            "title": format!("{} invited you to play {game_slug}", me.display_name),
+            "body": format!("Room code: {room_code}"),
+        }))
+        .execute(&state.pg)
+        .await
+        .map_err(|err| {
+            tracing::error!(error = %err, %friend_id, "failed to create room invite notification");
+            AppError::internal("Failed to send game invite")
+        })?;
+
+    Ok(Json(json!({ "ok": true })))
 }
 
 /// `DELETE /api/v1/friends/{user_id}` — removes an accepted friend or cancels/declines a request.
@@ -315,7 +496,8 @@ pub async fn remove_friendship(
     Ok(Json(json!({ "ok": true })))
 }
 
-/// `POST /api/v1/users/{user_id}/block` — blocks a user.
+/// `POST /api/v1/users/{user_id}/block` — blocks a user without letting a blocked user overwrite
+/// an existing block placed by the other party.
 pub async fn block_user(
     State(state): State<AppState>,
     AuthUser(me): AuthUser,
@@ -325,11 +507,12 @@ pub async fn block_user(
         return Err(AppError::validation_failed("You cannot block yourself"));
     };
 
-    sqlx::query(
+    let res = sqlx::query(
         "INSERT INTO friendships (user_a_id, user_b_id, status, requester_id, updated_at) \
          VALUES ($1, $2, 'blocked', $3, NOW()) \
          ON CONFLICT (user_a_id, user_b_id) DO UPDATE SET \
-           status = 'blocked', requester_id = $3, updated_at = NOW()",
+           status = 'blocked', requester_id = $3, updated_at = NOW() \
+         WHERE friendships.status <> 'blocked' OR friendships.requester_id = $3",
     )
     .bind(user_a)
     .bind(user_b)
@@ -337,6 +520,12 @@ pub async fn block_user(
     .execute(&state.pg)
     .await
     .map_err(|_| AppError::internal("Failed to block user"))?;
+
+    if res.rows_affected() == 0 {
+        return Err(AppError::forbidden(
+            "Cannot modify an existing block placed by the other user",
+        ));
+    }
 
     Ok(Json(json!({ "status": "blocked", "user_id": target_id })))
 }

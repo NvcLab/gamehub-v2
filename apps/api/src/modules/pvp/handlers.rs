@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use crate::core::auth::{AuthPrincipal, OptionalAuth};
 use crate::core::error::AppError;
 use crate::core::state::AppState;
-use crate::modules::pvp::engine::{MatchmakingJoinOutcome, RoomSummary};
+use crate::modules::pvp::engine::{MatchmakingJoinOutcome, MatchmakingStatusOutcome, RoomSummary};
 
 #[derive(Debug, Deserialize)]
 pub struct ListRoomsQuery {
@@ -116,6 +116,29 @@ pub async fn join_matchmaking(
         .join_matchmaking(session_key, &req.game_slug, &req.mode_id)
         .await?;
     Ok(Json(outcome))
+}
+
+/// `GET /api/v1/matchmaking/status` — polls Quick Match queue or returns a newly matched room code.
+pub async fn matchmaking_status(
+    State(state): State<AppState>,
+    OptionalAuth(principal): OptionalAuth,
+    Query(query): Query<LeaveMatchmakingQuery>,
+) -> Json<MatchmakingStatusOutcome> {
+    let session_key = match principal {
+        AuthPrincipal::User(user) => format!("u:{}", user.id),
+        AuthPrincipal::Guest { guest_id } => query
+            .guest_session_id
+            .as_deref()
+            .or(guest_id.as_deref())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map_or_else(String::new, |s| format!("g:{s}")),
+    };
+    if session_key.is_empty() {
+        return Json(MatchmakingStatusOutcome::Idle);
+    }
+    let outcome = state.pvp.rooms.matchmaking_status(&session_key).await;
+    Json(outcome)
 }
 
 /// `DELETE /api/v1/matchmaking/leave` — removes the caller from the Quick Match queue.

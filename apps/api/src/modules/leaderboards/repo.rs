@@ -7,6 +7,8 @@ use uuid::Uuid;
 
 use crate::core::error::AppError;
 use crate::core::models_runs::DeviceType;
+use crate::modules::catalog::ModeSortOrder;
+use crate::modules::leaderboards::dto::LeaderboardDeviceFilter;
 use crate::modules::leaderboards::store::LeaderboardFuture;
 
 const PG_UNDEFINED_TABLE_CODE: &str = "42P01";
@@ -19,6 +21,22 @@ pub struct LeaderboardUserProfile {
     pub display_name: String,
     pub avatar_url: Option<String>,
     pub level: i32,
+}
+
+/// Best verified run metadata attached to each solo leaderboard row (`run_id` & `device`).
+#[derive(Debug, Clone, PartialEq, Eq, FromRow)]
+pub struct LeaderboardRunMeta {
+    pub user_id: Uuid,
+    pub run_id: Uuid,
+    pub device_type: DeviceType,
+}
+
+/// Ranked `PvP` rating row fetched from `pvp_ratings` for rated multiplayer leaderboards.
+#[derive(Debug, Clone, PartialEq, FromRow)]
+pub struct PvpRatingRow {
+    pub user_id: Uuid,
+    pub rating: f64,
+    pub rating_rd: f64,
 }
 
 /// All-time best score row fetched during cold-start leaderboard warmup.
@@ -67,6 +85,26 @@ pub trait LeaderboardRepository: Send + Sync {
         since: DateTime<Utc>,
         until: DateTime<Utc>,
     ) -> LeaderboardFuture<'_, Vec<WarmupPeriodRow>>;
+
+    /// Batch-loads each user's best verified run (`run_id`, `device_type`) for
+    /// `(game_slug, mode_id, season_id)` so leaderboard rows can link directly to replays.
+    fn get_best_runs_for_users<'a>(
+        &'a self,
+        game_slug: &'a str,
+        mode_id: &'a str,
+        season_id: i32,
+        device: LeaderboardDeviceFilter,
+        sort_order: ModeSortOrder,
+        user_ids: &'a [Uuid],
+    ) -> LeaderboardFuture<'a, HashMap<Uuid, LeaderboardRunMeta>>;
+
+    /// Loads non-banned `pvp_ratings` rows ordered by descending rating for a `(game_slug, mode_id, season_id)`.
+    fn fetch_pvp_ratings<'a>(
+        &'a self,
+        game_slug: &'a str,
+        mode_id: &'a str,
+        season_id: i32,
+    ) -> LeaderboardFuture<'a, Vec<PvpRatingRow>>;
 }
 
 /// Production [`LeaderboardRepository`] backed by `PostgreSQL` 18 (runtime `sqlx` queries for
@@ -192,6 +230,114 @@ impl LeaderboardRepository for PgLeaderboardRepository {
             })
         })
     }
+
+    fn get_best_runs_for_users<'a>(
+        &'a self,
+        game_slug: &'a str,
+        mode_id: &'a str,
+        season_id: i32,
+        device: LeaderboardDeviceFilter,
+        sort_order: ModeSortOrder,
+        user_ids: &'a [Uuid],
+    ) -> LeaderboardFuture<'a, HashMap<Uuid, LeaderboardRunMeta>> {
+        let slug = game_slug.to_owned();
+        let mode = mode_id.to_owned();
+        let ids: Vec<Uuid> = user_ids.to_vec();
+        Box::pin(async move {
+            if ids.is_empty() {
+                return Ok(HashMap::new());
+            }
+
+            let device_filter: Option<DeviceType> = match device {
+                LeaderboardDeviceFilter::All => None,
+                LeaderboardDeviceFilter::Desktop => Some(DeviceType::Desktop),
+                LeaderboardDeviceFilter::Mobile => Some(DeviceType::Mobile),
+            };
+
+            let sql = match sort_order {
+                ModeSortOrder::Desc => {
+                    "SELECT DISTINCT ON (user_id) user_id, id AS run_id, device_type
+                     FROM game_runs
+                     WHERE user_id = ANY($1)
+                       AND game_slug = $2
+                       AND mode_id = $3
+                       AND season_id = $4
+                       AND anticheat_status = 'verified'
+                       AND ($5::device_type IS NULL OR device_type = $5)
+                     ORDER BY user_id, score DESC, (replay_blob IS NOT NULL) DESC, created_at DESC"
+                }
+                ModeSortOrder::Asc => {
+                    "SELECT DISTINCT ON (user_id) user_id, id AS run_id, device_type
+                     FROM game_runs
+                     WHERE user_id = ANY($1)
+                       AND game_slug = $2
+                       AND mode_id = $3
+                       AND season_id = $4
+                       AND anticheat_status = 'verified'
+                       AND ($5::device_type IS NULL OR device_type = $5)
+                     ORDER BY user_id, score ASC, (replay_blob IS NOT NULL) DESC, created_at DESC"
+                }
+            };
+
+            let rows = sqlx::query_as::<_, LeaderboardRunMeta>(sql)
+                .bind(&ids)
+                .bind(&slug)
+                .bind(&mode)
+                .bind(season_id)
+                .bind(device_filter)
+                .fetch_all(&self.pg)
+                .await
+                .map_err(|err| {
+                    tracing::error!(error = %err, "failed to query best runs for leaderboard");
+                    AppError::internal("Failed to load leaderboard run metadata")
+                })?;
+
+            Ok(rows.into_iter().map(|row| (row.user_id, row)).collect())
+        })
+    }
+
+    fn fetch_pvp_ratings<'a>(
+        &'a self,
+        game_slug: &'a str,
+        mode_id: &'a str,
+        season_id: i32,
+    ) -> LeaderboardFuture<'a, Vec<PvpRatingRow>> {
+        let slug = game_slug.to_owned();
+        let mode = mode_id.to_owned();
+        Box::pin(async move {
+            let result = sqlx::query_as::<_, PvpRatingRow>(
+                "SELECT r.user_id,
+                        r.rating,
+                        COALESCE((r.params_json->>'rd')::DOUBLE PRECISION, 350.0) AS rating_rd
+                 FROM pvp_ratings r
+                 INNER JOIN users u ON u.id = r.user_id
+                 WHERE r.game_slug = $1
+                   AND r.mode_id = $2
+                   AND r.season_id = $3
+                   AND u.leaderboard_banned = FALSE
+                 ORDER BY r.rating DESC, r.updated_at ASC",
+            )
+            .bind(&slug)
+            .bind(&mode)
+            .bind(season_id)
+            .fetch_all(&self.pg)
+            .await;
+
+            match result {
+                Ok(rows) => Ok(rows),
+                Err(sqlx::Error::Database(db_err))
+                    if db_err.code().as_deref() == Some(PG_UNDEFINED_TABLE_CODE) =>
+                {
+                    tracing::debug!("pvp_ratings table not yet migrated; returning empty ratings");
+                    Ok(Vec::new())
+                }
+                Err(err) => {
+                    tracing::error!(error = %err, "failed to query pvp_ratings for leaderboard");
+                    Err(AppError::internal("Failed to load PvP rating leaderboard"))
+                }
+            }
+        })
+    }
 }
 
 /// Deterministic in-memory [`LeaderboardRepository`] for router unit tests.
@@ -201,6 +347,8 @@ pub struct InMemoryLeaderboardRepository {
     friends: Mutex<HashMap<Uuid, Vec<Uuid>>>,
     all_time_rows: Mutex<Vec<WarmupAllTimeRow>>,
     period_rows: Mutex<Vec<WarmupPeriodRow>>,
+    best_runs: Mutex<HashMap<(String, String, i32, Uuid), LeaderboardRunMeta>>,
+    pvp_ratings: Mutex<HashMap<(String, String, i32), Vec<PvpRatingRow>>>,
 }
 
 impl InMemoryLeaderboardRepository {
@@ -237,6 +385,42 @@ impl InMemoryLeaderboardRepository {
             .period_rows
             .lock()
             .map_err(|_| AppError::internal("in-memory warmup lock poisoned"))? = period;
+        Ok(())
+    }
+
+    pub fn seed_best_run(
+        &self,
+        game_slug: &str,
+        mode_id: &str,
+        season_id: i32,
+        meta: LeaderboardRunMeta,
+    ) -> Result<(), AppError> {
+        self.best_runs
+            .lock()
+            .map_err(|_| AppError::internal("in-memory best_runs lock poisoned"))?
+            .insert(
+                (
+                    game_slug.to_owned(),
+                    mode_id.to_owned(),
+                    season_id,
+                    meta.user_id,
+                ),
+                meta,
+            );
+        Ok(())
+    }
+
+    pub fn set_pvp_ratings(
+        &self,
+        game_slug: &str,
+        mode_id: &str,
+        season_id: i32,
+        rows: Vec<PvpRatingRow>,
+    ) -> Result<(), AppError> {
+        self.pvp_ratings
+            .lock()
+            .map_err(|_| AppError::internal("in-memory pvp_ratings lock poisoned"))?
+            .insert((game_slug.to_owned(), mode_id.to_owned(), season_id), rows);
         Ok(())
     }
 }
@@ -293,6 +477,62 @@ impl LeaderboardRepository for InMemoryLeaderboardRepository {
                 .lock()
                 .map_err(|_| AppError::internal("in-memory warmup lock poisoned"))?;
             Ok(guard.clone())
+        })
+    }
+
+    fn get_best_runs_for_users<'a>(
+        &'a self,
+        game_slug: &'a str,
+        mode_id: &'a str,
+        season_id: i32,
+        device: LeaderboardDeviceFilter,
+        _sort_order: ModeSortOrder,
+        user_ids: &'a [Uuid],
+    ) -> LeaderboardFuture<'a, HashMap<Uuid, LeaderboardRunMeta>> {
+        let slug = game_slug.to_owned();
+        let mode = mode_id.to_owned();
+        let ids: Vec<Uuid> = user_ids.to_vec();
+        Box::pin(async move {
+            let guard = self
+                .best_runs
+                .lock()
+                .map_err(|_| AppError::internal("in-memory best_runs lock poisoned"))?;
+            let mut out = HashMap::new();
+            for uid in ids {
+                if let Some(meta) = guard.get(&(slug.clone(), mode.clone(), season_id, uid)) {
+                    let matches_device = match device {
+                        LeaderboardDeviceFilter::All => true,
+                        LeaderboardDeviceFilter::Desktop => meta.device_type == DeviceType::Desktop,
+                        LeaderboardDeviceFilter::Mobile => meta.device_type == DeviceType::Mobile,
+                    };
+                    if matches_device {
+                        out.insert(uid, meta.clone());
+                    }
+                }
+            }
+            Ok(out)
+        })
+    }
+
+    fn fetch_pvp_ratings<'a>(
+        &'a self,
+        game_slug: &'a str,
+        mode_id: &'a str,
+        season_id: i32,
+    ) -> LeaderboardFuture<'a, Vec<PvpRatingRow>> {
+        let slug = game_slug.to_owned();
+        let mode = mode_id.to_owned();
+        Box::pin(async move {
+            let guard = self
+                .pvp_ratings
+                .lock()
+                .map_err(|_| AppError::internal("in-memory pvp_ratings lock poisoned"))?;
+            let mut rows = guard
+                .get(&(slug, mode, season_id))
+                .cloned()
+                .unwrap_or_default();
+            rows.sort_by(|a, b| b.rating.total_cmp(&a.rating));
+            Ok(rows)
         })
     }
 }

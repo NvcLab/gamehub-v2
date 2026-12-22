@@ -38,6 +38,10 @@ pub fn router() -> Router<AppState> {
         .route("/api/v1/rooms/{code}", get(handlers::get_room_by_code))
         .route("/api/v1/matchmaking/join", post(handlers::join_matchmaking))
         .route(
+            "/api/v1/matchmaking/status",
+            get(handlers::matchmaking_status),
+        )
+        .route(
             "/api/v1/matchmaking/leave",
             delete(handlers::leave_matchmaking),
         )

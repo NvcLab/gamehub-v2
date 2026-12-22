@@ -1552,3 +1552,80 @@ async fn live_valkey_zset_gt_lt_warmup_after_flushall_and_pg_saves_conflict()
     valkey.quit().await?;
     Ok(())
 }
+
+#[tokio::test]
+async fn leaderboard_enriches_run_id_device_and_supports_pvp_ratings() -> Result<(), Box<dyn Error>>
+{
+    let harness = build_harness()?;
+    let alice = seed_user(&harness, "tok-alice", "alice", false)?;
+    let bob = seed_user(&harness, "tok-bob", "bob", false)?;
+
+    // 1. Solo leaderboard enriches entries with `run_id` and `device`.
+    let sub_a =
+        start_and_submit_run(&harness.router, "tok-alice", "marathon", "desktop", 2400).await?;
+    harness.lb_repo.seed_best_run(
+        "tetris",
+        "marathon",
+        1,
+        gamehub_api::modules::leaderboards::LeaderboardRunMeta {
+            user_id: alice.id,
+            run_id: sub_a.run_id,
+            device_type: DeviceType::Desktop,
+        },
+    )?;
+
+    let (status, _, bytes) = send_json(
+        &harness.router,
+        Method::GET,
+        "/api/v1/leaderboards/tetris/marathon?device=all&period=all_time&scope=all",
+        Some("tok-alice"),
+        None,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::OK);
+    let board: LeaderboardResponse = serde_json::from_slice(&bytes)?;
+    assert_eq!(board.entries.len(), 1);
+    assert_eq!(board.entries[0].run_id, Some(sub_a.run_id));
+    assert_eq!(board.entries[0].device.as_deref(), Some("desktop"));
+
+    // 2. PvP rating fallback populates `rating` and `rating_rd` when solo ZSET is empty.
+    harness.lb_repo.set_pvp_ratings(
+        "tetris",
+        "sprint",
+        1,
+        vec![
+            gamehub_api::modules::leaderboards::PvpRatingRow {
+                user_id: bob.id,
+                rating: 1624.5,
+                rating_rd: 140.0,
+            },
+            gamehub_api::modules::leaderboards::PvpRatingRow {
+                user_id: alice.id,
+                rating: 1510.2,
+                rating_rd: 220.0,
+            },
+        ],
+    )?;
+
+    let (status, _, pvp_bytes) = send_json(
+        &harness.router,
+        Method::GET,
+        "/api/v1/leaderboards/tetris/sprint?device=all&period=all_time&scope=all",
+        Some("tok-alice"),
+        None,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::OK);
+    let pvp_board: LeaderboardResponse = serde_json::from_slice(&pvp_bytes)?;
+    assert_eq!(pvp_board.total_players, 2);
+    assert_eq!(pvp_board.entries.len(), 2);
+    assert_eq!(pvp_board.entries[0].user_id, bob.id);
+    assert_eq!(pvp_board.entries[0].rating, Some(1624.5));
+    assert_eq!(pvp_board.entries[0].rating_rd, Some(140.0));
+    assert_eq!(pvp_board.entries[1].user_id, alice.id);
+    assert_eq!(pvp_board.entries[1].rating, Some(1510.2));
+    assert_eq!(pvp_board.entries[1].rating_rd, Some(220.0));
+    assert_eq!(pvp_board.me.as_ref().map(|m| m.rank), Some(2));
+
+    Ok(())
+}

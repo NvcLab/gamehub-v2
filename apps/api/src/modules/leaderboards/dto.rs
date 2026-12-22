@@ -129,7 +129,7 @@ pub struct LeaderboardQuery {
 }
 
 /// A single ranked row returned by `GET /api/v1/leaderboards/{slug}/{mode}`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 pub struct LeaderboardEntryDto {
     /// Exact 1-based rank on the leaderboard (`#1` is the best score).
     pub rank: u64,
@@ -141,6 +141,14 @@ pub struct LeaderboardEntryDto {
     pub level: i32,
     pub score: i64,
     pub is_me: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub run_id: Option<Uuid>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub device: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rating: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rating_rd: Option<f64>,
 }
 
 /// Authenticated caller's exact standing on the requested leaderboard.
@@ -153,7 +161,7 @@ pub struct LeaderboardMeDto {
 }
 
 /// Response payload for `GET /api/v1/leaderboards/{slug}/{mode}`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 pub struct LeaderboardResponse {
     pub game_slug: String,
     pub mode_id: String,

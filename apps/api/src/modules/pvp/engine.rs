@@ -14,6 +14,7 @@ use tokio::sync::{Mutex, RwLock, broadcast};
 use uuid::Uuid;
 
 use crate::core::error::AppError;
+use crate::core::events::{DomainEvent, DomainEventBus};
 use crate::core::models_pvp::RatingStrategy;
 use crate::modules::pvp::rating::{
     DEFAULT_RATING_RD, DEFAULT_RATING_VOLATILITY, RatingParticipant, compute_ratings,
@@ -21,6 +22,13 @@ use crate::modules::pvp::rating::{
 
 /// Unambiguous 32-character alphabet for 6-character room invite codes.
 const ROOM_CODE_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+/// Grace period an empty room stays alive after the last participant disconnects, allowing
+/// page refreshes and transient network drops to reclaim their seat cleanly.
+pub const ROOM_EMPTY_GRACE_PERIOD: Duration = Duration::from_secs(20);
+
+/// TTL for matched room assignments waiting to be polled via `GET /api/v1/matchmaking/status`.
+const MATCHED_ROOM_TTL: Duration = Duration::from_secs(120);
 
 /// Maximum chat message length in characters.
 pub const MAX_CHAT_MESSAGE_CHARS: usize = 240;
@@ -49,6 +57,8 @@ pub struct RoomParticipant {
     pub display_name: String,
     pub ready: bool,
     pub connected: bool,
+    #[serde(skip)]
+    pub disconnected_at: Option<Instant>,
 }
 
 /// Moderated room chat message broadcast to participants.
@@ -228,11 +238,17 @@ pub struct RoomInstance {
     pub last_chat_at: HashMap<Uuid, Instant>,
     pub created_at: DateTime<Utc>,
     pub started_at: Option<DateTime<Utc>>,
+    pub empty_since: Option<Instant>,
+    pub winner_override: Option<u8>,
     pub handler: Box<dyn RoomHandler>,
     pub tx: broadcast::Sender<RoomBroadcast>,
 }
 
 impl RoomInstance {
+    /// Returns the authoritative winner seat, honoring explicit forfeits/disconnect claims.
+    pub fn effective_winner_seat(&self) -> Option<u8> {
+        self.winner_override.or_else(|| self.handler.winner_seat())
+    }
     pub fn summary(&self) -> RoomSummary {
         let host_name = self
             .seats
@@ -276,6 +292,7 @@ impl RoomInstance {
                 "phase": self.phase,
                 "max_players": self.handler.max_players(),
                 "your_seat": viewer_seat,
+                "winner_seat": self.effective_winner_seat(),
                 "seats": self.seats,
                 "spectator_count": self.spectators.len(),
                 "rematch_votes": self.rematch_votes.iter().copied().collect::<Vec<_>>(),
@@ -296,11 +313,20 @@ struct QueueTicket {
 }
 
 /// Outcome of `POST /api/v1/matchmaking/join`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum MatchmakingJoinOutcome {
     Matched { room_code: String },
     Queued { position: usize },
+}
+
+/// Outcome of `GET /api/v1/matchmaking/status`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum MatchmakingStatusOutcome {
+    Matched { room_code: String },
+    Queued { position: usize },
+    Idle,
 }
 
 /// Central room registry and quick-match coordinator.
@@ -308,6 +334,7 @@ pub struct RoomManager {
     pg: PgPool,
     rooms: RwLock<HashMap<String, Arc<Mutex<RoomInstance>>>>,
     queue: Mutex<Vec<QueueTicket>>,
+    matched_rooms: Mutex<HashMap<String, (String, Instant)>>,
 }
 
 impl RoomManager {
@@ -316,6 +343,7 @@ impl RoomManager {
             pg,
             rooms: RwLock::new(HashMap::new()),
             queue: Mutex::new(Vec::new()),
+            matched_rooms: Mutex::new(HashMap::new()),
         }
     }
 
@@ -327,6 +355,7 @@ impl RoomManager {
         is_public: bool,
         is_ranked: bool,
     ) -> Result<RoomSummary, AppError> {
+        self.sweep_stale_rooms().await;
         let handler = build_room_handler(game_slug, mode_id)?;
         let code = self.allocate_room_code().await?;
         let (tx, _) = broadcast::channel(64);
@@ -342,6 +371,8 @@ impl RoomManager {
             last_chat_at: HashMap::new(),
             created_at: Utc::now(),
             started_at: None,
+            empty_since: None,
+            winner_override: None,
             handler,
             tx,
         };
@@ -355,6 +386,7 @@ impl RoomManager {
 
     /// Fetches a room handle by its 6-character code (case-insensitive).
     pub async fn get_room(&self, code: &str) -> Option<Arc<Mutex<RoomInstance>>> {
+        self.sweep_stale_rooms().await;
         let normalized = code.trim().to_ascii_uppercase();
         self.rooms.read().await.get(&normalized).cloned()
     }
@@ -365,6 +397,7 @@ impl RoomManager {
         game_slug: Option<&str>,
         mode_id: Option<&str>,
     ) -> Vec<RoomSummary> {
+        self.sweep_stale_rooms().await;
         let handles: Vec<Arc<Mutex<RoomInstance>>> =
             self.rooms.read().await.values().cloned().collect();
         let mut out = Vec::new();
@@ -407,9 +440,16 @@ impl RoomManager {
         if let Some(pos) = queue.iter().position(|t| {
             t.game_slug == game_slug && t.mode_id == mode_id && t.session_key != session_key
         }) {
-            let _matched_opponent = queue.remove(pos);
+            let matched_opponent = queue.remove(pos);
             drop(queue);
             let room = self.create_room(game_slug, mode_id, false, true).await?;
+            let mut matched = self.matched_rooms.lock().await;
+            matched.retain(|_, (_, created_at)| created_at.elapsed() < MATCHED_ROOM_TTL);
+            matched.insert(
+                matched_opponent.session_key,
+                (room.code.clone(), Instant::now()),
+            );
+            drop(matched);
             return Ok(MatchmakingJoinOutcome::Matched {
                 room_code: room.code,
             });
@@ -433,21 +473,43 @@ impl RoomManager {
         Ok(MatchmakingJoinOutcome::Queued { position })
     }
 
-    /// Removes a player from the Quick Match queue.
+    /// Polls Quick Match status for `session_key`, consuming a pending matched room assignment.
+    pub async fn matchmaking_status(&self, session_key: &str) -> MatchmakingStatusOutcome {
+        {
+            let mut matched = self.matched_rooms.lock().await;
+            matched.retain(|_, (_, created_at)| created_at.elapsed() < MATCHED_ROOM_TTL);
+            if let Some((room_code, _)) = matched.remove(session_key) {
+                return MatchmakingStatusOutcome::Matched { room_code };
+            }
+        }
+
+        let mut queue = self.queue.lock().await;
+        queue.retain(|t| t.enqueued_at.elapsed() < MATCHED_ROOM_TTL);
+        if let Some(pos) = queue.iter().position(|t| t.session_key == session_key) {
+            return MatchmakingStatusOutcome::Queued { position: pos + 1 };
+        }
+
+        MatchmakingStatusOutcome::Idle
+    }
+
+    /// Removes a player from the Quick Match queue and any unconsumed matched assignment.
     pub async fn leave_matchmaking(&self, session_key: &str) {
         let mut queue = self.queue.lock().await;
         queue.retain(|t| t.session_key != session_key);
+        drop(queue);
+        self.matched_rooms.lock().await.remove(session_key);
     }
 
-    /// Persists a finished `PvP` match and updates `Glicko-2` ratings for authenticated seats.
+    /// Persists a finished `PvP` match, updates `Glicko-2` ratings for authenticated seats,
+    /// and emits [`DomainEvent::MatchFinished`] on the event bus.
     #[allow(clippy::too_many_lines)]
-    pub async fn persist_finished_match(&self, room: &RoomInstance) {
+    pub async fn persist_finished_match(&self, room: &RoomInstance, event_bus: &DomainEventBus) {
         let Some(started_at) = room.started_at else {
             return;
         };
         let finished_at = Utc::now();
         let match_id = Uuid::now_v7();
-        let winner_seat = room.handler.winner_seat().map(i16::from);
+        let winner_seat = room.effective_winner_seat().map(i16::from);
 
         let insert_match = sqlx::query(
             "INSERT INTO pvp_matches \
@@ -604,20 +666,71 @@ impl RoomManager {
                 tracing::warn!(error = %err, match_id = %match_id, "failed to insert match_participants");
             }
         }
+
+        let participant_user_ids: Vec<Uuid> = room.seats.iter().filter_map(|s| s.user_id).collect();
+        let winner_user_id = room.effective_winner_seat().and_then(|w| {
+            room.seats
+                .iter()
+                .find(|s| s.seat == w)
+                .and_then(|s| s.user_id)
+        });
+        event_bus
+            .publish(DomainEvent::MatchFinished {
+                match_id,
+                game_slug: room.handler.game_slug().to_owned(),
+                mode_id: room.handler.mode_id(),
+                season_id: 1,
+                is_ranked: room.is_ranked,
+                participant_user_ids,
+                winner_user_id,
+            })
+            .await;
     }
 
-    /// Removes a room if all seats and spectators have disconnected.
+    /// Marks an empty room with `empty_since` for the 20-second grace period instead of deleting
+    /// it immediately, and sweeps any previously expired empty rooms.
     pub async fn cleanup_if_empty(&self, code: &str) {
         let maybe_room = self.rooms.read().await.get(code).cloned();
-        let Some(room_arc) = maybe_room else {
-            return;
-        };
-        let is_empty = {
+        if let Some(room_arc) = maybe_room {
+            let mut guard = room_arc.lock().await;
+            let is_empty = guard.seats.iter().all(|s| !s.connected) && guard.spectators.is_empty();
+            if is_empty {
+                guard.empty_since.get_or_insert_with(Instant::now);
+            } else {
+                guard.empty_since = None;
+            }
+        }
+        self.sweep_stale_rooms().await;
+    }
+
+    /// Lazily removes rooms that have remained empty past [`ROOM_EMPTY_GRACE_PERIOD`].
+    pub async fn sweep_stale_rooms(&self) {
+        let snapshot: Vec<(String, Arc<Mutex<RoomInstance>>)> = self
+            .rooms
+            .read()
+            .await
+            .iter()
+            .map(|(code, room)| (code.clone(), Arc::clone(room)))
+            .collect();
+
+        let mut expired_codes = Vec::new();
+        for (code, room_arc) in snapshot {
             let guard = room_arc.lock().await;
-            guard.seats.iter().all(|s| !s.connected) && guard.spectators.is_empty()
-        };
-        if is_empty {
-            self.rooms.write().await.remove(code);
+            let is_empty = guard.seats.iter().all(|s| !s.connected) && guard.spectators.is_empty();
+            if is_empty
+                && guard
+                    .empty_since
+                    .is_some_and(|since| since.elapsed() >= ROOM_EMPTY_GRACE_PERIOD)
+            {
+                expired_codes.push(code);
+            }
+        }
+
+        if !expired_codes.is_empty() {
+            let mut rooms = self.rooms.write().await;
+            for code in expired_codes {
+                rooms.remove(&code);
+            }
         }
     }
 
@@ -719,5 +832,76 @@ mod tests {
             assert_eq!(c.len(), 6);
             assert!(c.bytes().all(|b| ROOM_CODE_ALPHABET.contains(&b)));
         }
+    }
+
+    #[tokio::test]
+    async fn matchmaking_status_delivers_and_consumes_matched_room_for_player_one()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let pg = sqlx::postgres::PgPoolOptions::new()
+            .connect_lazy("postgres://localhost/gamehub_test")?;
+        let manager = RoomManager::new(pg);
+
+        assert_eq!(
+            manager.matchmaking_status("g:p1").await,
+            MatchmakingStatusOutcome::Idle
+        );
+
+        let p1_join = manager
+            .join_matchmaking("g:p1".to_owned(), "tic-tac-toe", "classic_3x3")
+            .await?;
+        assert_eq!(p1_join, MatchmakingJoinOutcome::Queued { position: 1 });
+        assert_eq!(
+            manager.matchmaking_status("g:p1").await,
+            MatchmakingStatusOutcome::Queued { position: 1 }
+        );
+
+        let p2_join = manager
+            .join_matchmaking("g:p2".to_owned(), "tic-tac-toe", "classic_3x3")
+            .await?;
+        let MatchmakingJoinOutcome::Matched { room_code } = p2_join else {
+            return Err("expected player 2 to match immediately".into());
+        };
+
+        assert_eq!(
+            manager.matchmaking_status("g:p1").await,
+            MatchmakingStatusOutcome::Matched {
+                room_code: room_code.clone()
+            }
+        );
+        // Consumed on first poll -> subsequent poll returns Idle.
+        assert_eq!(
+            manager.matchmaking_status("g:p1").await,
+            MatchmakingStatusOutcome::Idle
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn empty_room_survives_grace_period_and_is_swept_after_expiry()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let pg = sqlx::postgres::PgPoolOptions::new()
+            .connect_lazy("postgres://localhost/gamehub_test")?;
+        let manager = RoomManager::new(pg);
+
+        let summary = manager
+            .create_room("tic-tac-toe", "classic_3x3", true, true)
+            .await?;
+        manager.cleanup_if_empty(&summary.code).await;
+
+        // Room must remain alive within the 20s grace period.
+        let room_arc = manager
+            .get_room(&summary.code)
+            .await
+            .ok_or("expected room to survive grace period")?;
+
+        // Backdate `empty_since` beyond the grace period and verify lazy sweep removes it.
+        {
+            let mut guard = room_arc.lock().await;
+            guard.empty_since =
+                Instant::now().checked_sub(ROOM_EMPTY_GRACE_PERIOD + Duration::from_secs(1));
+        }
+
+        assert!(manager.get_room(&summary.code).await.is_none());
+        Ok(())
     }
 }

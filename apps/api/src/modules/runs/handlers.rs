@@ -23,6 +23,7 @@ use crate::modules::achievements::{
 };
 use crate::modules::anticheat::{
     AnticheatStrategy, MAX_DECODED_REPLAY_BYTES, ValidationInput, compress_zstd,
+    decompress_zstd_bounded,
 };
 use crate::modules::catalog::GameCatalogDetail;
 use crate::modules::leaderboards::RecordScoreParams;
@@ -611,8 +612,10 @@ pub async fn get_run(
     Ok(Json(RunDetailResponse::from(found.run)))
 }
 
-/// Streams raw compressed `zstd` replay bytes (`application/octet-stream`) for a run.
+/// Streams decompressed raw replay bytes (`application/octet-stream`) for a run.
 ///
+/// Stored blobs are normalized to `zstd` and decompressed with a strict 128 KiB cap before
+/// streaming. Legacy or pre-decoded `"GHR1"` blobs are returned as-is.
 /// Other users' Daily Challenge replays are hidden until `00:00 UTC` of the following day.
 #[utoipa::path(
     get,
@@ -622,7 +625,7 @@ pub async fn get_run(
         ("run_id" = Uuid, Path, description = "Unique run identifier (UUIDv7)")
     ),
     responses(
-        (status = 200, description = "Compressed zstd replay payload", content_type = "application/octet-stream"),
+        (status = 200, description = "Decompressed raw GHR1 replay payload", content_type = "application/octet-stream"),
         (status = 403, description = "Daily replay is hidden until 00:00 UTC the next day", body = ErrorEnvelope),
         (status = 404, description = "Run or replay not found", body = ErrorEnvelope),
     )
@@ -669,7 +672,13 @@ pub async fn get_run_replay(
         .replay_blob
         .ok_or_else(|| AppError::not_found("Replay blob is not available for this run"))?;
 
-    let mut response = (StatusCode::OK, blob).into_response();
+    let raw_replay = if blob.starts_with(GHR1_MAGIC) {
+        blob
+    } else {
+        decompress_zstd_bounded(&blob, MAX_DECODED_REPLAY_BYTES)?
+    };
+
+    let mut response = (StatusCode::OK, raw_replay).into_response();
     response.headers_mut().insert(
         CONTENT_TYPE,
         HeaderValue::from_static("application/octet-stream"),
