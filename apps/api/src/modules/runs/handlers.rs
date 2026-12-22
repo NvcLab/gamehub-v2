@@ -17,6 +17,10 @@ use crate::core::events::DomainEvent;
 use crate::core::models::UserRole;
 use crate::core::models_runs::{AnticheatStatus, MAX_REPLAY_BLOB_BYTES};
 use crate::core::state::AppState;
+use crate::modules::achievements::{
+    AchievementEvaluationSummary, RunAchievementInput, UnlockedAchievementDto,
+    evaluate_run_achievements_for_state,
+};
 use crate::modules::anticheat::{AnticheatStrategy, ValidationInput};
 use crate::modules::catalog::GameCatalogDetail;
 use crate::modules::leaderboards::RecordScoreParams;
@@ -293,6 +297,7 @@ pub async fn submit_run(
         new_unlocks: progression_summary.new_unlocks,
         daily_streak: progression_summary.daily_streak,
         freeze_consumed: progression_summary.freeze_consumed,
+        unlocked_achievements: progression_summary.unlocked_achievements,
     }))
 }
 
@@ -304,6 +309,7 @@ struct RunProgressionSummary {
     new_unlocks: Vec<String>,
     daily_streak: Option<i32>,
     freeze_consumed: Option<bool>,
+    unlocked_achievements: Vec<UnlockedAchievementDto>,
 }
 
 async fn apply_verified_run_progression(
@@ -354,6 +360,16 @@ async fn apply_verified_run_progression(
     )
     .await?;
 
+    let ach_summary = evaluate_run_achievements_best_effort(
+        state,
+        persisted,
+        user.leaderboard_banned,
+        is_new_best,
+        streak_days,
+        (xp_outcome.xp_gained > 0).then_some(xp_outcome.new_eternal_xp),
+    )
+    .await;
+
     state
         .event_bus
         .publish(DomainEvent::RunVerified {
@@ -371,23 +387,71 @@ async fn apply_verified_run_progression(
         })
         .await;
 
-    let (eternal_level, seasonal_level) = if xp_outcome.xp_gained > 0 {
-        (
-            Some(xp_outcome.new_eternal_level),
-            Some(xp_outcome.new_seasonal_level),
-        )
-    } else {
-        (None, None)
-    };
+    let total_xp_gained = xp_outcome
+        .xp_gained
+        .saturating_add(ach_summary.total_xp_awarded);
+    let eternal_level = ach_summary
+        .new_eternal_level
+        .or_else(|| (xp_outcome.xp_gained > 0).then_some(xp_outcome.new_eternal_level));
+    let seasonal_level = ach_summary
+        .new_seasonal_level
+        .or_else(|| (xp_outcome.xp_gained > 0).then_some(xp_outcome.new_seasonal_level));
+    let mut new_unlocks = xp_outcome.new_unlocks;
+    new_unlocks.extend(ach_summary.new_unlocks);
 
     Ok(RunProgressionSummary {
-        xp_gained: xp_outcome.xp_gained,
+        xp_gained: total_xp_gained,
         eternal_level,
         seasonal_level,
-        new_unlocks: xp_outcome.new_unlocks,
+        new_unlocks,
         daily_streak,
         freeze_consumed,
+        unlocked_achievements: ach_summary.unlocked,
     })
+}
+
+async fn evaluate_run_achievements_best_effort(
+    state: &AppState,
+    persisted: &crate::core::models_runs::GameRunRecord,
+    leaderboard_banned: bool,
+    is_new_best: bool,
+    streak_days: i32,
+    override_total_xp: Option<i64>,
+) -> AchievementEvaluationSummary {
+    match evaluate_run_achievements_for_state(
+        state,
+        RunAchievementInput {
+            run_id: persisted.id,
+            user_id: persisted.user_id,
+            game_slug: persisted.game_slug.clone(),
+            mode_id: persisted.mode_id.clone(),
+            season_id: persisted.season_id,
+            score: persisted.score,
+            duration_ms: persisted.duration_ms,
+            is_daily: persisted.is_daily,
+            daily_date: persisted.daily_date,
+            is_new_best,
+            metadata: persisted.metadata_json.clone(),
+            occurred_at: persisted.created_at,
+            leaderboard_banned,
+            override_total_runs: None,
+            override_total_xp,
+            override_daily_streak: Some(streak_days),
+        },
+    )
+    .await
+    {
+        Ok(summary) => summary,
+        Err(err) => {
+            tracing::warn!(
+                error = %err,
+                run_id = %persisted.id,
+                user_id = %persisted.user_id,
+                "achievement evaluation failed during run submission; continuing"
+            );
+            AchievementEvaluationSummary::default()
+        }
+    }
 }
 
 async fn verify_submitted_run(

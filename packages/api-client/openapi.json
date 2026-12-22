@@ -13,6 +13,48 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/v1/achievements": {
+      "get": {
+        "tags": [
+          "achievements"
+        ],
+        "summary": "Lists all active platform and game achievements with global rarity `%` (10m `Valkey` cache)\nand caller progress. Secret achievements remain strictly masked until unlocked by the caller.",
+        "operationId": "list_achievements",
+        "parameters": [
+          {
+            "name": "game_slug",
+            "in": "query",
+            "description": "Optional game slug filter (`snake`, `2048`, etc.). Omit to return all platform and game achievements.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Achievements catalog with rarity and optional caller progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AchievementsListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid query parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/telegram-miniapp": {
       "post": {
         "tags": [
@@ -892,6 +934,140 @@
         }
       }
     },
+    "/api/v1/notifications": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Lists the authenticated user's in-app notifications (newest first) along with the unread count.",
+        "operationId": "list_notifications",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximum number of notifications to return (`1..=100`, default `50`).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "unread_only",
+            "in": "query",
+            "description": "When `true`, returns only unread notifications (`read_at IS NULL`).",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "User notifications and unread count",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account is banned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid query parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/read": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Marks specified notification IDs or all unread notifications for the authenticated user as read.",
+        "operationId": "mark_notifications_read",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkNotificationsReadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Notifications marked as read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarkNotificationsReadResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account is banned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Neither `all: true` nor a non-empty `ids` list was provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/runs/start": {
       "post": {
         "tags": [
@@ -1211,6 +1387,175 @@
   },
   "components": {
     "schemas": {
+      "AchievementItemDto": {
+        "type": "object",
+        "description": "Public or caller-enriched achievement catalog entry returned by `GET /api/v1/achievements`.",
+        "required": [
+          "id",
+          "kind",
+          "icon",
+          "xp_reward",
+          "is_secret",
+          "is_hidden",
+          "locales",
+          "rarity_percent",
+          "unlocked",
+          "tier_unlocked",
+          "progress_value"
+        ],
+        "properties": {
+          "game_slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "is_hidden": {
+            "type": "boolean",
+            "description": "`true` when `kind == \"secret\"` and the caller has not unlocked this achievement yet."
+          },
+          "is_secret": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AchievementKind"
+          },
+          "locales": {
+            "$ref": "#/components/schemas/AchievementLocalesDto"
+          },
+          "progress_value": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rarity_percent": {
+            "type": "number",
+            "format": "double",
+            "description": "Percentage (`0.0..=100.0`) of active players who have unlocked this achievement."
+          },
+          "rule": {
+            "description": "Declarative unlock rule; strictly omitted when `is_hidden == true`."
+          },
+          "tier_unlocked": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AchievementTierDto"
+            }
+          },
+          "unlocked": {
+            "type": "boolean"
+          },
+          "unlocked_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "xp_reward": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "AchievementKind": {
+        "type": "string",
+        "description": "Achievement progression style stored as the `PostgreSQL` `achievement_kind` enum.",
+        "enum": [
+          "one_shot",
+          "tiered",
+          "secret"
+        ]
+      },
+      "AchievementLocaleDto": {
+        "type": "object",
+        "description": "Localized title and description for one language.",
+        "required": [
+          "title",
+          "description"
+        ],
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "AchievementLocalesDto": {
+        "type": "object",
+        "description": "Bilingual EN/RU strings for an achievement.",
+        "required": [
+          "en",
+          "ru"
+        ],
+        "properties": {
+          "en": {
+            "$ref": "#/components/schemas/AchievementLocaleDto"
+          },
+          "ru": {
+            "$ref": "#/components/schemas/AchievementLocaleDto"
+          }
+        }
+      },
+      "AchievementTierDto": {
+        "type": "object",
+        "description": "Tier target and reward metadata exposed for `tiered` achievements.",
+        "required": [
+          "tier",
+          "target",
+          "xp_reward"
+        ],
+        "properties": {
+          "target": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tier": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "xp_reward": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "AchievementsListResponse": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/achievements`.",
+        "required": [
+          "items",
+          "total",
+          "unlocked_count"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AchievementItemDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unlocked_count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
       "AnticheatStatus": {
         "type": "string",
         "description": "Server-side anti-cheat verdict stored as the `PostgreSQL` `anticheat_status` enum.",
@@ -1990,6 +2335,46 @@
           }
         }
       },
+      "MarkNotificationsReadRequest": {
+        "type": "object",
+        "description": "Request body for `POST /api/v1/notifications/read`.",
+        "properties": {
+          "all": {
+            "type": "boolean",
+            "description": "When `true`, marks all unread notifications for the caller as read."
+          },
+          "ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Explicit notification UUIDs to mark as read."
+          }
+        }
+      },
+      "MarkNotificationsReadResponse": {
+        "type": "object",
+        "description": "Response body for `POST /api/v1/notifications/read`.",
+        "required": [
+          "marked_read",
+          "unread_count"
+        ],
+        "properties": {
+          "marked_read": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "unread_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "MeResponse": {
         "type": "object",
         "description": "Response payload returned by `GET /api/v1/me` and `PATCH /api/v1/me/profile`.",
@@ -2073,6 +2458,68 @@
           "asc",
           "desc"
         ]
+      },
+      "NotificationItemDto": {
+        "type": "object",
+        "description": "Single notification row returned by `GET /api/v1/notifications`.",
+        "required": [
+          "id",
+          "kind",
+          "payload",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NotificationKind"
+          },
+          "payload": {},
+          "read_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "NotificationKind": {
+        "type": "string",
+        "description": "Notification category stored as the `PostgreSQL` `notification_kind` enum.",
+        "enum": [
+          "invite",
+          "friend_request",
+          "achievement",
+          "challenge",
+          "announcement"
+        ]
+      },
+      "NotificationsListResponse": {
+        "type": "object",
+        "description": "Response payload for `GET /api/v1/notifications`.",
+        "required": [
+          "items",
+          "unread_count"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationItemDto"
+            }
+          },
+          "unread_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       },
       "PlaytimeResponse": {
         "type": "object",
@@ -2571,6 +3018,12 @@
             "format": "int64",
             "minimum": 0
           },
+          "unlocked_achievements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnlockedAchievementDto"
+            }
+          },
           "xp_gained": {
             "type": "integer",
             "format": "int64"
@@ -2617,6 +3070,38 @@
           "user": {
             "$ref": "#/components/schemas/MeResponse",
             "description": "Authenticated user projection."
+          }
+        }
+      },
+      "UnlockedAchievementDto": {
+        "type": "object",
+        "description": "Summary of an achievement newly unlocked or tiered up during a verified run.",
+        "required": [
+          "achievement_id",
+          "tier",
+          "xp_reward",
+          "icon"
+        ],
+        "properties": {
+          "achievement_id": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "tier": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unlock_item_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "xp_reward": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -2679,6 +3164,14 @@
     {
       "name": "saves",
       "description": "Cloud game saves with optimistic revision locking"
+    },
+    {
+      "name": "achievements",
+      "description": "Steam-style modular achievements catalog, progress, secret masking, and rarity percentages"
+    },
+    {
+      "name": "notifications",
+      "description": "In-app notification bell history and read acknowledgement"
     }
   ]
 }

@@ -17,8 +17,15 @@ use crate::core::error::{
     AppError, ErrorBody, ErrorEnvelope, REQUEST_ID_HEADER, enrich_error_request_id,
 };
 use crate::core::models::UserRole;
+use crate::core::models_progression::{AchievementKind, NotificationKind};
 use crate::core::models_runs::{AnticheatStatus, DeviceType};
 use crate::core::state::AppState;
+use crate::modules::achievements::dto::{
+    AchievementItemDto, AchievementLocaleDto, AchievementLocalesDto, AchievementTierDto,
+    AchievementsListResponse, MarkNotificationsReadRequest, MarkNotificationsReadResponse,
+    NotificationItemDto, NotificationsListResponse, UnlockedAchievementDto,
+};
+use crate::modules::achievements::handlers as achievements_handlers;
 use crate::modules::auth::dto::{
     MeResponse, TelegramMiniAppAuthRequest, TelegramMiniAppAuthResponse, WsTicketResponse,
 };
@@ -109,6 +116,18 @@ const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self' 'wa
         PutGameSaveRequest,
         GameSaveResponse,
         DeleteGameSaveResponse,
+        AchievementKind,
+        NotificationKind,
+        UnlockedAchievementDto,
+        AchievementLocaleDto,
+        AchievementLocalesDto,
+        AchievementTierDto,
+        AchievementItemDto,
+        AchievementsListResponse,
+        NotificationItemDto,
+        NotificationsListResponse,
+        MarkNotificationsReadRequest,
+        MarkNotificationsReadResponse,
     )),
     tags(
         (name = "system", description = "Platform health and operational endpoints"),
@@ -117,7 +136,9 @@ const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self' 'wa
         (name = "runs", description = "Solo/Daily run lifecycle, anti-cheat replay verification, and playtime tracking"),
         (name = "daily", description = "Daily Challenge deterministic seeds, streaks, monthly freezes, and past practice archive"),
         (name = "leaderboards", description = "Valkey 9 ZSET O(log N) game and seasonal platform leaderboards"),
-        (name = "saves", description = "Cloud game saves with optimistic revision locking")
+        (name = "saves", description = "Cloud game saves with optimistic revision locking"),
+        (name = "achievements", description = "Steam-style modular achievements catalog, progress, secret masking, and rarity percentages"),
+        (name = "notifications", description = "In-app notification bell history and read acknowledgement")
     )
 )]
 struct ApiDoc;
@@ -146,6 +167,9 @@ fn api_openapi_router() -> OpenApiRouter<AppState> {
             saves_handlers::put_game_save,
             saves_handlers::delete_game_save
         ))
+        .routes(routes!(achievements_handlers::list_achievements))
+        .routes(routes!(achievements_handlers::list_notifications))
+        .routes(routes!(achievements_handlers::mark_notifications_read))
 }
 
 /// Builds the complete `OpenAPI` 3.1 specification without connecting to `PostgreSQL`, `Valkey`,

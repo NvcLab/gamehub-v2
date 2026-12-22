@@ -1,3 +1,4 @@
+use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Context;
@@ -14,6 +15,9 @@ use gamehub_api::core::db::run_migrations;
 use gamehub_api::core::models::platform_setting_keys;
 use gamehub_api::core::state::AppState;
 use gamehub_api::core::telemetry::init_telemetry;
+use gamehub_api::modules::achievements::{
+    AchievementsEventSubscriber, PgAchievementsRepository, sync_achievements_from_dir,
+};
 use gamehub_api::modules::catalog::{PgCatalogRepository, sync_manifests_from_dir};
 use gamehub_api::modules::leaderboards::warmup_leaderboards;
 use gamehub_api::modules::progression::{GlobalSeasonConfig, warmup_seasonal_leaderboard};
@@ -77,6 +81,17 @@ async fn main() -> anyhow::Result<()> {
         "game catalog manifest sync complete"
     );
 
+    let achievements_repo = PgAchievementsRepository::new(pg.clone());
+    let ach_sync = sync_achievements_from_dir(&config.games_dir, &achievements_repo)
+        .await
+        .context("failed to synchronize achievement definitions from GAMES_DIR")?;
+    tracing::info!(
+        total = ach_sync.total,
+        platform = ach_sync.platform_count,
+        games = ach_sync.game_count,
+        "achievements definition sync complete"
+    );
+
     let valkey_url = config.fred_valkey_url();
     let valkey_cfg =
         ValkeyConfig::from_url(&valkey_url).context("failed to parse Valkey connection URL")?;
@@ -91,6 +106,9 @@ async fn main() -> anyhow::Result<()> {
         .bind_addr()
         .context("failed to resolve bind socket address")?;
     let state = AppState::new(config, pg, valkey.clone(), idwick);
+    state
+        .event_bus
+        .subscribe(Arc::new(AchievementsEventSubscriber::from_state(&state)));
     warmup_startup_leaderboards(&state).await;
 
     let router = build_router(state);
