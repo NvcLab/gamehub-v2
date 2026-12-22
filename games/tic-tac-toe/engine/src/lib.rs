@@ -15,6 +15,7 @@ use wasm_bindgen::prelude::*;
 #[serde(rename_all = "snake_case")]
 pub enum BoardMode {
     Classic3x3,
+    Medium9x9,
     Gomoku15x15,
 }
 
@@ -22,7 +23,8 @@ impl BoardMode {
     /// Parses a manifest mode ID string into a [`BoardMode`].
     pub fn from_mode_id(mode_id: &str) -> Self {
         match mode_id {
-            "gomoku_15x15" | "gomoku" => Self::Gomoku15x15,
+            "medium_9x9" | "9x9" => Self::Medium9x9,
+            "gomoku_15x15" | "gomoku" | "15x15" => Self::Gomoku15x15,
             _ => Self::Classic3x3,
         }
     }
@@ -31,6 +33,7 @@ impl BoardMode {
     pub const fn as_mode_id(self) -> &'static str {
         match self {
             Self::Classic3x3 => "classic_3x3",
+            Self::Medium9x9 => "medium_9x9",
             Self::Gomoku15x15 => "gomoku_15x15",
         }
     }
@@ -39,6 +42,7 @@ impl BoardMode {
     pub const fn board_size(self) -> usize {
         match self {
             Self::Classic3x3 => 3,
+            Self::Medium9x9 => 9,
             Self::Gomoku15x15 => 15,
         }
     }
@@ -47,6 +51,7 @@ impl BoardMode {
     pub const fn win_length(self) -> usize {
         match self {
             Self::Classic3x3 => 3,
+            Self::Medium9x9 => 4,
             Self::Gomoku15x15 => 5,
         }
     }
@@ -272,7 +277,9 @@ impl TicTacToeState {
         let mut rng = DeterministicRng::from_seed_str(seed);
         let idx = match self.mode {
             BoardMode::Classic3x3 => self.choose_3x3_move(difficulty, &mut rng)?,
-            BoardMode::Gomoku15x15 => self.choose_gomoku_move(difficulty, &mut rng)?,
+            BoardMode::Medium9x9 | BoardMode::Gomoku15x15 => {
+                self.choose_gomoku_move(difficulty, &mut rng)?
+            }
         };
         Some((idx / self.size, idx % self.size))
     }
@@ -587,16 +594,17 @@ impl TicTacToeState {
                 }
             }
 
-            if count >= 5 {
+            let win_len = u32::try_from(self.win_length).unwrap_or(5);
+            if count >= win_len {
                 total_score += 100_000;
-            } else if count == 4 && open_ends == 2 {
+            } else if count + 1 == win_len && open_ends == 2 {
                 total_score += 15_000;
-            } else if count == 4 && open_ends == 1 {
+            } else if count + 1 == win_len && open_ends == 1 {
                 total_score += 3_200;
-            } else if count == 3 && open_ends == 2 {
+            } else if count + 2 == win_len && open_ends == 2 {
                 open_threes += 1;
                 total_score += 2_200;
-            } else if count == 3 && open_ends == 1 {
+            } else if count + 2 == win_len && open_ends == 1 {
                 total_score += 320;
             } else if count == 2 && open_ends == 2 {
                 total_score += 180;

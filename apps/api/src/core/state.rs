@@ -21,6 +21,7 @@ use crate::modules::catalog::{CatalogRepository, PgCatalogRepository};
 use crate::modules::daily::DailyServices;
 use crate::modules::leaderboards::LeaderboardServices;
 use crate::modules::progression::ProgressionServices;
+use crate::modules::pvp::PvpServices;
 use crate::modules::runs::RunsServices;
 use crate::modules::saves::{PgSavesRepository, SavesRepository};
 
@@ -93,6 +94,7 @@ pub struct AppState {
     pub runs: RunsServices,
     pub leaderboards: LeaderboardServices,
     pub saves_repo: Arc<dyn SavesRepository>,
+    pub pvp: PvpServices,
     pub kms: Arc<dyn KmsCipher>,
     pub event_bus: Arc<DomainEventBus>,
     achievements_overridden: bool,
@@ -114,6 +116,7 @@ impl AppState {
         let runs = RunsServices::live(pg.clone(), valkey.clone());
         let leaderboards = LeaderboardServices::live(pg.clone(), valkey.clone());
         let saves_repo: Arc<dyn SavesRepository> = Arc::new(PgSavesRepository::new(pg.clone()));
+        let pvp = PvpServices::live(pg.clone());
         let kms = build_kms_cipher(&config);
         let event_bus = Arc::new(DomainEventBus::new());
         Self {
@@ -130,6 +133,7 @@ impl AppState {
             runs,
             leaderboards,
             saves_repo,
+            pvp,
             kms,
             event_bus,
             achievements_overridden: false,
@@ -153,6 +157,7 @@ impl AppState {
         let runs = RunsServices::live(pg.clone(), valkey.clone());
         let leaderboards = LeaderboardServices::live(pg.clone(), valkey.clone());
         let saves_repo: Arc<dyn SavesRepository> = Arc::new(PgSavesRepository::new(pg.clone()));
+        let pvp = PvpServices::live(pg.clone());
         let kms = build_kms_cipher(&config);
         let event_bus = Arc::new(DomainEventBus::new());
         Self {
@@ -169,6 +174,7 @@ impl AppState {
             runs,
             leaderboards,
             saves_repo,
+            pvp,
             kms,
             event_bus,
             achievements_overridden: false,

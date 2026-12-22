@@ -9,7 +9,7 @@
   "defaultEnabled": true,
   "sortOrder": 40,
   "supportedDevices": ["desktop", "mobile"],
-  "tags": ["board", "strategy", "pvp", "solo", "ai", "classic", "3x3", "gomoku", "15x15"],
+  "tags": ["board", "strategy", "pvp", "solo", "ai", "classic", "3x3", "9x9", "gomoku", "15x15"],
   "anticheat": {
     "strategy": "server_authoritative",
     "minDurationMs": 1000,
@@ -50,11 +50,29 @@
       "locales": {
         "en": {
           "title": "Classic 3×3",
-          "description": "Quick three-in-a-row duels against a bot, a friend on one screen, or online."
+          "description": "Get 3 in a row to win. Quick duels against a bot, on one screen, or online."
         },
         "ru": {
           "title": "Классика 3×3",
-          "description": "Быстрые партии три в ряд против бота, вдвоём на одном экране или онлайн."
+          "description": "Соберите 3 в ряд для победы. Быстрые партии против бота, вдвоём или онлайн."
+        }
+      }
+    },
+    {
+      "id": "medium_9x9",
+      "sortOrder": "desc",
+      "scoreUnit": "rating",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "glicko2_1v1" },
+      "locales": {
+        "en": {
+          "title": "Tactical 9×9",
+          "description": "Get 4 in a row to win on a balanced 9×9 board."
+        },
+        "ru": {
+          "title": "Тактика 9×9",
+          "description": "Соберите 4 в ряд для победы на среднем поле 9×9."
         }
       }
     },
@@ -68,11 +86,11 @@
       "locales": {
         "en": {
           "title": "Gomoku 15×15",
-          "description": "Tactical five-in-a-row on a full 15×15 board."
+          "description": "Get 5 in a row to win on a full 15×15 board."
         },
         "ru": {
           "title": "Гомоку 15×15",
-          "description": "Тактическая игра пять в ряд на большом поле 15×15."
+          "description": "Соберите 5 в ряд для победы на большом поле 15×15."
         }
       }
     }

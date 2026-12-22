@@ -26,6 +26,25 @@ describe('tic-tac-toe & gomoku engine-bridge', () => {
     expect(state.status.kind).toBe('draw');
   });
 
+  it('detects 9x9 four-in-a-row win and blocks opponent threats', () => {
+    let state = createInitialSnapshot('medium_9x9');
+    expect(state.size).toBe(9);
+    expect(state.winLength).toBe(4);
+    const sequence = [4 * 9 + 2, 0, 4 * 9 + 3, 1, 4 * 9 + 4];
+    for (const idx of sequence) {
+      const next = applyMove(state, idx);
+      expect(next).not.toBeNull();
+      if (next) state = next;
+    }
+    const blockMove = chooseAiMove(state, 'hard', '9x9-block');
+    expect([4 * 9 + 1, 4 * 9 + 5]).toContain(blockMove);
+    const winState = replayMoves('medium_9x9', [...sequence, 2, 4 * 9 + 5]);
+    expect(winState.status.kind).toBe('won');
+    if (winState.status.kind === 'won') {
+      expect(winState.status.line).toHaveLength(4);
+    }
+  });
+
   it('detects 15x15 gomoku five-in-a-row win and blocks opponent threats', () => {
     let state = createInitialSnapshot('gomoku_15x15');
     // X builds 4 in a row on row 7 (cols 5..8), O plays row 0 (cols 0..2).
