@@ -4,14 +4,15 @@ import {
   createRouter,
   type RouterHistory,
 } from '@tanstack/react-router';
-import { Swords, Users } from 'lucide-react';
 import { AppShell } from '@/components/app-shell';
 import { AdminPage } from '@/features/admin/admin-page';
 import { AuthCallbackPage } from '@/features/auth/auth-callback-page';
 import { DailyPage } from '@/features/daily/daily-page';
+import { FriendsPage } from '@/features/friends/friends-page';
 import { HomePage } from '@/features/home/home-page';
 import { LeaderboardsRoutePage } from '@/features/leaderboards/leaderboards-page';
-import { PlaceholderPage } from '@/features/placeholder/placeholder-page';
+import { LobbyPage } from '@/features/lobby/lobby-page';
+import { RoomPage } from '@/features/lobby/room-page';
 import { GamePlayerRoutePage } from '@/features/player/game-player-page';
 import { ProfilePage, PublicProfileRoutePage } from '@/features/profile/profile-page';
 import { SettingsPage } from '@/features/settings/settings-page';
@@ -60,25 +61,13 @@ const dailyRoute = createRoute({
 const lobbyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/lobby',
-  component: () => (
-    <PlaceholderPage
-      titleKey="placeholder.lobby.title"
-      descriptionKey="placeholder.lobby.description"
-      icon={Swords}
-    />
-  ),
+  component: LobbyPage,
 });
 
 const joinRoomRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/join/$code',
-  component: () => (
-    <PlaceholderPage
-      titleKey="placeholder.join.title"
-      descriptionKey="placeholder.join.description"
-      icon={Swords}
-    />
-  ),
+  component: RoomPage,
 });
 
 const gamePlayerRoute = createRoute({
@@ -108,13 +97,7 @@ const leaderboardsRoute = createRoute({
 const friendsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/friends',
-  component: () => (
-    <PlaceholderPage
-      titleKey="placeholder.friends.title"
-      descriptionKey="placeholder.friends.description"
-      icon={Users}
-    />
-  ),
+  component: FriendsPage,
 });
 
 const profileRoute = createRoute({

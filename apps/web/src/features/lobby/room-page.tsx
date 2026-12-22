@@ -1,0 +1,302 @@
+import { RoomShell, type RoomShellChatMessage, type RoomShellSeat } from '@gamehub/game-sdk/react';
+import { useNavigate, useParams } from '@tanstack/react-router';
+import { Trophy } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '@/stores/locale-store';
+import { fetchWsTicket } from './lobby-api';
+
+interface RoomSnapshotPayload {
+  readonly code: string;
+  readonly game_slug: string;
+  readonly mode_id: string;
+  readonly phase: 'waiting' | 'playing' | 'finished';
+  readonly max_players: number;
+  readonly your_seat: number | null;
+  readonly seats: readonly RoomShellSeat[];
+  readonly spectator_count: number;
+  readonly rematch_votes: readonly number[];
+  readonly chat: readonly RoomShellChatMessage[];
+}
+
+interface TttRoomGameState {
+  readonly mode: string;
+  readonly size: number;
+  readonly win_length: number;
+  readonly board: readonly ('X' | 'O' | null)[];
+  readonly turn: 'X' | 'O';
+  readonly status:
+    | { readonly kind: 'in_progress' }
+    | { readonly kind: 'won'; readonly winner: 'X' | 'O'; readonly line: readonly number[] }
+    | { readonly kind: 'draw' };
+  readonly move_count: number;
+  readonly last_move: number | null;
+  readonly your_mark: 'X' | 'O' | null;
+}
+
+const GUEST_TOKEN_STORAGE_KEY = 'gamehub.ws.guest_seat_token';
+
+export function RoomPage() {
+  const { code } = useParams({ from: '/join/$code' });
+  const navigate = useNavigate();
+  const { locale } = useI18n();
+  const isRu = locale === 'ru';
+
+  const [room, setRoom] = useState<RoomSnapshotPayload | null>(null);
+  const [gameState, setGameState] = useState<TttRoomGameState | null>(null);
+  const [chat, setChat] = useState<RoomShellChatMessage[]>([]);
+  const [floatingEmoji, setFloatingEmoji] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [connecting, setConnecting] = useState(true);
+
+  const wsRef = useRef<WebSocket | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const normalizedCode = code.trim().toUpperCase();
+
+    async function connect() {
+      setConnecting(true);
+      setErrorMsg(null);
+      const ticket = await fetchWsTicket();
+      if (!active) return;
+
+      const wsProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const params = new URLSearchParams();
+      if (ticket) {
+        params.set('ticket', ticket);
+      } else {
+        const savedGuest = window.sessionStorage.getItem(GUEST_TOKEN_STORAGE_KEY);
+        if (savedGuest) params.set('guest_token', savedGuest);
+      }
+
+      const wsUrl = `${wsProto}//${window.location.host}/ws${params.toString() ? `?${params.toString()}` : ''}`;
+      const socket = new WebSocket(wsUrl);
+      wsRef.current = socket;
+
+      socket.onopen = () => {
+        if (!active) return;
+        setConnecting(false);
+        socket.send(
+          JSON.stringify({
+            v: 1,
+            type: 'room.join',
+            code: normalizedCode,
+            as_spectator: false,
+          }),
+        );
+      };
+
+      socket.onmessage = (event) => {
+        if (!active) return;
+        try {
+          const msg = JSON.parse(String(event.data)) as Record<string, unknown>;
+          if (msg.type === 'welcome' && typeof msg.guest_seat_token === 'string') {
+            window.sessionStorage.setItem(GUEST_TOKEN_STORAGE_KEY, msg.guest_seat_token);
+          } else if (msg.type === 'room.state') {
+            const r = msg.room as RoomSnapshotPayload;
+            const s = msg.state as TttRoomGameState;
+            setRoom(r);
+            setGameState(s);
+            setChat([...r.chat]);
+            setErrorMsg(null);
+          } else if (msg.type === 'room.chat' && msg.message) {
+            setChat((prev) => [...prev.slice(-29), msg.message as RoomShellChatMessage]);
+          } else if (msg.type === 'room.emoji' && typeof msg.emoji === 'string') {
+            setFloatingEmoji(`${String(msg.sender_name ?? '')} ${msg.emoji}`);
+            window.setTimeout(() => setFloatingEmoji(null), 2200);
+          } else if (msg.type === 'room.error' && typeof msg.message === 'string') {
+            setErrorMsg(msg.message);
+          }
+        } catch {
+          // Ignore malformed WS frame.
+        }
+      };
+
+      socket.onerror = () => {
+        if (!active) return;
+        setErrorMsg(isRu ? 'Ошибка подключения к комнате' : 'Room connection error');
+        setConnecting(false);
+      };
+
+      socket.onclose = () => {
+        if (!active) return;
+        setConnecting(false);
+      };
+    }
+
+    void connect();
+
+    return () => {
+      active = false;
+      const sock = wsRef.current;
+      if (sock && sock.readyState === WebSocket.OPEN) {
+        sock.send(JSON.stringify({ v: 1, type: 'room.leave' }));
+      }
+      sock?.close();
+      wsRef.current = null;
+    };
+  }, [code, isRu]);
+
+  const sendWs = (payload: Record<string, unknown>) => {
+    const sock = wsRef.current;
+    if (sock && sock.readyState === WebSocket.OPEN) {
+      sock.send(JSON.stringify({ v: 1, ...payload }));
+    }
+  };
+
+  if (connecting && !room) {
+    return (
+      <div className="mx-auto max-w-md rounded-2xl border border-border/70 bg-card p-8 text-center text-sm text-muted-foreground">
+        {isRu
+          ? `Подключаемся к комнате ${code.toUpperCase()}...`
+          : `Connecting to room ${code.toUpperCase()}...`}
+      </div>
+    );
+  }
+
+  if (!room || !gameState) {
+    return (
+      <div className="mx-auto max-w-md space-y-4 rounded-2xl border border-border/70 bg-card p-8 text-center">
+        <p className="text-sm font-medium text-foreground">
+          {errorMsg ?? (isRu ? 'Комната не найдена' : 'Room not found')}
+        </p>
+        <button
+          type="button"
+          onClick={() => void navigate({ to: '/lobby' })}
+          className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500"
+        >
+          {isRu ? 'Вернуться в лобби' : 'Back to lobby'}
+        </button>
+      </div>
+    );
+  }
+
+  const winningSet = new Set<number>(gameState.status.kind === 'won' ? gameState.status.line : []);
+  const isMyTurn =
+    room.phase === 'playing' &&
+    gameState.status.kind === 'in_progress' &&
+    gameState.your_mark !== null &&
+    gameState.turn === gameState.your_mark;
+  const isCompact = gameState.size > 3;
+
+  return (
+    <RoomShell
+      code={room.code}
+      title={
+        isRu
+          ? `Крестики-нолики ${gameState.size}×${gameState.size}`
+          : `Tic-Tac-Toe ${gameState.size}×${gameState.size}`
+      }
+      phase={room.phase}
+      seats={room.seats}
+      maxPlayers={room.max_players}
+      yourSeat={room.your_seat}
+      spectatorCount={room.spectator_count}
+      chat={chat}
+      rematchVotes={room.rematch_votes}
+      locale={locale}
+      onSendChat={(text) => sendWs({ type: 'room.chat', text })}
+      onSendEmoji={(emoji) => sendWs({ type: 'room.emoji', emoji })}
+      onVoteRematch={() => sendWs({ type: 'room.rematch' })}
+      onLeave={() => {
+        sendWs({ type: 'room.leave' });
+        void navigate({ to: '/lobby' });
+      }}
+    >
+      {/* Status & Goal Hint */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-500/25 bg-indigo-500/8 px-3 py-2 text-xs">
+        <div className="flex items-center gap-2 font-semibold text-foreground">
+          {gameState.status.kind === 'won' ? (
+            <>
+              <Trophy className="size-4 text-amber-500" aria-hidden="true" />
+              <span>
+                {isRu ? `Победил ${gameState.status.winner}!` : `${gameState.status.winner} wins!`}
+              </span>
+            </>
+          ) : gameState.status.kind === 'draw' ? (
+            <span>{isRu ? 'Ничья' : 'Draw'}</span>
+          ) : room.phase === 'waiting' ? (
+            <span>{isRu ? 'Ожидаем второго игрока...' : 'Waiting for opponent to join...'}</span>
+          ) : isMyTurn ? (
+            <span className="text-indigo-600 dark:text-indigo-300">
+              {isRu ? `Ваш ход (${gameState.your_mark})` : `Your turn (${gameState.your_mark})`}
+            </span>
+          ) : (
+            <span>
+              {isRu ? `Ход соперника (${gameState.turn})` : `Opponent's turn (${gameState.turn})`}
+            </span>
+          )}
+        </div>
+
+        <span className="rounded-full bg-indigo-600/15 px-2.5 py-0.5 font-semibold text-indigo-700 dark:text-indigo-200">
+          {isRu ? `Цель: ${gameState.win_length} в ряд` : `Goal: ${gameState.win_length} in a row`}
+        </span>
+      </div>
+
+      {floatingEmoji ? (
+        <div className="text-center text-sm font-semibold text-foreground">{floatingEmoji}</div>
+      ) : null}
+
+      {errorMsg ? (
+        <div className="rounded-xl bg-destructive/10 px-3 py-1.5 text-center text-xs text-destructive">
+          {errorMsg}
+        </div>
+      ) : null}
+
+      {/* Live PvP Board */}
+      <div
+        className={`mx-auto w-full select-none rounded-2xl border border-border/80 bg-card p-2.5 sm:p-3 ${
+          gameState.size === 15
+            ? 'max-w-[540px]'
+            : gameState.size === 9
+              ? 'max-w-[460px]'
+              : 'max-w-[380px]'
+        }`}
+      >
+        <div
+          className={`grid aspect-square w-full ${
+            gameState.size === 15
+              ? 'gap-[2px] bg-border/40 p-[2px]'
+              : gameState.size === 9
+                ? 'gap-1 bg-border/35 p-1'
+                : 'gap-2.5'
+          }`}
+          style={{ gridTemplateColumns: `repeat(${gameState.size}, minmax(0, 1fr))` }}
+        >
+          {gameState.board.map((cell, idx) => {
+            const row = Math.floor(idx / gameState.size);
+            const col = idx % gameState.size;
+            const isWin = winningSet.has(idx);
+            const isLast = gameState.last_move === idx;
+            const disabled = !isMyTurn || cell !== null;
+            return (
+              <button
+                key={`pvp-cell-${row}-${col}`}
+                type="button"
+                disabled={disabled}
+                onClick={() => sendWs({ type: 'room.action', action: { index: idx } })}
+                className={`relative flex aspect-square items-center justify-center font-black transition-all ${
+                  isCompact
+                    ? 'rounded-[4px] text-xs sm:text-sm'
+                    : 'rounded-2xl border text-3xl sm:text-4xl'
+                } ${
+                  isWin
+                    ? 'bg-amber-500/20 ring-2 ring-amber-500/80'
+                    : isLast
+                      ? 'bg-indigo-500/10 ring-1 ring-indigo-500/50'
+                      : 'border-border/70 bg-background hover:bg-muted/60'
+                } ${!disabled ? 'cursor-pointer active:scale-95' : 'cursor-default'}`}
+              >
+                {cell === 'X' ? (
+                  <span className="text-indigo-600 dark:text-indigo-400">X</span>
+                ) : cell === 'O' ? (
+                  <span className="text-emerald-600 dark:text-emerald-400">O</span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </RoomShell>
+  );
+}
