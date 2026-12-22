@@ -6,6 +6,7 @@ pub mod events;
 pub mod kms;
 pub mod models;
 pub mod models_progression;
+pub mod models_pvp;
 pub mod models_runs;
 pub mod state;
 pub mod telemetry;
