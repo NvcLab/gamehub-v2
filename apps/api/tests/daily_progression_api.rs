@@ -560,6 +560,21 @@ fn make_snake_game() -> GameRecord {
     }
 }
 
+struct HeuristicTestValidator;
+
+impl gamehub_api::modules::anticheat::GameValidator for HeuristicTestValidator {
+    fn slug(&self) -> &'static str {
+        "snake"
+    }
+
+    fn validate(
+        &self,
+        input: &gamehub_api::modules::anticheat::ValidationInput,
+    ) -> gamehub_api::modules::anticheat::ValidationVerdict {
+        gamehub_api::modules::anticheat::DefaultHeuristicValidator.validate(input)
+    }
+}
+
 fn build_harness(with_games: bool) -> Result<TestHarness, Box<dyn Error>> {
     let static_dir = TempDir::new()?;
     let static_path = static_dir.path().to_string_lossy().into_owned();
@@ -610,7 +625,7 @@ fn build_harness(with_games: bool) -> Result<TestHarness, Box<dyn Error>> {
         token_store: Arc::new(InMemoryRunTokenStore::new()),
         playtime_tracker: Arc::new(NoopPlaytimeTracker),
         anticheat: AnticheatEngine::with_registry_and_concurrency(
-            ValidatorRegistry::from_inventory(),
+            ValidatorRegistry::from_inventory().with_override(Arc::new(HeuristicTestValidator)),
             4,
         ),
     };
