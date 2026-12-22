@@ -242,7 +242,14 @@ export function HomePage() {
             )}
             <Button variant="outline" size="sm" asChild className="h-8 px-3 text-xs">
               {primaryDailyGame ? (
-                <Link to="/games/$slug" params={{ slug: primaryDailyGame.slug }}>
+                <Link
+                  to="/games/$slug"
+                  params={{ slug: primaryDailyGame.slug }}
+                  search={{
+                    ...(primaryDaily?.mode_id ? { mode: primaryDaily.mode_id } : {}),
+                    daily: true,
+                  }}
+                >
                   <span>{t('games.playAction')}</span>
                   <ArrowRight className="size-3.5" aria-hidden="true" />
                 </Link>
