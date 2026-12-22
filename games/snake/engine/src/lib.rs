@@ -26,19 +26,33 @@ pub const INITIAL_LENGTH: usize = 3;
 pub const POINTS_PER_APPLE: u32 = 10;
 
 /// Initial tick interval in milliseconds before speed ramp.
-pub const BASE_TICK_INTERVAL_MS: u32 = 145;
+pub const BASE_TICK_INTERVAL_MS: u32 = 165;
 
-/// Minimum tick interval in milliseconds at peak arcade speed.
-pub const MIN_TICK_INTERVAL_MS: u32 = 65;
+/// Minimum tick interval in milliseconds at peak arcade speed (level 15).
+pub const MIN_TICK_INTERVAL_MS: u32 = 58;
 
-/// Tick interval reduction in milliseconds per eaten apple.
-pub const SPEED_STEP_MS_PER_APPLE: u32 = 6;
+/// Apples required per progressive speed tier.
+pub const APPLES_PER_SPEED_LEVEL: u32 = 6;
+
+/// Maximum progressive speed tier (`1..=15`, reaching peak speed at 84+ apples).
+pub const MAX_SPEED_LEVEL: u32 = 15;
+
+/// Progressive 15-tier tick interval curve in milliseconds (smooth ramp across 84+ apples).
+pub const SPEED_CURVE_MS: [u32; 15] = [
+    165, 154, 144, 134, 125, 117, 109, 102, 95, 88, 82, 76, 70, 64, 58,
+];
+
+/// Bonus points per combo step above x1 (capped at 4 steps = +20 bonus -> 30 pts/apple).
+pub const COMBO_BONUS_STEP: u32 = 5;
+
+/// Bonus points awarded at every 10-apple milestone.
+pub const MILESTONE_BONUS_POINTS: u32 = 50;
 
 /// Maximum buffered directional turns kept ahead of upcoming ticks.
 pub const MAX_INPUT_QUEUE: usize = 2;
 
 /// Maximum tick gap between apples to keep a combo streak alive.
-pub const COMBO_WINDOW_TICKS: u32 = 24;
+pub const COMBO_WINDOW_TICKS: u32 = 28;
 
 /// Maximum ticks simulated during replay verification to guarantee bounded CPU time.
 pub const MAX_REPLAY_TICKS: u32 = 200_000;
@@ -365,20 +379,23 @@ impl SnakeEngine {
         self.max_combo
     }
 
-    /// Returns the progressive speed tier (`1..=10`).
+    /// Returns the progressive speed tier (`1..=15`).
     pub const fn speed_level(&self) -> u32 {
-        let raw = 1 + (self.apples / 5);
-        if raw > 10 { 10 } else { raw }
+        let raw = 1 + (self.apples / APPLES_PER_SPEED_LEVEL);
+        if raw > MAX_SPEED_LEVEL {
+            MAX_SPEED_LEVEL
+        } else {
+            raw
+        }
     }
 
     /// Returns the current logical tick interval in milliseconds.
     pub const fn tick_interval_ms(&self) -> u32 {
-        let reduction = self.apples.saturating_mul(SPEED_STEP_MS_PER_APPLE);
-        let candidate = BASE_TICK_INTERVAL_MS.saturating_sub(reduction);
-        if candidate < MIN_TICK_INTERVAL_MS {
+        let idx = (self.speed_level() - 1) as usize;
+        if idx >= SPEED_CURVE_MS.len() {
             MIN_TICK_INTERVAL_MS
         } else {
-            candidate
+            SPEED_CURVE_MS[idx]
         }
     }
 
@@ -457,7 +474,6 @@ impl SnakeEngine {
         self.push_head(next_head);
         if will_grow {
             self.apples = self.apples.saturating_add(1);
-            self.score = self.apples.saturating_mul(POINTS_PER_APPLE);
             if self.last_apple_tick > 0
                 && self.tick.saturating_sub(self.last_apple_tick) <= COMBO_WINDOW_TICKS
             {
@@ -469,6 +485,19 @@ impl SnakeEngine {
                 self.max_combo = self.combo;
             }
             self.last_apple_tick = self.tick;
+
+            let combo_steps = self.combo.saturating_sub(1).min(4);
+            let apple_points =
+                POINTS_PER_APPLE.saturating_add(combo_steps.saturating_mul(COMBO_BONUS_STEP));
+            let milestone_bonus = if self.apples.is_multiple_of(10) {
+                MILESTONE_BONUS_POINTS
+            } else {
+                0
+            };
+            self.score = self
+                .score
+                .saturating_add(apple_points)
+                .saturating_add(milestone_bonus);
 
             if self.snake_len >= TOTAL_CELLS {
                 self.food = None;

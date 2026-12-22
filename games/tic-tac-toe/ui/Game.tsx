@@ -150,6 +150,15 @@ export default function TicTacToeGame({ sdk }: GameComponentProps) {
 
   useEffect(() => sdk.hud.onRestart(() => resetMatch(mode)), [mode, resetMatch, sdk.hud]);
 
+  useEffect(() => {
+    const isRu = sdk.env.locale === 'ru';
+    sdk.hud.setScore(winStreak, isRu ? `${winStreak} сер.` : `${winStreak} streak`);
+    sdk.hud.setMetrics([
+      { label: isRu ? 'Счёт' : 'Score', value: `${scores.X}:${scores.O}` },
+      { label: isRu ? 'Цель' : 'Goal', value: `${snapshot.winLength}` },
+    ]);
+  }, [scores.O, scores.X, sdk.env.locale, sdk.hud, snapshot.winLength, winStreak]);
+
   const isBotTurn =
     opponent === 'bot' && snapshot.status.kind === 'in_progress' && snapshot.turn !== humanMark;
 

@@ -81,6 +81,8 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
   const [runtimeKind, setRuntimeKind] = useState<TetrisRuntimeKind>('js');
   const [submitting, setSubmitting] = useState(false);
   const [snapshot, setSnapshot] = useState<TetrisSnapshot | null>(null);
+  const [calloutText, setCalloutText] = useState<string | null>(null);
+  const calloutTimerRef = useRef<number | null>(null);
 
   // Refs kept synchronously up-to-date for input handlers to avoid React passive-effect timing races.
   const phaseRef = useRef<RunPhase>('loading');
@@ -394,6 +396,28 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
         flashAlphaRef.current = nextSnap.last_cleared_lines === 4 ? 0.95 : 0.55;
         sdk.audio.playCue?.(nextSnap.last_cleared_lines === 4 ? 'win' : 'score');
         sdk.haptics.vibrate(nextSnap.last_cleared_lines === 4 ? 'success' : 'tap');
+        const label =
+          nextSnap.last_cleared_lines === 4
+            ? nextSnap.b2b_count > 1
+              ? `B2B TETRIS! ×${nextSnap.b2b_count}`
+              : 'TETRIS!'
+            : nextSnap.last_cleared_lines === 3
+              ? 'TRIPLE!'
+              : nextSnap.last_cleared_lines === 2
+                ? 'DOUBLE!'
+                : nextSnap.combo >= 2
+                  ? `COMBO ×${nextSnap.combo}`
+                  : null;
+        if (label) {
+          setCalloutText(label);
+          if (calloutTimerRef.current !== null) {
+            window.clearTimeout(calloutTimerRef.current);
+          }
+          calloutTimerRef.current = window.setTimeout(() => {
+            setCalloutText(null);
+            calloutTimerRef.current = null;
+          }, 1100);
+        }
       } else if (actionCode === ACTION_HARD_DROP) {
         sdk.audio.playCue?.('drop');
         sdk.haptics.vibrate('tap');
@@ -768,6 +792,17 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
                 </span>
               </div>
 
+              {mode === 'marathon' && (
+                <div className="space-y-1">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-violet-500 transition-all"
+                      style={{ width: `${((snapshot?.lines ?? 0) % 10) * 10}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
               <div className="flex items-center justify-between text-[11px]">
                 <span className="text-muted-foreground">{t('hud.combo')}</span>
                 <span className="font-mono font-semibold tabular-nums text-foreground">
@@ -801,6 +836,17 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
             aria-label={t('board.ariaLabel')}
             data-testid="tetris-board-canvas"
           />
+
+          {calloutText && phase === 'playing' && (
+            <div
+              aria-live="polite"
+              className="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center"
+            >
+              <span className="rounded-full border border-violet-500/40 bg-background/90 px-3 py-0.5 font-mono text-xs font-extrabold tracking-wider text-violet-400 shadow-md backdrop-blur-xs">
+                {calloutText}
+              </span>
+            </div>
+          )}
 
           {phase === 'loading' && (
             <div

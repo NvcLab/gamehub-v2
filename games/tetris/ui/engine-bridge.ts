@@ -79,7 +79,9 @@ export interface TetrisEngineHandle {
   dispose: () => void;
 }
 
-const GRAVITY_TABLE_TICKS: readonly number[] = [16, 14, 12, 10, 8, 7, 6, 5, 4, 3, 2, 2, 1, 1, 1];
+const GRAVITY_TABLE_TICKS: readonly number[] = [
+  18, 16, 14, 12, 10, 8, 7, 6, 5, 4, 3, 3, 2, 2, 2, 1, 1, 1, 1, 1,
+];
 
 const PIECE_ORDER: readonly PieceKind[] = ['I', 'O', 'T', 'S', 'Z', 'J', 'L'];
 

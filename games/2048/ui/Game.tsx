@@ -78,6 +78,8 @@ export default function Game2048({ sdk }: GameComponentProps) {
   const runGenerationRef = useRef<number>(0);
   const wonAcknowledgedRef = useRef<boolean>(false);
   const finishDispatchedRef = useRef<boolean>(false);
+  const lastMilestoneTileRef = useRef<number>(0);
+  const restartConfirmUntilRef = useRef<number>(0);
   const swipeOriginRef = useRef<{
     readonly x: number;
     readonly y: number;
@@ -88,11 +90,26 @@ export default function Game2048({ sdk }: GameComponentProps) {
 
   const syncHudFromSnapshot = useCallback(
     (snap: Snapshot2048) => {
+      const nextGoal = snap.max_tile < 256 ? 256 : Math.min(8192, snap.max_tile * 2);
       sdk.hud.setScore(snap.score, sdk.format.number(snap.score));
       sdk.hud.setMetrics([
         { label: t('hud.bestTile'), value: snap.max_tile },
+        { label: sdk.env.locale === 'ru' ? 'Цель' : 'Goal', value: nextGoal },
         { label: t('hud.moves'), value: snap.moves },
       ]);
+      if (
+        snap.max_tile >= 256 &&
+        snap.max_tile > lastMilestoneTileRef.current &&
+        (snap.max_tile & (snap.max_tile - 1)) === 0
+      ) {
+        lastMilestoneTileRef.current = snap.max_tile;
+        sdk.hud.toast(
+          sdk.env.locale === 'ru'
+            ? `Новая плитка: ${snap.max_tile}!`
+            : `New tile unlocked: ${snap.max_tile}!`,
+          'success',
+        );
+      }
     },
     [sdk, t],
   );
@@ -432,6 +449,25 @@ export default function Game2048({ sdk }: GameComponentProps) {
         return;
       }
       if (action === 'restart') {
+        const activeSnap = snapshotRef.current;
+        const now = Date.now();
+        if (
+          activeSnap &&
+          activeSnap.score > 0 &&
+          !activeSnap.game_over &&
+          now > restartConfirmUntilRef.current
+        ) {
+          restartConfirmUntilRef.current = now + 2500;
+          sdk.hud.toast(
+            sdk.env.locale === 'ru'
+              ? 'Нажмите R ещё раз для нового старта'
+              : 'Press R again to confirm restart',
+            'warning',
+          );
+          return;
+        }
+        restartConfirmUntilRef.current = 0;
+        lastMilestoneTileRef.current = 0;
         void initializeRun({ clearSave: true });
         return;
       }
