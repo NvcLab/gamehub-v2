@@ -132,6 +132,7 @@ interface TelegramExchangeResponsePayload {
   readonly access_token?: string;
   readonly token?: string;
   readonly expires_in?: number;
+  readonly expires_in_sec?: number;
   readonly user?: TelegramExchangeUserPayload;
 }
 
@@ -662,9 +663,10 @@ export function createAuthAdapter(config: AuthAdapterConfig = {}): AuthAdapter {
         throw new Error('Telegram Mini App auth response did not include an access token');
       }
 
+      const rawExpiresIn = data?.expires_in_sec ?? data?.expires_in;
       const expiresAtMs =
-        typeof data?.expires_in === 'number' && Number.isFinite(data.expires_in)
-          ? now() + data.expires_in * 1_000
+        typeof rawExpiresIn === 'number' && Number.isFinite(rawExpiresIn)
+          ? now() + rawExpiresIn * 1_000
           : null;
 
       const session: AuthSession = {

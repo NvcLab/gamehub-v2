@@ -9,7 +9,7 @@ import {
   useGameLoop,
 } from '@gamehub/game-sdk/react';
 import { Archive, ArrowDownToLine, Play, RotateCcw, RotateCw } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { renderTetrisBoard } from './canvas-renderer.js';
 import {
   ACTION_FINISH,
@@ -97,6 +97,14 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
   const finishDispatchedRef = useRef<boolean>(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const swipeOriginRef = useRef<{
+    readonly x: number;
+    readonly y: number;
+    readonly id: number;
+    readonly lastStepX: number;
+    readonly lastStepY: number;
+    readonly moved: boolean;
+  } | null>(null);
   const canvasSizeRef = useRef<HiDpiCanvasSize>({
     cssWidth: 260,
     cssHeight: 520,
@@ -368,6 +376,9 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
 
       if (phaseRef.current === 'ready') {
         startPlaying();
+        if (actionCode === ACTION_HARD_DROP) {
+          return;
+        }
       }
 
       const prevSnap = snapshotRef.current;
@@ -569,6 +580,71 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
     [t],
   );
 
+  const handleBoardPointerDown = useCallback((event: PointerEvent<HTMLDivElement>) => {
+    if (phaseRef.current !== 'playing' || pausedRef.current) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    swipeOriginRef.current = {
+      x: event.clientX,
+      y: event.clientY,
+      id: event.pointerId,
+      lastStepX: event.clientX,
+      lastStepY: event.clientY,
+      moved: false,
+    };
+  }, []);
+
+  const handleBoardPointerMove = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      const origin = swipeOriginRef.current;
+      if (!origin || origin.id !== event.pointerId) return;
+      if (phaseRef.current !== 'playing' || pausedRef.current) return;
+
+      const stepDx = event.clientX - origin.lastStepX;
+      const stepDy = event.clientY - origin.lastStepY;
+
+      if (Math.abs(stepDx) >= 26 && Math.abs(stepDx) > Math.abs(stepDy)) {
+        handleEngineAction(stepDx > 0 ? ACTION_MOVE_RIGHT : ACTION_MOVE_LEFT);
+        swipeOriginRef.current = {
+          ...origin,
+          lastStepX: event.clientX,
+          lastStepY: event.clientY,
+          moved: true,
+        };
+      } else if (stepDy >= 28 && Math.abs(stepDy) > Math.abs(stepDx)) {
+        handleEngineAction(ACTION_SOFT_DROP);
+        swipeOriginRef.current = {
+          ...origin,
+          lastStepX: event.clientX,
+          lastStepY: event.clientY,
+          moved: true,
+        };
+      }
+    },
+    [handleEngineAction],
+  );
+
+  const handleBoardPointerUp = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      const origin = swipeOriginRef.current;
+      if (!origin || origin.id !== event.pointerId) return;
+      swipeOriginRef.current = null;
+      if (phaseRef.current !== 'playing' || pausedRef.current) return;
+
+      const totalDx = event.clientX - origin.x;
+      const totalDy = event.clientY - origin.y;
+      if (!origin.moved && Math.hypot(totalDx, totalDy) < 16) {
+        handleEngineAction(ACTION_ROTATE_CW);
+        return;
+      }
+      if (totalDy <= -48 && Math.abs(totalDy) > Math.abs(totalDx)) {
+        handleEngineAction(ACTION_HOLD);
+      } else if (totalDy >= 95 && Math.abs(totalDy) > Math.abs(totalDx) * 1.4) {
+        handleEngineAction(ACTION_HARD_DROP);
+      }
+    },
+    [handleEngineAction],
+  );
+
   const settings = sdk.settings.get<TetrisSettings>();
   const showControlsHint = settings.showControlsHint !== false;
   const isMobile = sdk.env.device === 'mobile';
@@ -706,12 +782,18 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
 
         {/* Central 10x20 HiDPI Playfield */}
         <div
+          onPointerDown={handleBoardPointerDown}
+          onPointerMove={handleBoardPointerMove}
+          onPointerUp={handleBoardPointerUp}
+          onPointerCancel={() => {
+            swipeOriginRef.current = null;
+          }}
           style={{
             width: boardWidth,
             height: boardHeight,
             backgroundColor: isDark ? '#0A0B10' : '#F8FAFC',
           }}
-          className="relative shrink-0 overflow-hidden rounded-xl border border-border shadow-sm"
+          className="relative shrink-0 touch-none overflow-hidden rounded-xl border border-border shadow-sm"
         >
           <HiDpiCanvas
             canvasRef={canvasRef}
@@ -749,18 +831,6 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
                 <Play className="size-4" aria-hidden="true" />
                 <span>{t('actions.play')}</span>
               </button>
-            </div>
-          )}
-
-          {phase === 'playing' && paused && (
-            <div
-              data-testid="tetris-paused-overlay"
-              className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background/75 p-4 text-center backdrop-blur-[2px]"
-            >
-              <p className="text-base font-bold text-foreground">{t('status.paused')}</p>
-              <p className="max-w-[200px] text-xs text-muted-foreground">
-                {t('status.pausedHint')}
-              </p>
             </div>
           )}
 

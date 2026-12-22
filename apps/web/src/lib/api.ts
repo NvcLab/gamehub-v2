@@ -120,6 +120,41 @@ function buildApiUrl(path: string): string {
   return `${API_BASE_URL}${path}`;
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function fetchWithAuthRetry(
+  url: string,
+  init: RequestInit,
+  getToken: () => string | null,
+): Promise<Response> {
+  const token = getToken();
+  const headers = new Headers(init.headers);
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+  const response = await fetch(url, { ...init, headers });
+  if (response.status !== 401) {
+    return response;
+  }
+  const refreshed = await useAuthStore
+    .getState()
+    .refreshSession()
+    .catch(() => null);
+  if (!refreshed) {
+    return response;
+  }
+  const retryHeaders = new Headers(init.headers);
+  retryHeaders.set('Authorization', `Bearer ${refreshed}`);
+  return fetch(url, { ...init, headers: retryHeaders });
+}
+
+function formatAchievementFallbackTitle(id: string): string {
+  return id
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase())
+    .trim();
+}
+
 function buildAuthHeaders(accessTokenOverride?: string | null): Record<string, string> {
   const token = accessTokenOverride ?? useAuthStore.getState().accessToken;
   return token ? { Authorization: `Bearer ${token}` } : {};
@@ -342,21 +377,29 @@ export function createAuthenticatedRunsAdapter(
         };
       }
 
-      const response = await fetch(buildApiUrl('/api/v1/runs/start'), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          Authorization: `Bearer ${token}`,
+      const validChallengeRunId =
+        options.challengeRunId && UUID_RE.test(options.challengeRunId)
+          ? options.challengeRunId
+          : undefined;
+
+      const response = await fetchWithAuthRetry(
+        buildApiUrl('/api/v1/runs/start'),
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify({
+            game_slug: slug,
+            mode_id: modeId ?? options.defaultModeId,
+            device_type: options.deviceType,
+            is_daily: options.isDaily ?? false,
+            challenge_run_id: validChallengeRunId,
+          }),
         },
-        body: JSON.stringify({
-          game_slug: slug,
-          mode_id: modeId ?? options.defaultModeId,
-          device_type: options.deviceType,
-          is_daily: options.isDaily ?? false,
-          challenge_run_id: options.challengeRunId ?? undefined,
-        }),
-      });
+        getToken,
+      );
 
       if (!response.ok) {
         throw new Error(`Failed to start run (${response.status})`);
@@ -378,22 +421,25 @@ export function createAuthenticatedRunsAdapter(
         return null;
       }
 
-      const response = await fetch(buildApiUrl('/api/v1/runs/submit'), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          Authorization: `Bearer ${token}`,
+      const response = await fetchWithAuthRetry(
+        buildApiUrl('/api/v1/runs/submit'),
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify({
+            run_token: payload.runToken,
+            mode_id: payload.modeId ?? options.defaultModeId,
+            score: payload.score,
+            duration_ms: payload.durationMs,
+            metadata: payload.metadata ?? {},
+            replay_blob: payload.replay ? bytesToBase64(payload.replay) : undefined,
+          }),
         },
-        body: JSON.stringify({
-          run_token: payload.runToken,
-          mode_id: payload.modeId ?? options.defaultModeId,
-          score: payload.score,
-          duration_ms: payload.durationMs,
-          metadata: payload.metadata ?? {},
-          replay_blob: payload.replay ? bytesToBase64(payload.replay) : undefined,
-        }),
-      });
+        getToken,
+      );
 
       if (!response.ok) {
         const errorText = await response.text().catch(() => '');
@@ -404,6 +450,16 @@ export function createAuthenticatedRunsAdapter(
         return null;
       }
 
+      interface RawUnlockedAchievement {
+        readonly id?: string;
+        readonly achievement_id?: string;
+        readonly title?: string;
+        readonly tier?: number;
+        readonly xpReward?: number;
+        readonly xp_reward?: number;
+        readonly icon?: string;
+      }
+
       const body = (await response.json()) as {
         readonly run_id: string;
         readonly score: number;
@@ -412,8 +468,19 @@ export function createAuthenticatedRunsAdapter(
         readonly total_players?: number | null;
         readonly xp_gained?: number;
         readonly anticheat_status?: 'verified' | 'flagged' | 'rejected';
-        readonly unlocked_achievements?: RunResult['unlockedAchievements'];
+        readonly unlocked_achievements?: readonly RawUnlockedAchievement[];
       };
+
+      const unlockedAchievements = (body.unlocked_achievements ?? []).map((raw) => {
+        const id = raw.id ?? raw.achievement_id ?? 'achievement';
+        return {
+          id,
+          title: raw.title ?? formatAchievementFallbackTitle(id),
+          tier: typeof raw.tier === 'number' ? raw.tier : 1,
+          xpReward: raw.xpReward ?? raw.xp_reward ?? 0,
+          icon: raw.icon ?? 'trophy',
+        };
+      });
 
       return {
         runId: body.run_id,
@@ -423,7 +490,7 @@ export function createAuthenticatedRunsAdapter(
         totalPlayers: body.total_players ?? null,
         xpGained: body.xp_gained ?? 0,
         anticheatStatus: body.anticheat_status ?? 'verified',
-        unlockedAchievements: body.unlocked_achievements ?? [],
+        unlockedAchievements,
       };
     },
   };

@@ -414,6 +414,27 @@ export function GamePlayerPage({
   // Mount and cleanly dispose GameSDK v2 runtime.
   const [sdkRuntime, setSdkRuntime] = useState<GameSdkRuntime | null>(null);
 
+  const runtimeSnapshotRef = useRef({
+    locale,
+    resolvedTheme,
+    reducedMotion,
+    colorblindPalette,
+    mobileControlsLayout,
+    challengeContext,
+    authUser,
+    level: serverProfile?.level ?? 1,
+  });
+  runtimeSnapshotRef.current = {
+    locale,
+    resolvedTheme,
+    reducedMotion,
+    colorblindPalette,
+    mobileControlsLayout,
+    challengeContext,
+    authUser,
+    level: serverProfile?.level ?? 1,
+  };
+
   useEffect(() => {
     setScoreDisplay('0');
     setHudMetrics([]);
@@ -423,6 +444,7 @@ export function GamePlayerPage({
     setChallengeCopied(false);
     setChallengeShareUrl(null);
 
+    const snap = runtimeSnapshotRef.current;
     const apiBase = `${(import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')}/api/v1`;
     const isAuthenticated = (authMode === 'oidc' || authMode === 'telegram_miniapp') && accessToken;
 
@@ -430,7 +452,7 @@ export function GamePlayerPage({
       savesOverride ??
       (isAuthenticated
         ? {
-            userId: authUser?.id ?? null,
+            userId: snap.authUser?.id ?? null,
             cloud: createHttpSaveCloudAdapter({
               baseUrl: apiBase,
               getAuthHeaders: (): Record<string, string> => {
@@ -461,24 +483,24 @@ export function GamePlayerPage({
       modeId: activeMode.id,
       env: {
         platform: detectPlatform(),
-        locale,
-        theme: resolvedTheme,
+        locale: snap.locale,
+        theme: snap.resolvedTheme,
         device: detectDeviceType(),
         isFullscreen: Boolean(typeof document !== 'undefined' && document.fullscreenElement),
-        reducedMotion,
-        colorblindPalette: toSdkColorblindPalette(colorblindPalette),
-        mobileControlsLayout,
-        challenge: challengeContext,
+        reducedMotion: snap.reducedMotion,
+        colorblindPalette: toSdkColorblindPalette(snap.colorblindPalette),
+        mobileControlsLayout: snap.mobileControlsLayout,
+        challenge: snap.challengeContext,
       },
       auth: {
         isGuest: authMode === 'guest',
-        user: authUser
+        user: snap.authUser
           ? {
-              id: authUser.id,
-              username: authUser.username,
-              displayName: authUser.displayName,
-              avatarUrl: authUser.avatarUrl,
-              level: serverProfile?.level ?? 1,
+              id: snap.authUser.id,
+              username: snap.authUser.username,
+              displayName: snap.authUser.displayName,
+              avatarUrl: snap.authUser.avatarUrl,
+              level: snap.level,
             }
           : null,
         promptSignIn: () => {
@@ -555,21 +577,13 @@ export function GamePlayerPage({
     accessToken,
     activeMode.id,
     authMode,
-    authUser,
     challenge,
-    challengeContext,
-    colorblindPalette,
     isDaily,
     activeMode.dailyEligible,
-    locale,
     login,
-    mobileControlsLayout,
     queryClient,
-    reducedMotion,
-    resolvedTheme,
     runsOverride,
     savesOverride,
-    serverProfile?.level,
     slug,
     toggleFullscreen,
   ]);
@@ -636,7 +650,21 @@ export function GamePlayerPage({
     runtimeRef.current?.emitRestart();
   }, []);
 
-  // Global keyboard shortcuts: Escape toggles Pause, KeyF toggles Fullscreen (via KeyboardEvent.code).
+  const overlayBlocksGameInput = Boolean(summary || saveConflict || drawerOpen || isPaused);
+
+  useEffect(() => {
+    if (!sdkRuntime || !overlayBlocksGameInput) {
+      return;
+    }
+    sdkRuntime.input.detach();
+    return () => {
+      if (!sdkRuntime.isDisposed()) {
+        sdkRuntime.input.attach();
+      }
+    };
+  }, [overlayBlocksGameInput, sdkRuntime]);
+
+  // Global keyboard shortcuts: Escape / KeyP toggle Pause, KeyF toggles Fullscreen (via KeyboardEvent.code).
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) {
@@ -648,7 +676,7 @@ export function GamePlayerPage({
 
       if (event.code === RESERVED_FULLSCREEN_CODE) {
         // InputManager handles KeyF when attached; guard fallback when no game runtime exists.
-        if (!runtimeRef.current) {
+        if (!runtimeRef.current || overlayBlocksGameInput) {
           event.preventDefault();
           toggleFullscreen();
         }
@@ -661,6 +689,12 @@ export function GamePlayerPage({
           return;
         }
         handleTogglePause();
+        return;
+      }
+
+      if (event.code === 'KeyP' && !drawerOpen) {
+        event.preventDefault();
+        handleTogglePause();
       }
     };
 
@@ -668,7 +702,7 @@ export function GamePlayerPage({
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [drawerOpen, handleTogglePause, toggleFullscreen]);
+  }, [drawerOpen, handleTogglePause, overlayBlocksGameInput, toggleFullscreen]);
 
   const handleSelectMode = useCallback(
     (nextModeId: string) => {

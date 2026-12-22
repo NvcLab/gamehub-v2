@@ -312,7 +312,14 @@ export function ProfilePage() {
     return map;
   }, [achievementsData?.items]);
 
-  const availableUnlocks = serverProfile?.unlocks ?? [];
+  const availableUnlocks = useMemo(() => {
+    const merged = new Set<string>(serverProfile?.unlocks ?? []);
+    const level = serverProfile?.level ?? 1;
+    if (level >= 5) merged.add('frame:level_5');
+    if (level >= 10) merged.add('badge:veteran_10');
+    if (level >= 15) merged.add('frame:level_15');
+    return Array.from(merged);
+  }, [serverProfile?.level, serverProfile?.unlocks]);
   const frameUnlocks = useMemo(
     () => availableUnlocks.filter((id) => isFrameUnlock(id)),
     [availableUnlocks],

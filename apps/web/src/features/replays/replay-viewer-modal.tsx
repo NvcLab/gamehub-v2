@@ -218,6 +218,7 @@ export function ReplayViewerModal({
         user: null,
         promptSignIn: () => {},
       },
+      autoAttachListeners: false,
     });
   }, [colorblindPalette, locale, open, reducedMotion, resolvedTheme, target]);
 

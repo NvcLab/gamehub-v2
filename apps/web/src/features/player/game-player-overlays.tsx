@@ -494,6 +494,12 @@ export function PlayerDrawer({
       data-testid="player-drawer-backdrop"
       className="absolute inset-0 z-30 flex justify-end bg-canvas/65 backdrop-blur-xs"
     >
+      <button
+        type="button"
+        aria-label={t('player.drawer.closeAria')}
+        onClick={onClose}
+        className="flex-1 cursor-default bg-transparent"
+      />
       <aside
         aria-label={t('player.drawer.title')}
         data-testid="player-drawer"

@@ -1,7 +1,8 @@
 import { RoomShell, type RoomShellChatMessage, type RoomShellSeat } from '@gamehub/game-sdk/react';
 import { useNavigate, useParams } from '@tanstack/react-router';
-import { Trophy } from 'lucide-react';
+import { RefreshCw, Trophy, WifiOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useAuthStore } from '@/stores/auth-store';
 import { useI18n } from '@/stores/locale-store';
 import { fetchWsTicket } from './lobby-api';
 
@@ -47,15 +48,23 @@ export function RoomPage() {
   const [floatingEmoji, setFloatingEmoji] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(true);
+  const [disconnected, setDisconnected] = useState(false);
+  const [reconnectNonce, setReconnectNonce] = useState(0);
 
   const wsRef = useRef<WebSocket | null>(null);
+  const emojiTimerRef = useRef<number | null>(null);
+  const reconnectTimerRef = useRef<number | null>(null);
+  const isRuRef = useRef(isRu);
+  isRuRef.current = isRu;
 
   useEffect(() => {
+    void reconnectNonce;
     let active = true;
     const normalizedCode = code.trim().toUpperCase();
 
     async function connect() {
       setConnecting(true);
+      setDisconnected(false);
       setErrorMsg(null);
       const ticket = await fetchWsTicket();
       if (!active) return;
@@ -67,6 +76,8 @@ export function RoomPage() {
       } else {
         const savedGuest = window.sessionStorage.getItem(GUEST_TOKEN_STORAGE_KEY);
         if (savedGuest) params.set('guest_token', savedGuest);
+        const guestName = useAuthStore.getState().guest.displayName?.trim();
+        if (guestName) params.set('guest_name', guestName);
       }
 
       const wsUrl = `${wsProto}//${window.location.host}/ws${params.toString() ? `?${params.toString()}` : ''}`;
@@ -75,6 +86,7 @@ export function RoomPage() {
         socket = new WebSocket(wsUrl);
       } catch {
         setConnecting(false);
+        setDisconnected(true);
         return;
       }
       wsRef.current = socket;
@@ -82,6 +94,7 @@ export function RoomPage() {
       socket.onopen = () => {
         if (!active) return;
         setConnecting(false);
+        setDisconnected(false);
         socket.send(
           JSON.stringify({
             v: 1,
@@ -109,7 +122,13 @@ export function RoomPage() {
             setChat((prev) => [...prev.slice(-29), msg.message as RoomShellChatMessage]);
           } else if (msg.type === 'room.emoji' && typeof msg.emoji === 'string') {
             setFloatingEmoji(`${String(msg.sender_name ?? '')} ${msg.emoji}`);
-            window.setTimeout(() => setFloatingEmoji(null), 2200);
+            if (emojiTimerRef.current !== null) {
+              window.clearTimeout(emojiTimerRef.current);
+            }
+            emojiTimerRef.current = window.setTimeout(() => {
+              setFloatingEmoji(null);
+              emojiTimerRef.current = null;
+            }, 2200);
           } else if (msg.type === 'room.error' && typeof msg.message === 'string') {
             setErrorMsg(msg.message);
           }
@@ -120,13 +139,14 @@ export function RoomPage() {
 
       socket.onerror = () => {
         if (!active) return;
-        setErrorMsg(isRu ? 'Ошибка подключения к комнате' : 'Room connection error');
+        setErrorMsg(isRuRef.current ? 'Ошибка подключения к комнате' : 'Room connection error');
         setConnecting(false);
       };
 
       socket.onclose = () => {
         if (!active) return;
         setConnecting(false);
+        setDisconnected(true);
       };
     }
 
@@ -134,6 +154,14 @@ export function RoomPage() {
 
     return () => {
       active = false;
+      if (emojiTimerRef.current !== null) {
+        window.clearTimeout(emojiTimerRef.current);
+        emojiTimerRef.current = null;
+      }
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
       const sock = wsRef.current;
       if (sock && sock.readyState === WebSocket.OPEN) {
         sock.send(JSON.stringify({ v: 1, type: 'room.leave' }));
@@ -141,7 +169,7 @@ export function RoomPage() {
       sock?.close();
       wsRef.current = null;
     };
-  }, [code, isRu]);
+  }, [code, reconnectNonce]);
 
   const sendWs = (payload: Record<string, unknown>) => {
     const sock = wsRef.current;
@@ -204,6 +232,7 @@ export function RoomPage() {
       onSendChat={(text) => sendWs({ type: 'room.chat', text })}
       onSendEmoji={(emoji) => sendWs({ type: 'room.emoji', emoji })}
       onVoteRematch={() => sendWs({ type: 'room.rematch' })}
+      onForfeit={() => sendWs({ type: 'room.forfeit' })}
       onLeave={() => {
         sendWs({ type: 'room.leave' });
         void navigate({ to: '/lobby' });
@@ -239,19 +268,9 @@ export function RoomPage() {
         </span>
       </div>
 
-      {floatingEmoji ? (
-        <div className="text-center text-sm font-semibold text-foreground">{floatingEmoji}</div>
-      ) : null}
-
-      {errorMsg ? (
-        <div className="rounded-xl bg-destructive/10 px-3 py-1.5 text-center text-xs text-destructive">
-          {errorMsg}
-        </div>
-      ) : null}
-
-      {/* Live PvP Board */}
+      {/* Live PvP Board (overlays are absolute so reactions/errors never shift the grid) */}
       <div
-        className={`mx-auto w-full select-none rounded-2xl border border-border/80 bg-card p-2.5 sm:p-3 ${
+        className={`relative mx-auto w-full select-none rounded-2xl border border-border/80 bg-card p-2.5 sm:p-3 ${
           gameState.size === 15
             ? 'max-w-[540px]'
             : gameState.size === 9
@@ -259,6 +278,47 @@ export function RoomPage() {
               : 'max-w-[380px]'
         }`}
       >
+        {floatingEmoji ? (
+          <div
+            aria-live="polite"
+            className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-3"
+          >
+            <span className="rounded-full border border-border/80 bg-card/95 px-3.5 py-1 text-sm font-semibold text-foreground shadow-md backdrop-blur-sm">
+              {floatingEmoji}
+            </span>
+          </div>
+        ) : null}
+
+        {errorMsg ? (
+          <div
+            role="alert"
+            className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex justify-center"
+          >
+            <span className="rounded-xl border border-destructive/40 bg-card/95 px-3 py-1.5 text-center text-xs font-medium text-destructive shadow-md backdrop-blur-sm">
+              {errorMsg}
+            </span>
+          </div>
+        ) : null}
+
+        {disconnected ? (
+          <div
+            role="alert"
+            className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 rounded-2xl bg-card/85 p-4 text-center backdrop-blur-sm"
+          >
+            <WifiOff className="size-6 text-destructive" aria-hidden="true" />
+            <p className="text-sm font-semibold text-foreground">
+              {isRu ? 'Соединение с комнатой потеряно' : 'Disconnected from room'}
+            </p>
+            <button
+              type="button"
+              onClick={() => setReconnectNonce((n) => n + 1)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-500"
+            >
+              <RefreshCw className="size-3.5" aria-hidden="true" />
+              {isRu ? 'Переподключиться' : 'Reconnect'}
+            </button>
+          </div>
+        ) : null}
         <div
           className={`grid aspect-square w-full ${
             gameState.size === 15

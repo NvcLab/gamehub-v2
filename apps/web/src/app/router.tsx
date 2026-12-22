@@ -2,6 +2,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  Link,
   type RouterHistory,
 } from '@tanstack/react-router';
 import { AppShell } from '@/components/app-shell';
@@ -16,6 +17,7 @@ import { RoomPage } from '@/features/lobby/room-page';
 import { GamePlayerRoutePage } from '@/features/player/game-player-page';
 import { ProfilePage, PublicProfileRoutePage } from '@/features/profile/profile-page';
 import { SettingsPage } from '@/features/settings/settings-page';
+import { useI18n } from '@/stores/locale-store';
 
 export interface GamePlayerSearchParams {
   readonly mode?: string;
@@ -36,8 +38,33 @@ function readOptionalStringParam(value: unknown): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
+function NotFoundPage() {
+  const { locale } = useI18n();
+  const isRu = locale === 'ru';
+  return (
+    <div className="mx-auto flex max-w-md flex-col items-center gap-4 rounded-2xl border border-border bg-surface p-8 text-center">
+      <p className="font-mono text-4xl font-bold text-primary">404</p>
+      <h1 className="text-lg font-semibold text-foreground">
+        {isRu ? 'Страница не найдена' : 'Page not found'}
+      </h1>
+      <p className="text-sm text-muted-foreground">
+        {isRu
+          ? 'Возможно, ссылка устарела или в адресе допущена опечатка.'
+          : 'The link may be outdated or the address might be mistyped.'}
+      </p>
+      <Link
+        to="/"
+        className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
+      >
+        {isRu ? 'На главную' : 'Back to catalog'}
+      </Link>
+    </div>
+  );
+}
+
 const rootRoute = createRootRoute({
   component: AppShell,
+  notFoundComponent: NotFoundPage,
 });
 
 const indexRoute = createRoute({
