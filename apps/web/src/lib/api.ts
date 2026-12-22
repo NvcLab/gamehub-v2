@@ -8,13 +8,83 @@ import {
   healthCheck,
   listGames,
   type MeResponse,
+  patchMeProfile,
 } from '@gamehub/api-client';
+import type { GameRuns, RunFinishPayload, RunResult, RunStartResult } from '@gamehub/game-sdk';
 import { useAuthStore } from '@/stores/auth-store';
 
+export type LeaderboardScope = 'all' | 'friends' | 'around_me';
+export type LeaderboardDevice = 'all' | 'desktop' | 'mobile';
+export type LeaderboardPeriod = 'all_time' | 'weekly' | 'daily';
+
+export interface LeaderboardEntry {
+  readonly rank: number;
+  readonly user_id: string;
+  readonly username: string;
+  readonly display_name: string;
+  readonly avatar_url?: string | null;
+  readonly score: number;
+  readonly formatted_score?: string | null;
+  readonly rating?: number | null;
+  readonly rating_rd?: number | null;
+  readonly device?: 'desktop' | 'mobile' | null;
+  readonly run_id?: string | null;
+  readonly achieved_at?: string | null;
+  readonly is_current_user?: boolean;
+}
+
+export interface LeaderboardResponse {
+  readonly slug: string;
+  readonly mode: string;
+  readonly scope: LeaderboardScope;
+  readonly device: LeaderboardDevice;
+  readonly period: LeaderboardPeriod;
+  readonly total_players: number;
+  readonly current_user_rank?: number | null;
+  readonly entries: readonly LeaderboardEntry[];
+}
+
+export interface LeaderboardQueryParams {
+  readonly scope: LeaderboardScope;
+  readonly device: LeaderboardDevice;
+  readonly period: LeaderboardPeriod;
+  readonly limit?: number;
+}
+
+export interface ChallengeRunInfo {
+  readonly runId: string;
+  readonly seed: string;
+  readonly targetScore: number;
+  readonly challengerName: string;
+  readonly modeId?: string;
+}
+
+export interface RecentRunItem {
+  readonly runId: string;
+  readonly modeId: string;
+  readonly score: number;
+  readonly formattedScore?: string;
+  readonly durationMs?: number;
+  readonly achievedAt: string;
+  readonly rank?: number | null;
+  readonly isNewBest?: boolean;
+}
+
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
+
 export const apiClient = createGameHubApiClient({
-  baseUrl: import.meta.env.VITE_API_BASE_URL ?? '',
+  baseUrl: API_BASE_URL,
   getAccessToken: () => useAuthStore.getState().accessToken,
 });
+
+function buildApiUrl(path: string): string {
+  return `${API_BASE_URL}${path}`;
+}
+
+function buildAuthHeaders(accessTokenOverride?: string | null): Record<string, string> {
+  const token = accessTokenOverride ?? useAuthStore.getState().accessToken;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
 
 export async function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
   const response = await healthCheck({
@@ -81,4 +151,218 @@ export async function fetchMe(
   }
 
   throw new Error('Profile endpoint unavailable');
+}
+
+export async function patchMeProfilePreferences(
+  patch: Record<string, unknown>,
+  signal?: AbortSignal,
+  accessTokenOverride?: string | null,
+): Promise<MeResponse> {
+  const token = accessTokenOverride ?? useAuthStore.getState().accessToken;
+  if (!token) {
+    throw new Error('Not authenticated');
+  }
+
+  const response = await patchMeProfile({
+    client: apiClient,
+    signal,
+    body: patch,
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  if (response.data) {
+    return response.data;
+  }
+
+  throw new Error('Failed to sync profile preferences');
+}
+
+export async function fetchLeaderboard(
+  slug: string,
+  mode: string,
+  params: LeaderboardQueryParams,
+  signal?: AbortSignal,
+): Promise<LeaderboardResponse> {
+  const query = new URLSearchParams({
+    scope: params.scope,
+    device: params.device,
+    period: params.period,
+    limit: String(params.limit ?? 50),
+  });
+
+  const response = await fetch(
+    buildApiUrl(
+      `/api/v1/leaderboards/${encodeURIComponent(slug)}/${encodeURIComponent(mode)}?${query.toString()}`,
+    ),
+    {
+      method: 'GET',
+      signal,
+      headers: {
+        Accept: 'application/json',
+        ...buildAuthHeaders(),
+      },
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error(`Leaderboard unavailable (${response.status})`);
+  }
+
+  const body = (await response.json()) as Partial<LeaderboardResponse>;
+  return {
+    slug: body.slug ?? slug,
+    mode: body.mode ?? mode,
+    scope: body.scope ?? params.scope,
+    device: body.device ?? params.device,
+    period: body.period ?? params.period,
+    total_players: typeof body.total_players === 'number' ? body.total_players : 0,
+    current_user_rank: body.current_user_rank ?? null,
+    entries: Array.isArray(body.entries) ? body.entries : [],
+  };
+}
+
+export async function fetchChallengeRun(
+  runId: string,
+  signal?: AbortSignal,
+): Promise<ChallengeRunInfo | null> {
+  const response = await fetch(buildApiUrl(`/api/v1/runs/${encodeURIComponent(runId)}`), {
+    method: 'GET',
+    signal,
+    headers: {
+      Accept: 'application/json',
+      ...buildAuthHeaders(),
+    },
+  });
+
+  if (!response.ok) {
+    return null;
+  }
+
+  const body = (await response.json()) as {
+    readonly id?: string;
+    readonly run_id?: string;
+    readonly seed?: string;
+    readonly score?: number;
+    readonly mode_id?: string;
+    readonly username?: string;
+    readonly display_name?: string;
+  };
+
+  return {
+    runId: body.run_id ?? body.id ?? runId,
+    seed: body.seed ?? runId,
+    targetScore: typeof body.score === 'number' ? body.score : 0,
+    challengerName: body.display_name ?? body.username ?? 'Challenger',
+    modeId: body.mode_id,
+  };
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i] ?? 0);
+  }
+  return typeof btoa === 'function' ? btoa(binary) : '';
+}
+
+export function createAuthenticatedRunsAdapter(
+  slug: string,
+  options: {
+    readonly defaultModeId: string;
+    readonly challengeRunId?: string | null;
+    readonly getAccessToken?: () => string | null;
+  },
+): GameRuns {
+  const getToken = options.getAccessToken ?? (() => useAuthStore.getState().accessToken);
+
+  return {
+    async start(modeId?: string): Promise<RunStartResult> {
+      const token = getToken();
+      if (!token) {
+        return {
+          runToken: null,
+          seed: options.challengeRunId ?? `${Date.now().toString(16)}`,
+        };
+      }
+
+      const response = await fetch(buildApiUrl('/api/v1/runs/start'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          game_slug: slug,
+          mode_id: modeId ?? options.defaultModeId,
+          challenge_run_id: options.challengeRunId ?? undefined,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to start run (${response.status})`);
+      }
+
+      const body = (await response.json()) as {
+        readonly run_token?: string | null;
+        readonly seed?: string;
+      };
+      return {
+        runToken: body.run_token ?? null,
+        seed: body.seed ?? `${Date.now().toString(16)}`,
+      };
+    },
+
+    async finish(payload: RunFinishPayload): Promise<RunResult | null> {
+      const token = getToken();
+      if (!token || !payload.runToken) {
+        return null;
+      }
+
+      const response = await fetch(buildApiUrl('/api/v1/runs/submit'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          run_token: payload.runToken,
+          mode_id: payload.modeId ?? options.defaultModeId,
+          score: payload.score,
+          duration_ms: payload.durationMs,
+          metadata: payload.metadata ?? {},
+          replay_blob: payload.replay ? bytesToBase64(payload.replay) : undefined,
+        }),
+      });
+
+      if (!response.ok) {
+        return null;
+      }
+
+      const body = (await response.json()) as {
+        readonly run_id: string;
+        readonly score: number;
+        readonly is_new_best?: boolean;
+        readonly rank?: number | null;
+        readonly total_players?: number | null;
+        readonly xp_gained?: number;
+        readonly anticheat_status?: 'verified' | 'flagged' | 'rejected';
+        readonly unlocked_achievements?: RunResult['unlockedAchievements'];
+      };
+
+      return {
+        runId: body.run_id,
+        score: body.score,
+        isNewBest: body.is_new_best ?? false,
+        rank: body.rank ?? null,
+        totalPlayers: body.total_players ?? null,
+        xpGained: body.xp_gained ?? 0,
+        anticheatStatus: body.anticheat_status ?? 'verified',
+        unlockedAchievements: body.unlocked_achievements ?? [],
+      };
+    },
+  };
 }

@@ -219,3 +219,59 @@
   transition-duration: 0.01ms;
   scroll-behavior: auto;
 }
+
+/* High-Contrast Accessibility Mode */
+:root[data-high-contrast="true"],
+.dark[data-high-contrast="true"] {
+  --bg-canvas: #000000;
+  --bg-surface: #0a0a0f;
+  --bg-elevated: #14141f;
+  --border-subtle: rgba(255, 255, 255, 0.34);
+  --text-primary: #ffffff;
+  --text-muted: #e4e4e7;
+  --input: rgba(255, 255, 255, 0.42);
+  --platform-accent: #818cf8;
+  --ring: #a5b4fc;
+}
+
+.light[data-high-contrast="true"] {
+  --bg-canvas: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-elevated: #e2e8f0;
+  --border-subtle: rgba(9, 9, 11, 0.38);
+  --text-primary: #000000;
+  --text-muted: #18181b;
+  --input: rgba(9, 9, 11, 0.45);
+  --platform-accent: #3730a3;
+  --ring: #312e81;
+}
+
+[data-high-contrast="true"] *:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Colorblind-Friendly Accent Palettes */
+[data-colorblind-palette="deuteranopia"] {
+  --status-success: #0ea5e9;
+  --status-warning: #f59e0b;
+  --status-danger: #d946ef;
+  --accent-emerald: #0ea5e9;
+  --accent-rose: #d946ef;
+}
+
+[data-colorblind-palette="protanopia"] {
+  --status-success: #06b6d4;
+  --status-warning: #eab308;
+  --status-danger: #a855f7;
+  --accent-emerald: #06b6d4;
+  --accent-rose: #a855f7;
+}
+
+[data-colorblind-palette="tritanopia"] {
+  --status-success: #14b8a6;
+  --status-warning: #fb7185;
+  --status-danger: #e11d48;
+  --accent-amber: #fb7185;
+  --accent-sky: #14b8a6;
+}

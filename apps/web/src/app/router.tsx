@@ -4,13 +4,33 @@ import {
   createRouter,
   type RouterHistory,
 } from '@tanstack/react-router';
-import { Flame, Gamepad2, Swords, Trophy, User, Users } from 'lucide-react';
+import { Flame, Swords, User, Users } from 'lucide-react';
 import { AppShell } from '@/components/app-shell';
 import { AuthCallbackPage } from '@/features/auth/auth-callback-page';
 import { HomePage } from '@/features/home/home-page';
+import { LeaderboardsRoutePage } from '@/features/leaderboards/leaderboards-page';
 import { PlaceholderPage } from '@/features/placeholder/placeholder-page';
+import { GamePlayerRoutePage } from '@/features/player/game-player-page';
 import { ProfilePage } from '@/features/profile/profile-page';
 import { SettingsPage } from '@/features/settings/settings-page';
+
+export interface GamePlayerSearchParams {
+  readonly mode?: string;
+  readonly challenge?: string;
+}
+
+export interface LeaderboardsSearchParams {
+  readonly game?: string;
+  readonly mode?: string;
+}
+
+function readOptionalStringParam(value: unknown): string | undefined {
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
 
 const rootRoute = createRootRoute({
   component: AppShell,
@@ -67,25 +87,21 @@ const joinRoomRoute = createRoute({
 const gamePlayerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/games/$slug',
-  component: () => (
-    <PlaceholderPage
-      titleKey="placeholder.game.title"
-      descriptionKey="placeholder.game.description"
-      icon={Gamepad2}
-    />
-  ),
+  validateSearch: (search: Record<string, unknown>): GamePlayerSearchParams => ({
+    mode: readOptionalStringParam(search.mode),
+    challenge: readOptionalStringParam(search.challenge),
+  }),
+  component: GamePlayerRoutePage,
 });
 
 const leaderboardsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/leaderboards',
-  component: () => (
-    <PlaceholderPage
-      titleKey="placeholder.leaderboards.title"
-      descriptionKey="placeholder.leaderboards.description"
-      icon={Trophy}
-    />
-  ),
+  validateSearch: (search: Record<string, unknown>): LeaderboardsSearchParams => ({
+    game: readOptionalStringParam(search.game),
+    mode: readOptionalStringParam(search.mode),
+  }),
+  component: LeaderboardsRoutePage,
 });
 
 const friendsRoute = createRoute({
