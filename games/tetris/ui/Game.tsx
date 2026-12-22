@@ -1,0 +1,770 @@
+import type { GameAction, GameComponentProps } from '@gamehub/game-sdk';
+import {
+  type ArcadeButtonConfig,
+  ArcadeButtons,
+  type DPadDirection,
+  HiDpiCanvas,
+  type HiDpiCanvasSize,
+  TouchDPad,
+  useGameLoop,
+} from '@gamehub/game-sdk/react';
+import { Archive, ArrowDownToLine, Cpu, Play, RotateCcw, RotateCw } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { renderTetrisBoard } from './canvas-renderer.js';
+import {
+  ACTION_FINISH,
+  ACTION_HARD_DROP,
+  ACTION_HOLD,
+  ACTION_MOVE_LEFT,
+  ACTION_MOVE_RIGHT,
+  ACTION_ROTATE_CCW,
+  ACTION_ROTATE_CW,
+  ACTION_SOFT_DROP,
+  createTetrisEngine,
+  FallbackTetrisEngine,
+  normalizeTetrisMode,
+  SPRINT_TARGET_LINES,
+  TETRIS_ENGINE_VERSION,
+  type TetrisEngineHandle,
+  type TetrisRuntimeKind,
+  type TetrisSnapshot,
+  TICK_MS,
+} from './engine-bridge.js';
+import { createTetrisTranslator } from './i18n.js';
+import { PiecePreview } from './PiecePreview.js';
+import { ReplayView } from './ReplayView.js';
+
+export { ReplayView };
+
+interface TetrisSettings extends Record<string, unknown> {
+  readonly ghostPiece?: boolean;
+  readonly gridLines?: boolean;
+  readonly showControlsHint?: boolean;
+}
+
+const NEXT_SLOTS = [0, 1, 2, 3, 4] as const;
+
+type RunPhase = 'loading' | 'ready' | 'playing' | 'gameover';
+
+function mapGameActionToCode(action: GameAction): number | null {
+  switch (action) {
+    case 'left':
+      return ACTION_MOVE_LEFT;
+    case 'right':
+      return ACTION_MOVE_RIGHT;
+    case 'down':
+      return ACTION_SOFT_DROP;
+    case 'up':
+    case 'rotate_cw':
+      return ACTION_ROTATE_CW;
+    case 'rotate_ccw':
+      return ACTION_ROTATE_CCW;
+    case 'hard_drop':
+    case 'primary':
+      return ACTION_HARD_DROP;
+    case 'hold':
+    case 'secondary':
+      return ACTION_HOLD;
+    default:
+      return null;
+  }
+}
+
+function createLocalFallbackSeed(): string {
+  return `tetris-${Date.now().toString(36)}`;
+}
+
+export default function TetrisGame({ sdk }: GameComponentProps) {
+  const t = useMemo(() => createTetrisTranslator(sdk), [sdk]);
+  const mode = normalizeTetrisMode(sdk.modeId);
+
+  const [phase, setPhase] = useState<RunPhase>('loading');
+  const [paused, setPaused] = useState(false);
+  const [runtimeKind, setRuntimeKind] = useState<TetrisRuntimeKind>('js');
+  const [submitting, setSubmitting] = useState(false);
+  const [snapshot, setSnapshot] = useState<TetrisSnapshot | null>(null);
+
+  // Refs kept synchronously up-to-date for input handlers to avoid React passive-effect timing races.
+  const phaseRef = useRef<RunPhase>('loading');
+  const pausedRef = useRef<boolean>(false);
+  const engineRef = useRef<TetrisEngineHandle | null>(null);
+  const snapshotRef = useRef<TetrisSnapshot | null>(null);
+  const activeSeedRef = useRef<string>('');
+  const runTokenRef = useRef<string | null>(null);
+  const startedAtMsRef = useRef<number>(0);
+  const elapsedPlayMsRef = useRef<number>(0);
+  const tickAccumulatorMsRef = useRef<number>(0);
+  const flashAlphaRef = useRef<number>(0);
+  const runGenerationRef = useRef<number>(0);
+  const finishDispatchedRef = useRef<boolean>(false);
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const canvasSizeRef = useRef<HiDpiCanvasSize>({
+    cssWidth: 260,
+    cssHeight: 520,
+    pixelWidth: 260,
+    pixelHeight: 520,
+    dpr: 1,
+  });
+
+  const syncHudFromSnapshot = useCallback(
+    (snap: TetrisSnapshot) => {
+      if (mode === 'sprint') {
+        sdk.hud.setScore(snap.elapsed_ms, sdk.format.time(snap.elapsed_ms));
+        sdk.hud.setMetrics([
+          {
+            label: t('hud.lines'),
+            value: t('hud.sprintProgress', {
+              lines: Math.min(snap.lines, SPRINT_TARGET_LINES),
+              target: SPRINT_TARGET_LINES,
+            }),
+          },
+          { label: t('hud.pieces'), value: snap.pieces_locked },
+          { label: t('hud.time'), value: sdk.format.time(snap.elapsed_ms) },
+        ]);
+      } else {
+        sdk.hud.setScore(snap.score, sdk.format.number(snap.score));
+        sdk.hud.setMetrics([
+          { label: t('hud.lines'), value: snap.lines },
+          { label: t('hud.level'), value: t('hud.levelValue', { level: snap.level }) },
+          {
+            label: t('hud.combo'),
+            value: snap.combo > 0 ? t('hud.comboValue', { combo: snap.combo }) : '-',
+          },
+        ]);
+      }
+    },
+    [mode, sdk, t],
+  );
+
+  const drawFrame = useCallback(() => {
+    const canvas = canvasRef.current;
+    const snap = snapshotRef.current;
+    if (!canvas || !snap) {
+      return;
+    }
+    const settings = sdk.settings.get<TetrisSettings>();
+    const { cssWidth, cssHeight } = canvasSizeRef.current;
+    renderTetrisBoard(canvas, cssWidth, cssHeight, snap, {
+      theme: sdk.env.theme,
+      colorblindPalette: sdk.env.colorblindPalette,
+      reducedMotion: sdk.env.reducedMotion,
+      showGrid: settings.gridLines ?? true,
+      showGhost: settings.ghostPiece ?? true,
+      flashAlpha: flashAlphaRef.current,
+    });
+  }, [sdk]);
+
+  const applySnapshot = useCallback(
+    (snap: TetrisSnapshot) => {
+      snapshotRef.current = snap;
+      setSnapshot(snap);
+      syncHudFromSnapshot(snap);
+      drawFrame();
+    },
+    [drawFrame, syncHudFromSnapshot],
+  );
+
+  const finalizeRun = useCallback(
+    async (finalSnap: TetrisSnapshot, generation: number) => {
+      if (finishDispatchedRef.current) {
+        return;
+      }
+      finishDispatchedRef.current = true;
+      phaseRef.current = 'gameover';
+      setPhase('gameover');
+
+      sdk.replay.record(finalSnap.tick, ACTION_FINISH, 0);
+      sdk.replay.stop?.();
+      sdk.hud.setPlaying(false);
+
+      const isSprintWin = finalSnap.game_over_reason === 'sprint_complete';
+      if (isSprintWin) {
+        sdk.audio.playCue?.('win');
+        sdk.haptics.vibrate('success');
+      } else {
+        sdk.audio.playCue?.('game_over');
+        sdk.haptics.vibrate('error');
+      }
+
+      const durationMs = Math.max(
+        1,
+        Math.round(
+          elapsedPlayMsRef.current > 0
+            ? elapsedPlayMsRef.current
+            : Math.max(finalSnap.elapsed_ms, Date.now() - startedAtMsRef.current),
+        ),
+      );
+
+      let replayBytes: Uint8Array | undefined;
+      try {
+        replayBytes = sdk.replay.encode();
+      } catch {
+        replayBytes = undefined;
+      }
+
+      const metadata: Record<string, unknown> = {
+        mode,
+        lines: finalSnap.lines,
+        level: finalSnap.level,
+        pieces_locked: finalSnap.pieces_locked,
+        tetrises: finalSnap.tetrises,
+        max_combo: finalSnap.max_combo,
+        b2b_count: finalSnap.b2b_count,
+        ticks: finalSnap.tick,
+        elapsed_ms: finalSnap.elapsed_ms,
+        sprint_completed: isSprintWin,
+        game_over_reason: finalSnap.game_over_reason,
+      };
+
+      const submissionScore = mode === 'sprint' ? finalSnap.elapsed_ms : finalSnap.score;
+      const shouldSubmitRun = mode === 'marathon' || isSprintWin;
+
+      setSubmitting(true);
+      let serverResult = null;
+      if (shouldSubmitRun) {
+        try {
+          serverResult = await sdk.runs.finish({
+            runToken: runTokenRef.current,
+            modeId: mode,
+            score: submissionScore,
+            durationMs,
+            replay: replayBytes,
+            metadata,
+          });
+        } catch {
+          serverResult = null;
+        } finally {
+          if (runGenerationRef.current === generation) {
+            setSubmitting(false);
+          }
+        }
+      } else if (runGenerationRef.current === generation) {
+        setSubmitting(false);
+      }
+
+      if (runGenerationRef.current !== generation) {
+        return;
+      }
+
+      const finalDisplayScore = serverResult?.score ?? submissionScore;
+      const formattedScore =
+        mode === 'sprint'
+          ? sdk.format.time(finalDisplayScore)
+          : sdk.format.number(finalDisplayScore);
+
+      sdk.hud.showSummary({
+        score: finalDisplayScore,
+        formattedScore,
+        isNewBest: serverResult?.isNewBest,
+        outcome: isSprintWin ? 'win' : mode === 'sprint' ? 'loss' : 'finished',
+        rank: serverResult?.rank ?? null,
+        totalPlayers: serverResult?.totalPlayers ?? null,
+        xpGained: serverResult?.xpGained,
+        unlockedAchievements: serverResult?.unlockedAchievements,
+        challengeSeed: activeSeedRef.current,
+        runId: serverResult?.runId ?? null,
+        metrics: [
+          { label: t('hud.lines'), value: finalSnap.lines },
+          { label: t('hud.tetrises'), value: finalSnap.tetrises },
+          { label: t('hud.level'), value: t('hud.levelValue', { level: finalSnap.level }) },
+          { label: t('hud.mode'), value: t(`modes.${mode}`) },
+        ],
+      });
+    },
+    [mode, sdk, t],
+  );
+
+  const initializeRun = useCallback(async () => {
+    const generation = runGenerationRef.current + 1;
+    runGenerationRef.current = generation;
+    finishDispatchedRef.current = false;
+    tickAccumulatorMsRef.current = 0;
+    elapsedPlayMsRef.current = 0;
+    flashAlphaRef.current = 0;
+    pausedRef.current = false;
+    phaseRef.current = 'loading';
+    setPaused(false);
+    setSubmitting(false);
+    setPhase('loading');
+    sdk.hud.setPlaying(false);
+
+    engineRef.current?.dispose();
+    engineRef.current = null;
+
+    let seed = sdk.env.challenge?.seed ?? sdk.env.daily?.seed ?? createLocalFallbackSeed();
+    let runToken: string | null = null;
+    try {
+      const started = await sdk.runs.start(mode);
+      if (started?.seed) {
+        seed = started.seed;
+      }
+      runToken = started?.runToken ?? null;
+    } catch {
+      runToken = null;
+    }
+
+    if (runGenerationRef.current !== generation) {
+      return;
+    }
+
+    let engine: TetrisEngineHandle;
+    try {
+      engine = await createTetrisEngine(mode, seed);
+    } catch {
+      engine = new FallbackTetrisEngine(mode, seed);
+    }
+
+    if (runGenerationRef.current !== generation) {
+      engine.dispose();
+      return;
+    }
+
+    engineRef.current = engine;
+    activeSeedRef.current = seed;
+    runTokenRef.current = runToken;
+    setRuntimeKind(engine.runtime);
+
+    sdk.replay.reset();
+    sdk.replay.start?.(seed, TETRIS_ENGINE_VERSION);
+    const initialSnap = engine.snapshot();
+    phaseRef.current = 'ready';
+    setPhase('ready');
+    applySnapshot(initialSnap);
+  }, [applySnapshot, mode, sdk]);
+
+  useEffect(() => {
+    void initializeRun();
+    return () => {
+      runGenerationRef.current += 1;
+      engineRef.current?.dispose();
+      engineRef.current = null;
+      sdk.hud.setPlaying(false);
+    };
+  }, [initializeRun, sdk]);
+
+  const startPlaying = useCallback(() => {
+    if (phaseRef.current !== 'ready') {
+      return;
+    }
+    startedAtMsRef.current = Date.now();
+    elapsedPlayMsRef.current = 0;
+    tickAccumulatorMsRef.current = 0;
+    phaseRef.current = 'playing';
+    setPhase('playing');
+    sdk.hud.setPlaying(true);
+  }, [sdk]);
+
+  const handleEngineAction = useCallback(
+    (actionCode: number) => {
+      if (pausedRef.current) {
+        return;
+      }
+      if (phaseRef.current === 'loading' || phaseRef.current === 'gameover') {
+        return;
+      }
+      const engine = engineRef.current;
+      if (!engine) {
+        return;
+      }
+
+      if (phaseRef.current === 'ready') {
+        startPlaying();
+      }
+
+      const prevSnap = snapshotRef.current;
+      const changed = engine.applyAction(actionCode);
+      if (!changed) {
+        return;
+      }
+
+      sdk.replay.record(engine.tick(), actionCode, 0);
+      const nextSnap = engine.snapshot();
+
+      if (nextSnap.last_cleared_lines > 0) {
+        flashAlphaRef.current = nextSnap.last_cleared_lines === 4 ? 0.95 : 0.55;
+        sdk.audio.playCue?.(nextSnap.last_cleared_lines === 4 ? 'win' : 'score');
+        sdk.haptics.vibrate(nextSnap.last_cleared_lines === 4 ? 'success' : 'tap');
+      } else if (actionCode === ACTION_HARD_DROP) {
+        sdk.audio.playCue?.('drop');
+        sdk.haptics.vibrate('tap');
+      } else if (
+        actionCode === ACTION_ROTATE_CW ||
+        actionCode === ACTION_ROTATE_CCW ||
+        actionCode === ACTION_HOLD
+      ) {
+        if (
+          prevSnap?.active?.rotation !== nextSnap.active?.rotation ||
+          actionCode === ACTION_HOLD
+        ) {
+          sdk.audio.playCue?.('rotate');
+          sdk.haptics.vibrate('tap');
+        }
+      }
+
+      applySnapshot(nextSnap);
+
+      if (nextSnap.game_over) {
+        void finalizeRun(nextSnap, runGenerationRef.current);
+      }
+    },
+    [applySnapshot, finalizeRun, sdk, startPlaying],
+  );
+
+  // Subscribe to SDK input actions (KeyboardEvent.code remapped by InputManager, KeyF reserved).
+  useEffect(() => {
+    return sdk.input.onAction((action, pressed) => {
+      if (!pressed) {
+        return;
+      }
+      if (action === 'restart') {
+        void initializeRun();
+        return;
+      }
+      const code = mapGameActionToCode(action);
+      if (code !== null) {
+        handleEngineAction(code);
+      }
+    });
+  }, [handleEngineAction, initializeRun, sdk]);
+
+  // Subscribe to GameShell HUD pause & restart callbacks.
+  useEffect(() => {
+    const offPause = sdk.hud.onPauseChange((nextPaused) => {
+      pausedRef.current = nextPaused;
+      setPaused(nextPaused);
+    });
+    const offRestart = sdk.hud.onRestart(() => {
+      void initializeRun();
+    });
+    return () => {
+      offPause();
+      offRestart();
+    };
+  }, [initializeRun, sdk]);
+
+  // Fixed-timestep simulation loop (50ms logical ticks = 20 Hz).
+  useGameLoop(
+    (dtMs) => {
+      const engine = engineRef.current;
+      if (!engine || phaseRef.current !== 'playing' || pausedRef.current) {
+        return;
+      }
+
+      elapsedPlayMsRef.current += dtMs;
+      tickAccumulatorMsRef.current += dtMs;
+
+      if (flashAlphaRef.current > 0) {
+        flashAlphaRef.current = Math.max(0, flashAlphaRef.current - dtMs * 0.003);
+      }
+
+      let stepped = false;
+      let latestSnap = snapshotRef.current;
+      let maxStepsPerFrame = 6;
+      while (tickAccumulatorMsRef.current >= TICK_MS && maxStepsPerFrame > 0) {
+        tickAccumulatorMsRef.current -= TICK_MS;
+        maxStepsPerFrame -= 1;
+        const alive = engine.stepTick();
+        latestSnap = engine.snapshot();
+        stepped = true;
+
+        if (latestSnap.last_cleared_lines > 0) {
+          flashAlphaRef.current = latestSnap.last_cleared_lines === 4 ? 0.95 : 0.55;
+          sdk.audio.playCue?.(latestSnap.last_cleared_lines === 4 ? 'win' : 'score');
+          sdk.haptics.vibrate(latestSnap.last_cleared_lines === 4 ? 'success' : 'tap');
+        }
+
+        if (!alive || latestSnap.game_over) {
+          applySnapshot(latestSnap);
+          void finalizeRun(latestSnap, runGenerationRef.current);
+          return;
+        }
+      }
+
+      if (stepped && latestSnap) {
+        applySnapshot(latestSnap);
+      } else if (flashAlphaRef.current > 0) {
+        drawFrame();
+      }
+    },
+    {
+      enabled: phase === 'playing',
+      paused,
+      fixedDeltaMs: 16,
+      autoPauseOnHidden: true,
+    },
+  );
+
+  // Redraw when render callback updates.
+  useEffect(() => {
+    drawFrame();
+  }, [drawFrame]);
+
+  const handleCanvasResize = useCallback(
+    (size: HiDpiCanvasSize) => {
+      canvasSizeRef.current = size;
+      drawFrame();
+    },
+    [drawFrame],
+  );
+
+  const handleDPadAction = useCallback(
+    (dir: DPadDirection, pressed: boolean) => {
+      if (!pressed) {
+        return;
+      }
+      if (dir === 'left') handleEngineAction(ACTION_MOVE_LEFT);
+      else if (dir === 'right') handleEngineAction(ACTION_MOVE_RIGHT);
+      else if (dir === 'down') handleEngineAction(ACTION_SOFT_DROP);
+      else if (dir === 'up') handleEngineAction(ACTION_ROTATE_CW);
+    },
+    [handleEngineAction],
+  );
+
+  const handleArcadeButtonAction = useCallback(
+    (action: GameAction, pressed: boolean) => {
+      if (!pressed) {
+        return;
+      }
+      const code = mapGameActionToCode(action);
+      if (code !== null) {
+        handleEngineAction(code);
+      }
+    },
+    [handleEngineAction],
+  );
+
+  const arcadeButtonConfigs = useMemo<readonly ArcadeButtonConfig[]>(
+    () => [
+      {
+        id: 'rotate-ccw',
+        action: 'rotate_ccw',
+        label: t('actions.rotateCcw'),
+        ariaLabel: t('actions.rotateCcw'),
+        icon: RotateCcw,
+      },
+      {
+        id: 'rotate-cw',
+        preset: 'rotate',
+        action: 'rotate_cw',
+        label: t('actions.rotateCw'),
+        ariaLabel: t('actions.rotateCw'),
+        icon: RotateCw,
+      },
+      {
+        id: 'hold',
+        preset: 'hold',
+        action: 'hold',
+        label: t('actions.hold'),
+        ariaLabel: t('actions.hold'),
+        icon: Archive,
+      },
+      {
+        id: 'hard-drop',
+        preset: 'drop',
+        action: 'hard_drop',
+        label: t('actions.hardDrop'),
+        ariaLabel: t('actions.hardDrop'),
+        icon: ArrowDownToLine,
+      },
+    ],
+    [t],
+  );
+
+  const settings = sdk.settings.get<TetrisSettings>();
+  const showControlsHint = settings.showControlsHint !== false;
+  const isMobile = sdk.env.device === 'mobile';
+
+  return (
+    <div
+      data-testid="tetris-game-root"
+      data-mode={mode}
+      data-phase={phase}
+      data-runtime={runtimeKind}
+      className="flex h-full w-full max-w-full flex-col items-center justify-center gap-3 overflow-x-hidden px-2 py-2 sm:px-4 sm:py-3"
+    >
+      {/* Main Arena Row: Hold | Playfield | Next 5 */}
+      <div className="flex w-full max-w-[540px] items-start justify-center gap-2 sm:gap-4">
+        {/* Hold + Telemetry Sidebar */}
+        <aside
+          aria-label={t('hud.hold')}
+          className="flex w-[76px] shrink-0 flex-col gap-2 sm:w-[96px]"
+        >
+          <div
+            data-testid="tetris-hold-panel"
+            className="flex flex-col items-center gap-1.5 rounded-xl border border-border bg-surface/90 p-2 shadow-sm"
+          >
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {t('hud.hold')}
+            </span>
+            <PiecePreview
+              kind={snapshot?.hold ?? null}
+              colorblindPalette={sdk.env.colorblindPalette}
+              size={isMobile ? 'sm' : 'md'}
+              dimmed={snapshot?.hold_used ?? false}
+              emptyLabel={t('hud.emptyHold')}
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5 rounded-xl border border-border bg-surface/90 p-2 text-center shadow-sm">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {mode === 'sprint' ? t('hud.lines') : t('hud.level')}
+            </span>
+            <span
+              data-testid="tetris-side-stat"
+              className="font-mono text-sm font-bold tabular-nums text-violet-400"
+            >
+              {mode === 'sprint'
+                ? t('hud.sprintProgress', {
+                    lines: Math.min(snapshot?.lines ?? 0, SPRINT_TARGET_LINES),
+                    target: SPRINT_TARGET_LINES,
+                  })
+                : t('hud.levelValue', { level: snapshot?.level ?? 1 })}
+            </span>
+            {runtimeKind === 'wasm' && (
+              <span
+                className="inline-flex items-center justify-center gap-1 text-[10px] font-mono text-violet-300/80"
+                title="WASM"
+              >
+                <Cpu className="size-3" aria-hidden="true" />
+                WASM
+              </span>
+            )}
+          </div>
+        </aside>
+
+        {/* Central 10x20 HiDPI Playfield */}
+        <div className="relative aspect-[1/2] w-[200px] max-w-[270px] shrink-0 overflow-hidden rounded-xl border border-violet-500/35 bg-surface shadow-xl sm:w-[260px]">
+          <HiDpiCanvas
+            canvasRef={canvasRef}
+            onResize={handleCanvasResize}
+            aria-label={t('board.ariaLabel')}
+            data-testid="tetris-board-canvas"
+          />
+
+          {phase === 'loading' && (
+            <div
+              data-testid="tetris-loading-overlay"
+              className="absolute inset-0 flex items-center justify-center bg-background/75 backdrop-blur-[2px]"
+            >
+              <span className="text-xs font-medium text-muted-foreground">
+                {t('status.loading')}
+              </span>
+            </div>
+          )}
+
+          {phase === 'ready' && (
+            <div
+              data-testid="tetris-ready-overlay"
+              className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/70 p-4 text-center backdrop-blur-[2px]"
+            >
+              <p className="text-base font-bold tracking-tight text-foreground">
+                {t('status.readyTitle')}
+              </p>
+              <p className="max-w-[200px] text-xs text-muted-foreground">{t('status.readyHint')}</p>
+              <button
+                type="button"
+                onClick={startPlaying}
+                data-testid="tetris-play-button"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-violet-500 px-4 text-xs font-semibold text-white shadow-md transition hover:bg-violet-400"
+              >
+                <Play className="size-3.5" aria-hidden="true" />
+                <span>{t('actions.play')}</span>
+              </button>
+            </div>
+          )}
+
+          {phase === 'playing' && paused && (
+            <div
+              data-testid="tetris-paused-overlay"
+              className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background/75 p-4 text-center backdrop-blur-[2px]"
+            >
+              <p className="text-base font-bold text-foreground">{t('status.paused')}</p>
+              <p className="max-w-[200px] text-xs text-muted-foreground">
+                {t('status.pausedHint')}
+              </p>
+            </div>
+          )}
+
+          {phase === 'gameover' && (
+            <div
+              data-testid="tetris-gameover-overlay"
+              className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background/80 p-4 text-center backdrop-blur-[2px]"
+            >
+              <p className="text-base font-bold text-foreground">
+                {snapshot?.game_over_reason === 'sprint_complete'
+                  ? t('status.sprintComplete')
+                  : t('status.gameOver')}
+              </p>
+              {snapshot?.game_over_reason && (
+                <p className="text-xs text-muted-foreground">
+                  {t(`status.reason.${snapshot.game_over_reason}`)}
+                </p>
+              )}
+              {submitting && (
+                <p className="text-[11px] font-medium text-violet-400">{t('status.submitting')}</p>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Next 5-Piece Queue Sidebar */}
+        <aside
+          aria-label={t('hud.next')}
+          data-testid="tetris-next-panel"
+          className="flex w-[76px] shrink-0 flex-col items-center gap-1.5 rounded-xl border border-border bg-surface/90 p-2 shadow-sm sm:w-[96px]"
+        >
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            {t('hud.next')}
+          </span>
+          <div className="flex flex-col items-center gap-1">
+            {NEXT_SLOTS.map((slot) => (
+              <PiecePreview
+                key={`next-slot-${slot}`}
+                kind={snapshot?.next[slot] ?? null}
+                colorblindPalette={sdk.env.colorblindPalette}
+                size={slot === 0 && !isMobile ? 'md' : 'sm'}
+              />
+            ))}
+          </div>
+        </aside>
+      </div>
+
+      {/* Mobile Touch Controls */}
+      {isMobile && (
+        <div
+          data-testid="tetris-mobile-controls"
+          className="flex w-full max-w-[420px] items-center justify-between gap-3 pt-1"
+        >
+          <TouchDPad
+            onAction={handleDPadAction}
+            haptics={sdk.haptics}
+            size="sm"
+            disabled={phase === 'loading' || phase === 'gameover' || paused}
+            ariaLabel={t('controls.dpadLabel')}
+            labels={{
+              up: t('actions.rotateCw'),
+              down: t('actions.down'),
+              left: t('actions.left'),
+              right: t('actions.right'),
+            }}
+          />
+          <ArcadeButtons
+            buttons={arcadeButtonConfigs}
+            onAction={handleArcadeButtonAction}
+            haptics={sdk.haptics}
+            disabled={phase === 'loading' || phase === 'gameover' || paused}
+            ariaLabel={t('controls.buttonsLabel')}
+          />
+        </div>
+      )}
+
+      {/* Compact Controls Hint */}
+      {showControlsHint && (
+        <p className="max-w-[460px] text-center text-[11px] text-muted-foreground">
+          {isMobile ? t('controls.touchHint') : t('controls.hint')}
+        </p>
+      )}
+    </div>
+  );
+}

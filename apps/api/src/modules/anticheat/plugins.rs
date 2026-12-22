@@ -3,10 +3,12 @@ use std::sync::Arc;
 use game_2048_engine::Mode2048;
 use game_core::replay::REPLAY_FORMAT_VERSION;
 use game_core::{MAX_REPLAY_EVENTS, ReplayEvent, ReplayLog};
+use game_tetris_engine::TetrisMode;
 use snake_engine::SnakeMode;
 
 use crate::modules::anticheat::validator::{
-    GameValidator, ValidationInput, ValidationVerdict, ValidatorRegistration,
+    AnticheatStrategy, DefaultHeuristicValidator, GameValidator, ValidationInput,
+    ValidationVerdict, ValidatorRegistration,
 };
 
 /// Binary magic header written by `@gamehub/game-sdk`'s `ReplayRecorder` (`"GHR1"`).
@@ -22,6 +24,9 @@ impl GameValidator for SnakeValidator {
     }
 
     fn validate(&self, input: &ValidationInput) -> ValidationVerdict {
+        if input.strategy != AnticheatStrategy::DeterministicReplay {
+            return DefaultHeuristicValidator.validate(input);
+        }
         if input.duration_ms < 0 {
             return ValidationVerdict::rejected("negative_duration");
         }
@@ -86,6 +91,9 @@ impl GameValidator for Game2048Validator {
     }
 
     fn validate(&self, input: &ValidationInput) -> ValidationVerdict {
+        if input.strategy != AnticheatStrategy::DeterministicReplay {
+            return DefaultHeuristicValidator.validate(input);
+        }
         if input.duration_ms < 0 {
             return ValidationVerdict::rejected("negative_duration");
         }
@@ -140,7 +148,100 @@ inventory::submit! {
     }
 }
 
+/// Deterministic server-side replay validator for `games/tetris`.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct TetrisValidator;
+
+impl GameValidator for TetrisValidator {
+    fn slug(&self) -> &'static str {
+        "tetris"
+    }
+
+    fn validate(&self, input: &ValidationInput) -> ValidationVerdict {
+        if input.strategy != AnticheatStrategy::DeterministicReplay {
+            return DefaultHeuristicValidator.validate(input);
+        }
+        if input.duration_ms < 0 {
+            return ValidationVerdict::rejected("negative_duration");
+        }
+        if input.claimed_score < 0 {
+            return ValidationVerdict::rejected("negative_score");
+        }
+
+        let Ok(mode) = TetrisMode::parse(&input.mode_id) else {
+            return ValidationVerdict::rejected("invalid_tetris_mode");
+        };
+
+        let log = match resolve_replay_log(input) {
+            Ok(Some(log)) => log,
+            Ok(None) => {
+                return if mode == TetrisMode::Marathon && input.claimed_score == 0 {
+                    ValidationVerdict::verified(Some(0))
+                } else {
+                    ValidationVerdict::rejected("missing_replay_blob")
+                };
+            }
+            Err(reason) => return ValidationVerdict::rejected(reason),
+        };
+
+        let Ok(expected_engine) = u32::try_from(input.engine_version) else {
+            return ValidationVerdict::rejected("invalid_engine_version");
+        };
+        if log.engine_version != expected_engine {
+            return ValidationVerdict::rejected("engine_version_mismatch");
+        }
+
+        match game_tetris_engine::replay(mode, &input.seed, &log) {
+            Ok(summary) => match mode {
+                TetrisMode::Marathon => {
+                    let replayed_score = i64::from(summary.score);
+                    if replayed_score == input.claimed_score {
+                        ValidationVerdict::verified(Some(replayed_score))
+                    } else {
+                        ValidationVerdict::rejected(format!(
+                            "score_mismatch:claimed={},replayed={replayed_score}",
+                            input.claimed_score
+                        ))
+                    }
+                }
+                TetrisMode::Sprint => {
+                    if !summary.sprint_completed {
+                        return ValidationVerdict::rejected("sprint_not_completed");
+                    }
+                    let replayed_time_ms = i64::from(summary.elapsed_ms);
+                    if replayed_time_ms <= 0 {
+                        return ValidationVerdict::rejected("invalid_sprint_time");
+                    }
+                    if replayed_time_ms == input.claimed_score {
+                        ValidationVerdict::verified(Some(replayed_time_ms))
+                    } else {
+                        ValidationVerdict::rejected(format!(
+                            "score_mismatch:claimed={},replayed={replayed_time_ms}",
+                            input.claimed_score
+                        ))
+                    }
+                }
+            },
+            Err(err) => ValidationVerdict::rejected(format!("tetris_replay_failed:{err}")),
+        }
+    }
+}
+
+inventory::submit! {
+    ValidatorRegistration {
+        slug: "tetris",
+        factory: || Arc::new(TetrisValidator),
+    }
+}
+
 fn resolve_replay_log(input: &ValidationInput) -> Result<Option<ReplayLog>, &'static str> {
+    // Check explicit `"GHR1"` magic header first so long SDK binary replays are never
+    // accidentally misparsed by headerless `postcard` decoding.
+    if let Some(raw) = &input.decoded_replay
+        && raw.starts_with(GHR1_MAGIC)
+    {
+        return decode_ghr1_replay(raw, &input.seed).map(Some);
+    }
     if let Some(log) = &input.replay_log {
         return Ok(Some(log.clone()));
     }
@@ -669,6 +770,281 @@ mod tests {
             .await?;
         assert_eq!(missing.status, AnticheatStatus::Rejected);
         assert_eq!(missing.reason.as_deref(), Some("missing_replay_blob"));
+        Ok(())
+    }
+
+    fn score_tetris_board(board: &[u8], width: usize, height: usize) -> i32 {
+        let mut heights = vec![0_i32; width];
+        let mut holes = 0_i32;
+        for (col, col_height) in heights.iter_mut().enumerate().take(width) {
+            let mut seen_block = false;
+            for row in 0..height {
+                let filled = board.get(row * width + col).copied().unwrap_or(0) != 0;
+                if filled {
+                    if !seen_block {
+                        *col_height = i32::try_from(height - row).unwrap_or(0);
+                        seen_block = true;
+                    }
+                } else if seen_block {
+                    holes += 1;
+                }
+            }
+        }
+        let aggregate_height: i32 = heights.iter().sum();
+        let mut bumpiness = 0_i32;
+        for col in 0..width.saturating_sub(1) {
+            bumpiness += (heights[col] - heights[col + 1]).abs();
+        }
+        -aggregate_height * 5 - holes * 36 - bumpiness * 2
+    }
+
+    fn build_genuine_tetris_run(
+        mode: TetrisMode,
+        seed: &str,
+        max_pieces: u32,
+    ) -> Result<(u32, u32, bool, ReplayLog), Box<dyn std::error::Error>> {
+        use game_tetris_engine::{
+            ACTION_FINISH as FINISH_TETRIS, BOARD_WIDTH, ENGINE_VERSION as EV_TETRIS, TetrisAction,
+            TetrisEngine, VISIBLE_HEIGHT,
+        };
+
+        let mut engine = TetrisEngine::new(mode, seed);
+        let mut log = ReplayLog::new(EV_TETRIS);
+
+        for _ in 0..max_pieces {
+            if engine.is_game_over() {
+                break;
+            }
+            engine.step_tick();
+            if engine.is_game_over() {
+                break;
+            }
+
+            let mut best_eval = i32::MIN;
+            let mut best_plan: Vec<TetrisAction> = vec![TetrisAction::HardDrop];
+
+            for rot in 0..4_u8 {
+                for shift in -5..=5_i32 {
+                    let mut sim = engine.clone();
+                    let mut plan = Vec::with_capacity(10);
+                    for _ in 0..rot {
+                        if sim.apply_action(TetrisAction::RotateCw) {
+                            plan.push(TetrisAction::RotateCw);
+                        }
+                    }
+                    if shift < 0 {
+                        for _ in 0..shift.unsigned_abs() {
+                            if sim.apply_action(TetrisAction::MoveLeft) {
+                                plan.push(TetrisAction::MoveLeft);
+                            }
+                        }
+                    } else {
+                        for _ in 0..shift {
+                            if sim.apply_action(TetrisAction::MoveRight) {
+                                plan.push(TetrisAction::MoveRight);
+                            }
+                        }
+                    }
+                    let lines_before = sim.lines();
+                    sim.apply_action(TetrisAction::HardDrop);
+                    plan.push(TetrisAction::HardDrop);
+                    let cleared = sim.lines().saturating_sub(lines_before).cast_signed();
+                    let snap = sim.snapshot();
+                    let eval = score_tetris_board(&snap.board, BOARD_WIDTH, VISIBLE_HEIGHT)
+                        + cleared * 76
+                        - if sim.is_game_over() && snap.lines < 40 {
+                            10_000
+                        } else {
+                            0
+                        };
+                    if eval > best_eval {
+                        best_eval = eval;
+                        best_plan = plan;
+                    }
+                }
+            }
+
+            for action in best_plan {
+                if engine.is_game_over() {
+                    break;
+                }
+                engine.apply_action(action);
+                log.push(ReplayEvent {
+                    tick: engine.tick(),
+                    action: action.as_action_code(),
+                    value: 0,
+                })?;
+            }
+        }
+
+        log.push(ReplayEvent {
+            tick: engine.tick(),
+            action: FINISH_TETRIS,
+            value: 0,
+        })?;
+
+        let sprint_completed =
+            engine.lines() >= game_tetris_engine::SPRINT_TARGET_LINES && engine.is_game_over();
+        Ok((engine.score(), engine.elapsed_ms(), sprint_completed, log))
+    }
+
+    fn make_tetris_validation_input(
+        mode_id: &str,
+        seed: &str,
+        claimed_score: i64,
+    ) -> ValidationInput {
+        ValidationInput {
+            game_slug: "tetris".to_owned(),
+            mode_id: mode_id.to_owned(),
+            engine_version: 1,
+            seed: seed.to_owned(),
+            claimed_score,
+            duration_ms: 25_000,
+            is_daily: false,
+            device_type: DeviceType::Desktop,
+            strategy: AnticheatStrategy::DeterministicReplay,
+            metadata: json!({}),
+            decoded_replay: None,
+            replay_log: None,
+            game_config: json!({
+                "anticheat": {
+                    "strategy": "deterministic_replay"
+                }
+            }),
+        }
+    }
+
+    #[test]
+    fn tetris_validator_is_registered_via_inventory() {
+        let registry = ValidatorRegistry::from_inventory();
+        assert!(registry.has_custom_validator("tetris"));
+        assert_eq!(registry.resolve("tetris").slug(), "tetris");
+    }
+
+    #[tokio::test]
+    async fn verifies_genuine_tetris_marathon_postcard_and_sprint_ghr1_replays()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let engine = AnticheatEngine::new();
+
+        // Marathon via postcard ReplayLog
+        let marathon_seed = "tetris-anticheat-marathon-v1";
+        let (marathon_score, _, _, marathon_log) =
+            build_genuine_tetris_run(TetrisMode::Marathon, marathon_seed, 30)?;
+        assert!(marathon_score > 0, "expected positive marathon score");
+        let marathon_compressed = compress_zstd(&marathon_log.encode_postcard()?, 3)?;
+
+        let marathon_verdict = engine
+            .verify_submission(
+                make_tetris_validation_input("marathon", marathon_seed, i64::from(marathon_score)),
+                Some(marathon_compressed),
+            )
+            .await?;
+        assert_eq!(marathon_verdict.status, AnticheatStatus::Verified);
+        assert_eq!(
+            marathon_verdict.computed_score,
+            Some(i64::from(marathon_score))
+        );
+        assert_eq!(marathon_verdict.reason, None);
+
+        // Sprint 40 via SDK "GHR1" binary replay envelope
+        let sprint_seed = "tetris-anticheat-sprint-v1";
+        let (_, sprint_elapsed_ms, sprint_completed, sprint_log) =
+            build_genuine_tetris_run(TetrisMode::Sprint, sprint_seed, 160)?;
+        assert!(sprint_completed, "expected heuristic run to clear 40 lines");
+        assert!(sprint_elapsed_ms > 0);
+        let sprint_ghr1 = encode_ghr1_replay_for_test(sprint_seed, &sprint_log);
+        let sprint_compressed = compress_zstd(&sprint_ghr1, 3)?;
+
+        let sprint_verdict = engine
+            .verify_submission(
+                make_tetris_validation_input("sprint", sprint_seed, i64::from(sprint_elapsed_ms)),
+                Some(sprint_compressed),
+            )
+            .await?;
+        assert_eq!(
+            sprint_verdict.status,
+            AnticheatStatus::Verified,
+            "sprint_verdict rejected: {:?}",
+            sprint_verdict.reason
+        );
+        assert_eq!(
+            sprint_verdict.computed_score,
+            Some(i64::from(sprint_elapsed_ms))
+        );
+        assert_eq!(sprint_verdict.reason, None);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn rejects_spoofed_tetris_score_time_seed_and_incomplete_sprint()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let engine = AnticheatEngine::new();
+
+        // Spoofed marathon score + tampered seed
+        let seed = "tetris-anticheat-reject-v1";
+        let (score, _, _, log) = build_genuine_tetris_run(TetrisMode::Marathon, seed, 25)?;
+        assert!(score > 0);
+        let compressed = compress_zstd(&log.encode_postcard()?, 3)?;
+
+        let spoofed_score = engine
+            .verify_submission(
+                make_tetris_validation_input("marathon", seed, i64::from(score) + 10_000),
+                Some(compressed.clone()),
+            )
+            .await?;
+        assert_eq!(spoofed_score.status, AnticheatStatus::Rejected);
+        assert!(
+            spoofed_score
+                .reason
+                .as_deref()
+                .is_some_and(|r| r.starts_with("score_mismatch:"))
+        );
+
+        let wrong_seed = engine
+            .verify_submission(
+                make_tetris_validation_input("marathon", "tetris-tampered-seed", i64::from(score)),
+                Some(compressed),
+            )
+            .await?;
+        assert_eq!(wrong_seed.status, AnticheatStatus::Rejected);
+
+        // Incomplete sprint run (only 10 pieces -> < 40 lines)
+        let incomplete_seed = "tetris-sprint-incomplete";
+        let (_, incomplete_ms, completed, incomplete_log) =
+            build_genuine_tetris_run(TetrisMode::Sprint, incomplete_seed, 10)?;
+        assert!(!completed);
+        let incomplete_compressed = compress_zstd(&incomplete_log.encode_postcard()?, 3)?;
+        let incomplete_verdict = engine
+            .verify_submission(
+                make_tetris_validation_input("sprint", incomplete_seed, i64::from(incomplete_ms)),
+                Some(incomplete_compressed),
+            )
+            .await?;
+        assert_eq!(incomplete_verdict.status, AnticheatStatus::Rejected);
+        assert_eq!(
+            incomplete_verdict.reason.as_deref(),
+            Some("sprint_not_completed")
+        );
+
+        // Spoofed sprint time (claiming faster time than actual replay)
+        let sprint_seed = "tetris-sprint-spoof-time";
+        let (_, actual_ms, sprint_ok, sprint_log) =
+            build_genuine_tetris_run(TetrisMode::Sprint, sprint_seed, 160)?;
+        assert!(sprint_ok);
+        let sprint_compressed = compress_zstd(&sprint_log.encode_postcard()?, 3)?;
+        let spoofed_time = engine
+            .verify_submission(
+                make_tetris_validation_input("sprint", sprint_seed, i64::from(actual_ms) - 500),
+                Some(sprint_compressed),
+            )
+            .await?;
+        assert_eq!(spoofed_time.status, AnticheatStatus::Rejected);
+        assert!(
+            spoofed_time
+                .reason
+                .as_deref()
+                .is_some_and(|r| r.starts_with("score_mismatch:"))
+        );
         Ok(())
     }
 }

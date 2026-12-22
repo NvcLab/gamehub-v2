@@ -1,0 +1,70 @@
+{
+  "title": "Tetris",
+  "description": "Classic falling-block arcade with 7-bag pieces, SRS rotations, Hold, and Sprint 40.",
+  "modes": {
+    "marathon": "Marathon",
+    "sprint": "Sprint 40"
+  },
+  "hud": {
+    "lines": "Lines",
+    "level": "Level",
+    "levelValue": "Lv. {{level}}",
+    "time": "Time",
+    "combo": "Combo",
+    "comboValue": "x{{combo}}",
+    "tetrises": "Tetrises",
+    "pieces": "Pieces",
+    "sprintProgress": "{{lines}} / {{target}}",
+    "hold": "Hold",
+    "next": "Next",
+    "emptyHold": "Empty",
+    "mode": "Mode"
+  },
+  "status": {
+    "loading": "Preparing board",
+    "readyTitle": "Ready to stack",
+    "readyHint": "Press any move or drop key, or tap Play to begin.",
+    "paused": "Paused",
+    "pausedHint": "Resume from the top bar or press Pause.",
+    "gameOver": "Game over",
+    "sprintComplete": "Sprint complete",
+    "submitting": "Saving result",
+    "reason": {
+      "top_out": "Stack reached the top",
+      "sprint_complete": "Cleared 40 lines"
+    }
+  },
+  "actions": {
+    "play": "Play",
+    "restart": "New game",
+    "left": "Move left",
+    "right": "Move right",
+    "down": "Soft drop",
+    "rotateCw": "Rotate CW",
+    "rotateCcw": "Rotate CCW",
+    "hardDrop": "Hard drop",
+    "hold": "Hold piece"
+  },
+  "controls": {
+    "hint": "Arrows or WASD to move, Up/E/Z to rotate, Space to hard drop, C/Shift to hold.",
+    "touchHint": "Use the pad to steer and buttons to rotate, drop, or hold.",
+    "dpadLabel": "Tetris directional pad",
+    "buttonsLabel": "Tetris action buttons"
+  },
+  "board": {
+    "ariaLabel": "Tetris playfield"
+  },
+  "replay": {
+    "title": "Tetris Replay",
+    "play": "Play",
+    "pause": "Pause",
+    "restart": "Restart",
+    "speed": "Speed",
+    "tickLabel": "Tick {{current}} / {{total}}",
+    "scoreLabel": "Score {{score}}",
+    "linesLabel": "Lines {{lines}}",
+    "timeLabel": "Time {{time}}",
+    "scrubLabel": "Replay timeline",
+    "invalidBlob": "Replay data could not be decoded."
+  }
+}
