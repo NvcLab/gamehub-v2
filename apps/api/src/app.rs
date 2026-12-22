@@ -211,6 +211,7 @@ pub fn build_router_with_og(state: AppState, og: Arc<OgServices>) -> Router {
     api_router
         .merge(crate::modules::admin::router())
         .merge(crate::modules::pvp::router())
+        .merge(crate::modules::social::router())
         .route("/api/{*rest}", any(api_not_found))
         .layer(Extension(og))
         .with_state(state)

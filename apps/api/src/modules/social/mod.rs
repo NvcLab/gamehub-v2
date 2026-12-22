@@ -1,0 +1,578 @@
+//! Friends, blocklist, Head-to-Head (`H2H`) stats, Web Push subscriptions (with SSRF
+//! allowlist), and Telegram Bot Webhook endpoints (`Issue #28`).
+
+use axum::extract::{Path, State};
+use axum::http::HeaderMap;
+use axum::routing::{delete, get, post};
+use axum::{Json, Router};
+use chrono::{DateTime, Utc};
+use secrecy::ExposeSecret;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use sqlx::FromRow;
+use uuid::Uuid;
+
+use crate::core::auth::AuthUser;
+use crate::core::error::AppError;
+use crate::core::models_pvp::{
+    FriendshipStatus, MAX_WEB_PUSH_SUBSCRIPTIONS, canonical_friendship_pair,
+};
+use crate::core::state::AppState;
+
+const TELEGRAM_SECRET_HEADER: &str = "x-telegram-bot-api-secret-token";
+
+/// Allowed Web Push service host suffixes (SSRF protection).
+const ALLOWED_PUSH_HOST_SUFFIXES: &[&str] = &[
+    "fcm.googleapis.com",
+    "android.googleapis.com",
+    "updates.push.services.mozilla.com",
+    ".push.apple.com",
+    ".notify.windows.com",
+];
+
+/// Builds the `Axum` router for Friends, Blocklist, Web Push, and Telegram Bot Webhook.
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/api/v1/friends", get(list_friends))
+        .route("/api/v1/friends/request", post(send_friend_request))
+        .route(
+            "/api/v1/friends/{user_id}/accept",
+            post(accept_friend_request),
+        )
+        .route("/api/v1/friends/{user_id}", delete(remove_friendship))
+        .route(
+            "/api/v1/users/{user_id}/block",
+            post(block_user).delete(unblock_user),
+        )
+        .route(
+            "/api/v1/push/subscribe",
+            post(subscribe_web_push).delete(unsubscribe_web_push),
+        )
+        .route("/api/v1/webhooks/telegram", post(telegram_bot_webhook))
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct H2hRecord {
+    pub wins: i64,
+    pub losses: i64,
+    pub draws: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct FriendEntryDto {
+    pub user_id: Uuid,
+    pub username: String,
+    pub display_name: String,
+    pub avatar_url: Option<String>,
+    pub status: FriendshipStatus,
+    pub since: DateTime<Utc>,
+    pub h2h: H2hRecord,
+}
+
+#[derive(Debug, FromRow)]
+struct FriendshipJoinRow {
+    other_id: Uuid,
+    username: String,
+    display_name: String,
+    avatar_url: Option<String>,
+    status: FriendshipStatus,
+    requester_id: Uuid,
+    updated_at: DateTime<Utc>,
+}
+
+/// `GET /api/v1/friends` — lists accepted friends, incoming/outgoing requests, blocked users, and H2H stats.
+pub async fn list_friends(
+    State(state): State<AppState>,
+    AuthUser(me): AuthUser,
+) -> Result<Json<Value>, AppError> {
+    let rows = sqlx::query_as::<_, FriendshipJoinRow>(
+        "SELECT \
+             CASE WHEN f.user_a_id = $1 THEN f.user_b_id ELSE f.user_a_id END AS other_id, \
+             u.username, u.display_name, u.avatar_url, \
+             f.status, f.requester_id, f.updated_at \
+         FROM friendships f \
+         JOIN users u ON u.id = CASE WHEN f.user_a_id = $1 THEN f.user_b_id ELSE f.user_a_id END \
+         WHERE f.user_a_id = $1 OR f.user_b_id = $1 \
+         ORDER BY f.updated_at DESC",
+    )
+    .bind(me.id)
+    .fetch_all(&state.pg)
+    .await
+    .map_err(|err| {
+        tracing::error!(error = %err, user_id = %me.id, "failed to load friendships");
+        AppError::internal("Failed to load friends list")
+    })?;
+
+    let mut friends = Vec::new();
+    let mut incoming = Vec::new();
+    let mut outgoing = Vec::new();
+    let mut blocked = Vec::new();
+
+    for row in rows {
+        let h2h = if row.status == FriendshipStatus::Accepted {
+            fetch_h2h(&state.pg, me.id, row.other_id).await
+        } else {
+            H2hRecord {
+                wins: 0,
+                losses: 0,
+                draws: 0,
+            }
+        };
+        let entry = FriendEntryDto {
+            user_id: row.other_id,
+            username: row.username,
+            display_name: row.display_name,
+            avatar_url: row.avatar_url,
+            status: row.status,
+            since: row.updated_at,
+            h2h,
+        };
+        match row.status {
+            FriendshipStatus::Accepted => friends.push(entry),
+            FriendshipStatus::Pending if row.requester_id == me.id => outgoing.push(entry),
+            FriendshipStatus::Pending => incoming.push(entry),
+            FriendshipStatus::Blocked if row.requester_id == me.id => blocked.push(entry),
+            FriendshipStatus::Blocked => {}
+        }
+    }
+
+    Ok(Json(json!({
+        "friends": friends,
+        "incoming_requests": incoming,
+        "outgoing_requests": outgoing,
+        "blocked": blocked,
+    })))
+}
+
+async fn fetch_h2h(pg: &sqlx::PgPool, me: Uuid, other: Uuid) -> H2hRecord {
+    let row = sqlx::query_as::<_, (i64, i64, i64)>(
+        "SELECT \
+             COALESCE(SUM(CASE WHEN a.placement < b.placement THEN 1 ELSE 0 END), 0), \
+             COALESCE(SUM(CASE WHEN a.placement > b.placement THEN 1 ELSE 0 END), 0), \
+             COALESCE(SUM(CASE WHEN a.placement = b.placement THEN 1 ELSE 0 END), 0) \
+         FROM match_participants a \
+         JOIN match_participants b ON a.match_id = b.match_id \
+         WHERE a.user_id = $1 AND b.user_id = $2",
+    )
+    .bind(me)
+    .bind(other)
+    .fetch_optional(pg)
+    .await
+    .ok()
+    .flatten();
+
+    match row {
+        Some((wins, losses, draws)) => H2hRecord {
+            wins,
+            losses,
+            draws,
+        },
+        None => H2hRecord {
+            wins: 0,
+            losses: 0,
+            draws: 0,
+        },
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct FriendRequestPayload {
+    pub user_id: Option<Uuid>,
+    pub username: Option<String>,
+}
+
+/// `POST /api/v1/friends/request` — sends a friend request by `user_id` or `username`.
+pub async fn send_friend_request(
+    State(state): State<AppState>,
+    AuthUser(me): AuthUser,
+    Json(payload): Json<FriendRequestPayload>,
+) -> Result<Json<Value>, AppError> {
+    let target_id = if let Some(uid) = payload.user_id {
+        uid
+    } else if let Some(username) = payload
+        .username
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        sqlx::query_scalar::<_, Uuid>("SELECT id FROM users WHERE LOWER(username) = LOWER($1)")
+            .bind(username)
+            .fetch_optional(&state.pg)
+            .await
+            .map_err(|_| AppError::internal("Failed to look up user"))?
+            .ok_or_else(|| AppError::not_found("Player not found"))?
+    } else {
+        return Err(AppError::validation_failed(
+            "Provide either `user_id` or `username`",
+        ));
+    };
+
+    let Some((user_a, user_b)) = canonical_friendship_pair(me.id, target_id) else {
+        return Err(AppError::validation_failed(
+            "You cannot add yourself as a friend",
+        ));
+    };
+
+    let existing = sqlx::query_as::<_, (FriendshipStatus, Uuid)>(
+        "SELECT status, requester_id FROM friendships WHERE user_a_id = $1 AND user_b_id = $2",
+    )
+    .bind(user_a)
+    .bind(user_b)
+    .fetch_optional(&state.pg)
+    .await
+    .map_err(|_| AppError::internal("Failed to check existing friendship"))?;
+
+    if let Some((status, requester_id)) = existing {
+        match status {
+            FriendshipStatus::Blocked => {
+                return Err(AppError::forbidden(
+                    "Cannot send friend request to this user",
+                ));
+            }
+            FriendshipStatus::Accepted => {
+                return Ok(Json(json!({ "status": "accepted", "user_id": target_id })));
+            }
+            FriendshipStatus::Pending if requester_id != me.id => {
+                sqlx::query(
+                    "UPDATE friendships SET status = 'accepted', updated_at = NOW() \
+                     WHERE user_a_id = $1 AND user_b_id = $2",
+                )
+                .bind(user_a)
+                .bind(user_b)
+                .execute(&state.pg)
+                .await
+                .map_err(|_| AppError::internal("Failed to accept mutual friend request"))?;
+                return Ok(Json(json!({ "status": "accepted", "user_id": target_id })));
+            }
+            FriendshipStatus::Pending => {
+                return Ok(Json(json!({ "status": "pending", "user_id": target_id })));
+            }
+        }
+    }
+
+    sqlx::query(
+        "INSERT INTO friendships (user_a_id, user_b_id, status, requester_id) \
+         VALUES ($1, $2, 'pending', $3)",
+    )
+    .bind(user_a)
+    .bind(user_b)
+    .bind(me.id)
+    .execute(&state.pg)
+    .await
+    .map_err(|_| AppError::internal("Failed to create friend request"))?;
+
+    Ok(Json(json!({ "status": "pending", "user_id": target_id })))
+}
+
+/// `POST /api/v1/friends/{user_id}/accept` — accepts an incoming pending friend request.
+pub async fn accept_friend_request(
+    State(state): State<AppState>,
+    AuthUser(me): AuthUser,
+    Path(target_id): Path<Uuid>,
+) -> Result<Json<Value>, AppError> {
+    let Some((user_a, user_b)) = canonical_friendship_pair(me.id, target_id) else {
+        return Err(AppError::validation_failed("Invalid user ID"));
+    };
+
+    let res = sqlx::query(
+        "UPDATE friendships SET status = 'accepted', updated_at = NOW() \
+         WHERE user_a_id = $1 AND user_b_id = $2 AND status = 'pending' AND requester_id = $3",
+    )
+    .bind(user_a)
+    .bind(user_b)
+    .bind(target_id)
+    .execute(&state.pg)
+    .await
+    .map_err(|_| AppError::internal("Failed to accept friend request"))?;
+
+    if res.rows_affected() == 0 {
+        return Err(AppError::not_found("Pending friend request not found"));
+    }
+
+    Ok(Json(json!({ "status": "accepted", "user_id": target_id })))
+}
+
+/// `DELETE /api/v1/friends/{user_id}` — removes an accepted friend or cancels/declines a request.
+pub async fn remove_friendship(
+    State(state): State<AppState>,
+    AuthUser(me): AuthUser,
+    Path(target_id): Path<Uuid>,
+) -> Result<Json<Value>, AppError> {
+    let Some((user_a, user_b)) = canonical_friendship_pair(me.id, target_id) else {
+        return Err(AppError::validation_failed("Invalid user ID"));
+    };
+
+    sqlx::query(
+        "DELETE FROM friendships \
+         WHERE user_a_id = $1 AND user_b_id = $2 AND status IN ('pending', 'accepted')",
+    )
+    .bind(user_a)
+    .bind(user_b)
+    .execute(&state.pg)
+    .await
+    .map_err(|_| AppError::internal("Failed to remove friendship"))?;
+
+    Ok(Json(json!({ "ok": true })))
+}
+
+/// `POST /api/v1/users/{user_id}/block` — blocks a user.
+pub async fn block_user(
+    State(state): State<AppState>,
+    AuthUser(me): AuthUser,
+    Path(target_id): Path<Uuid>,
+) -> Result<Json<Value>, AppError> {
+    let Some((user_a, user_b)) = canonical_friendship_pair(me.id, target_id) else {
+        return Err(AppError::validation_failed("You cannot block yourself"));
+    };
+
+    sqlx::query(
+        "INSERT INTO friendships (user_a_id, user_b_id, status, requester_id, updated_at) \
+         VALUES ($1, $2, 'blocked', $3, NOW()) \
+         ON CONFLICT (user_a_id, user_b_id) DO UPDATE SET \
+           status = 'blocked', requester_id = $3, updated_at = NOW()",
+    )
+    .bind(user_a)
+    .bind(user_b)
+    .bind(me.id)
+    .execute(&state.pg)
+    .await
+    .map_err(|_| AppError::internal("Failed to block user"))?;
+
+    Ok(Json(json!({ "status": "blocked", "user_id": target_id })))
+}
+
+/// `DELETE /api/v1/users/{user_id}/block` — removes a block placed by the caller.
+pub async fn unblock_user(
+    State(state): State<AppState>,
+    AuthUser(me): AuthUser,
+    Path(target_id): Path<Uuid>,
+) -> Result<Json<Value>, AppError> {
+    let Some((user_a, user_b)) = canonical_friendship_pair(me.id, target_id) else {
+        return Err(AppError::validation_failed("Invalid user ID"));
+    };
+
+    sqlx::query(
+        "DELETE FROM friendships \
+         WHERE user_a_id = $1 AND user_b_id = $2 AND status = 'blocked' AND requester_id = $3",
+    )
+    .bind(user_a)
+    .bind(user_b)
+    .bind(me.id)
+    .execute(&state.pg)
+    .await
+    .map_err(|_| AppError::internal("Failed to unblock user"))?;
+
+    Ok(Json(json!({ "ok": true })))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WebPushKeys {
+    pub p256dh: String,
+    pub auth: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WebPushSubscription {
+    pub endpoint: String,
+    pub keys: WebPushKeys,
+}
+
+/// Validates that a Web Push endpoint uses HTTPS and targets a trusted push service host (SSRF allowlist).
+pub fn validate_push_endpoint(endpoint: &str) -> Result<(), AppError> {
+    let trimmed = endpoint.trim();
+    let Some(rest) = trimmed.strip_prefix("https://") else {
+        return Err(AppError::validation_failed(
+            "Web Push endpoint must use HTTPS",
+        ));
+    };
+    let host_port = rest.split('/').next().unwrap_or("");
+    let host = host_port
+        .split(':')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if host.is_empty() || host.contains('@') {
+        return Err(AppError::validation_failed("Invalid Web Push endpoint URL"));
+    }
+
+    let allowed = ALLOWED_PUSH_HOST_SUFFIXES.iter().any(|suffix| {
+        if let Some(dot_suffix) = suffix.strip_prefix('.') {
+            host == dot_suffix || host.ends_with(suffix)
+        } else {
+            host == *suffix
+        }
+    });
+
+    if !allowed {
+        return Err(AppError::validation_failed(
+            "Web Push endpoint host is not on the allowed push service list",
+        ));
+    }
+    Ok(())
+}
+
+/// `POST /api/v1/push/subscribe` — stores an SSRF-validated Web Push subscription (max 5 per user).
+pub async fn subscribe_web_push(
+    State(state): State<AppState>,
+    AuthUser(me): AuthUser,
+    Json(sub): Json<WebPushSubscription>,
+) -> Result<Json<Value>, AppError> {
+    validate_push_endpoint(&sub.endpoint)?;
+    if sub.keys.p256dh.trim().is_empty() || sub.keys.auth.trim().is_empty() {
+        return Err(AppError::validation_failed(
+            "Web Push keys (`p256dh`, `auth`) are required",
+        ));
+    }
+
+    let existing = sqlx::query_scalar::<_, Value>(
+        "SELECT web_push_subscriptions FROM notification_channels WHERE user_id = $1",
+    )
+    .bind(me.id)
+    .fetch_optional(&state.pg)
+    .await
+    .map_err(|_| AppError::internal("Failed to read notification channels"))?;
+
+    let mut subs: Vec<WebPushSubscription> = existing
+        .and_then(|v| serde_json::from_value(v).ok())
+        .unwrap_or_default();
+
+    subs.retain(|s| s.endpoint != sub.endpoint);
+    if subs.len() >= MAX_WEB_PUSH_SUBSCRIPTIONS {
+        subs.remove(0);
+    }
+    subs.push(sub);
+
+    let encoded = serde_json::to_value(&subs)
+        .map_err(|_| AppError::internal("Failed to serialize push subscriptions"))?;
+
+    sqlx::query(
+        "INSERT INTO notification_channels (user_id, web_push_subscriptions, updated_at) \
+         VALUES ($1, $2, NOW()) \
+         ON CONFLICT (user_id) DO UPDATE SET \
+           web_push_subscriptions = EXCLUDED.web_push_subscriptions, \
+           updated_at = NOW()",
+    )
+    .bind(me.id)
+    .bind(encoded)
+    .execute(&state.pg)
+    .await
+    .map_err(|_| AppError::internal("Failed to save push subscription"))?;
+
+    Ok(Json(json!({ "ok": true, "count": subs.len() })))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UnsubscribePushPayload {
+    pub endpoint: String,
+}
+
+/// `DELETE /api/v1/push/subscribe` — removes a stored Web Push subscription by endpoint.
+pub async fn unsubscribe_web_push(
+    State(state): State<AppState>,
+    AuthUser(me): AuthUser,
+    Json(payload): Json<UnsubscribePushPayload>,
+) -> Result<Json<Value>, AppError> {
+    let existing = sqlx::query_scalar::<_, Value>(
+        "SELECT web_push_subscriptions FROM notification_channels WHERE user_id = $1",
+    )
+    .bind(me.id)
+    .fetch_optional(&state.pg)
+    .await
+    .map_err(|_| AppError::internal("Failed to read notification channels"))?;
+
+    let mut subs: Vec<WebPushSubscription> = existing
+        .and_then(|v| serde_json::from_value(v).ok())
+        .unwrap_or_default();
+    subs.retain(|s| s.endpoint != payload.endpoint);
+
+    let encoded = serde_json::to_value(&subs)
+        .map_err(|_| AppError::internal("Failed to serialize push subscriptions"))?;
+
+    sqlx::query(
+        "UPDATE notification_channels SET web_push_subscriptions = $2, updated_at = NOW() \
+         WHERE user_id = $1",
+    )
+    .bind(me.id)
+    .bind(encoded)
+    .execute(&state.pg)
+    .await
+    .map_err(|_| AppError::internal("Failed to update push subscriptions"))?;
+
+    Ok(Json(json!({ "ok": true, "count": subs.len() })))
+}
+
+/// `POST /api/v1/webhooks/telegram` — validates `X-Telegram-Bot-Api-Secret-Token` and handles bot updates.
+pub async fn telegram_bot_webhook(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(update): Json<Value>,
+) -> Result<Json<Value>, AppError> {
+    let expected = std::env::var("TELEGRAM_WEBHOOK_SECRET")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| state.config.seat_token_secret.expose_secret().to_owned());
+
+    let provided = headers
+        .get(TELEGRAM_SECRET_HEADER)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+
+    if !constant_time_eq(provided.as_bytes(), expected.as_bytes()) {
+        return Err(AppError::unauthorized("Invalid Telegram webhook secret"));
+    }
+
+    let update_id = update.get("update_id").and_then(Value::as_i64);
+    let text = update
+        .get("message")
+        .and_then(|m| m.get("text"))
+        .and_then(Value::as_str)
+        .unwrap_or("");
+
+    if text.starts_with("/start") {
+        tracing::info!(?update_id, "received Telegram bot /start update");
+    }
+
+    Ok(Json(json!({ "ok": true, "update_id": update_id })))
+}
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0_u8;
+    for (&x, &y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn push_endpoint_ssrf_allowlist_accepts_trusted_and_rejects_internal_hosts() {
+        assert!(validate_push_endpoint("https://fcm.googleapis.com/fcm/send/abc123").is_ok());
+        assert!(
+            validate_push_endpoint("https://updates.push.services.mozilla.com/wpush/v2/xyz")
+                .is_ok()
+        );
+        assert!(validate_push_endpoint("https://web.push.apple.com/Q12345").is_ok());
+        assert!(validate_push_endpoint("https://wns2-bl2p.notify.windows.com/w/?token=1").is_ok());
+        // Reject SSRF attempts, HTTP, and credential-bearing URLs.
+        assert!(validate_push_endpoint("http://fcm.googleapis.com/fcm/send/abc").is_err());
+        assert!(validate_push_endpoint("https://127.0.0.1/internal").is_err());
+        assert!(validate_push_endpoint("https://169.254.169.254/latest/meta-data").is_err());
+        assert!(validate_push_endpoint("https://evil.example.com/fcm.googleapis.com").is_err());
+        assert!(
+            validate_push_endpoint("https://fcm.googleapis.com@evil.example.com/push").is_err()
+        );
+    }
+
+    #[test]
+    fn constant_time_eq_checks_exact_match() {
+        assert!(constant_time_eq(b"secret-token", b"secret-token"));
+        assert!(!constant_time_eq(b"secret-token", b"secret-tokeN"));
+        assert!(!constant_time_eq(b"short", b"longer"));
+    }
+}

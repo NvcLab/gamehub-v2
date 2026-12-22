@@ -486,8 +486,8 @@ impl RoomManager {
                     Some(_) => 2_i16,
                     None => 1_i16,
                 };
-                let existing = sqlx::query_as::<_, (f64, f64, f64)>(
-                    "SELECT rating, rd, volatility FROM pvp_ratings \
+                let existing = sqlx::query_as::<_, (f64, Value)>(
+                    "SELECT rating, params_json FROM pvp_ratings \
                      WHERE user_id = $1 AND game_slug = $2 AND mode_id = $3 AND season_id = 1",
                 )
                 .bind(uid)
@@ -498,11 +498,24 @@ impl RoomManager {
                 .ok()
                 .flatten();
 
-                let (rating, rd, vol) = existing.unwrap_or((
-                    crate::core::models_pvp::DEFAULT_PVP_RATING,
-                    DEFAULT_RATING_RD,
-                    DEFAULT_RATING_VOLATILITY,
-                ));
+                let (rating, rd, vol) = match existing {
+                    Some((r, params)) => {
+                        let rd = params
+                            .get("rd")
+                            .and_then(Value::as_f64)
+                            .unwrap_or(DEFAULT_RATING_RD);
+                        let vol = params
+                            .get("volatility")
+                            .and_then(Value::as_f64)
+                            .unwrap_or(DEFAULT_RATING_VOLATILITY);
+                        (r, rd, vol)
+                    }
+                    None => (
+                        crate::core::models_pvp::DEFAULT_PVP_RATING,
+                        DEFAULT_RATING_RD,
+                        DEFAULT_RATING_VOLATILITY,
+                    ),
+                };
                 participants.push(RatingParticipant {
                     user_id: uid,
                     rating,
@@ -524,16 +537,20 @@ impl RoomManager {
                 let wins_inc = i32::from(is_win);
                 let losses_inc = i32::from(!is_win && !is_draw);
                 let draws_inc = i32::from(is_draw);
+                let params_json = json!({
+                    "rd": out.rd_after,
+                    "volatility": out.volatility_after,
+                });
 
                 if let Err(err) = sqlx::query(
                     "INSERT INTO pvp_ratings \
-                     (user_id, game_slug, mode_id, season_id, strategy, rating, rd, volatility, \
-                      wins, losses, draws, updated_at) \
-                     VALUES ($1, $2, $3, 1, 'glicko2_1v1', $4, $5, $6, $7, $8, $9, NOW()) \
+                     (user_id, game_slug, mode_id, season_id, strategy, rating, params_json, \
+                      matches_played, wins, losses, draws, updated_at) \
+                     VALUES ($1, $2, $3, 1, 'glicko2_1v1', $4, $5, 1, $6, $7, $8, NOW()) \
                      ON CONFLICT (user_id, game_slug, mode_id, season_id) DO UPDATE SET \
                        rating = EXCLUDED.rating, \
-                       rd = EXCLUDED.rd, \
-                       volatility = EXCLUDED.volatility, \
+                       params_json = EXCLUDED.params_json, \
+                       matches_played = pvp_ratings.matches_played + 1, \
                        wins = pvp_ratings.wins + EXCLUDED.wins, \
                        losses = pvp_ratings.losses + EXCLUDED.losses, \
                        draws = pvp_ratings.draws + EXCLUDED.draws, \
@@ -543,8 +560,7 @@ impl RoomManager {
                 .bind(room.handler.game_slug())
                 .bind(room.handler.mode_id())
                 .bind(out.rating_after)
-                .bind(out.rd_after)
-                .bind(out.volatility_after)
+                .bind(params_json)
                 .bind(wins_inc)
                 .bind(losses_inc)
                 .bind(draws_inc)
