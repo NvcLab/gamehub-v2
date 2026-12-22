@@ -1,6 +1,7 @@
-use axum::Router;
-use axum::middleware;
+use std::sync::Arc;
+
 use axum::routing::any;
+use axum::{Extension, Router, middleware};
 use http::Method;
 use http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderName, HeaderValue};
 use tower_http::compression::CompressionLayer;
@@ -46,6 +47,8 @@ use crate::modules::leaderboards::dto::{
     LeaderboardResponse, LeaderboardScope,
 };
 use crate::modules::leaderboards::handlers as leaderboards_handlers;
+use crate::modules::og::crawler::{CrawlerMetaState, crawler_meta_middleware};
+use crate::modules::og::{OgServices, handlers as og_handlers};
 use crate::modules::progression::dto::{
     SeasonLeaderboardEntryDto, SeasonLeaderboardMeDto, SeasonLeaderboardResponse,
 };
@@ -138,7 +141,8 @@ const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self' 'wa
         (name = "leaderboards", description = "Valkey 9 ZSET O(log N) game and seasonal platform leaderboards"),
         (name = "saves", description = "Cloud game saves with optimistic revision locking"),
         (name = "achievements", description = "Steam-style modular achievements catalog, progress, secret masking, and rarity percentages"),
-        (name = "notifications", description = "In-app notification bell history and read acknowledgement")
+        (name = "notifications", description = "In-app notification bell history and read acknowledgement"),
+        (name = "og", description = "Dynamic 1200x630 PNG OpenGraph cards rendered via resvg with Cyrillic fonts")
     )
 )]
 struct ApiDoc;
@@ -170,6 +174,9 @@ fn api_openapi_router() -> OpenApiRouter<AppState> {
         .routes(routes!(achievements_handlers::list_achievements))
         .routes(routes!(achievements_handlers::list_notifications))
         .routes(routes!(achievements_handlers::mark_notifications_read))
+        .routes(routes!(og_handlers::get_run_og_card))
+        .routes(routes!(og_handlers::get_game_og_card))
+        .routes(routes!(og_handlers::get_profile_og_card))
 }
 
 /// Builds the complete `OpenAPI` 3.1 specification without connecting to `PostgreSQL`, `Valkey`,
@@ -181,14 +188,29 @@ pub fn build_openapi() -> utoipa::openapi::OpenApi {
 
 /// Builds the configured `Axum` application [`Router`] with middleware stack and static SPA host.
 pub fn build_router(state: AppState) -> Router {
+    let og = OgServices::live(&state);
+    build_router_with_og(state, og)
+}
+
+/// Builds the configured `Axum` application [`Router`] using an explicit [`OgServices`] bundle
+/// (useful for deterministic router integration tests).
+pub fn build_router_with_og(state: AppState, og: Arc<OgServices>) -> Router {
     let (api_router, _openapi) = api_openapi_router().split_for_parts();
 
     let x_request_id = HeaderName::from_static(REQUEST_ID_HEADER);
     let cors = build_cors_layer(&state.config.public_origin, &x_request_id);
-    let static_service = static_files::service(&state.config.static_dir);
+    let crawler_state = CrawlerMetaState {
+        static_dir: state.config.static_dir.clone(),
+        public_origin: state.config.public_origin.clone(),
+        og: Arc::clone(&og),
+    };
+    let static_service = static_files::service(&state.config.static_dir).layer(
+        middleware::from_fn_with_state(crawler_state, crawler_meta_middleware),
+    );
 
     api_router
         .route("/api/{*rest}", any(api_not_found))
+        .layer(Extension(og))
         .with_state(state)
         .fallback_service(static_service)
         .layer(SetResponseHeaderLayer::overriding(

@@ -4,6 +4,7 @@ pub mod auth;
 pub mod catalog;
 pub mod daily;
 pub mod leaderboards;
+pub mod og;
 pub mod progression;
 pub mod runs;
 pub mod saves;
