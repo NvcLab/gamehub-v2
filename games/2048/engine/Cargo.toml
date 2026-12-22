@@ -1,0 +1,26 @@
+[package]
+name = "game-2048-engine"
+version = "1.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Deterministic Rust + WASM 2048 game engine for GameHub v2."
+
+[lib]
+name = "game_2048_engine"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+wasm = ["dep:wasm-bindgen", "game-core/wasm"]
+
+[dependencies]
+game-core = { path = "../../../crates/game-core" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+wasm-bindgen = { workspace = true, optional = true }
+
+[lints]
+workspace = true

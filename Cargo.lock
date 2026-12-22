@@ -978,6 +978,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "game-2048-engine"
+version = "1.0.0"
+dependencies = [
+ "game-core",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "game-core"
 version = "0.1.0"
 dependencies = [
@@ -1004,6 +1015,7 @@ dependencies = [
  "clap",
  "dotenvy",
  "fred",
+ "game-2048-engine",
  "game-core",
  "getrandom 0.4.4",
  "hmac 0.13.0",
