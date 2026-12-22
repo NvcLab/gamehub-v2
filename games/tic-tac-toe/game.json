@@ -1,0 +1,153 @@
+{
+  "slug": "tic-tac-toe",
+  "version": "1.0.0",
+  "engineVersion": 1,
+  "category": "board",
+  "icon": "Hash",
+  "accent": "indigo",
+  "displayMode": "standard",
+  "defaultEnabled": true,
+  "sortOrder": 40,
+  "supportedDevices": ["desktop", "mobile"],
+  "tags": ["board", "strategy", "pvp", "solo", "ai", "classic", "3x3", "gomoku", "15x15"],
+  "anticheat": {
+    "strategy": "server_authoritative",
+    "minDurationMs": 1000,
+    "minScoreForXp": 1
+  },
+  "saves": {
+    "enabled": false,
+    "schemaVersion": 1
+  },
+  "multiplayer": {
+    "enabled": true,
+    "minPlayers": 2,
+    "maxPlayers": 2,
+    "supportsSpectators": true,
+    "supportsAi": true
+  },
+  "capabilities": {
+    "replay": true,
+    "saves": false,
+    "daily": false,
+    "challenge": false,
+    "multiplayer": true,
+    "offline": true,
+    "touchControls": true
+  },
+  "daily": {
+    "enabled": false,
+    "defaultModeId": "classic_3x3"
+  },
+  "modes": [
+    {
+      "id": "classic_3x3",
+      "sortOrder": "desc",
+      "scoreUnit": "rating",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "glicko2_1v1" },
+      "locales": {
+        "en": {
+          "title": "Classic 3×3",
+          "description": "Quick three-in-a-row duels against a bot, a friend on one screen, or online."
+        },
+        "ru": {
+          "title": "Классика 3×3",
+          "description": "Быстрые партии три в ряд против бота, вдвоём на одном экране или онлайн."
+        }
+      }
+    },
+    {
+      "id": "gomoku_15x15",
+      "sortOrder": "desc",
+      "scoreUnit": "rating",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "glicko2_1v1" },
+      "locales": {
+        "en": {
+          "title": "Gomoku 15×15",
+          "description": "Tactical five-in-a-row on a full 15×15 board."
+        },
+        "ru": {
+          "title": "Гомоку 15×15",
+          "description": "Тактическая игра пять в ряд на большом поле 15×15."
+        }
+      }
+    }
+  ],
+  "defaultSettings": {
+    "showControlsHint": true,
+    "defaultDifficulty": "medium"
+  },
+  "achievements": [
+    {
+      "id": "ttt_first_victory",
+      "kind": "one_shot",
+      "xpReward": 75,
+      "icon": "Trophy",
+      "rule": {
+        "metric": "metadata.wins",
+        "op": ">=",
+        "target": 1
+      },
+      "locales": {
+        "en": {
+          "title": "First victory",
+          "description": "Win your first match in Tic-Tac-Toe or Gomoku."
+        },
+        "ru": {
+          "title": "Первая победа",
+          "description": "Выиграйте первую партию в крестики-нолики или гомоку."
+        }
+      }
+    },
+    {
+      "id": "ttt_gomoku_master",
+      "kind": "one_shot",
+      "xpReward": 200,
+      "icon": "Crown",
+      "rule": {
+        "metric": "metadata.wins",
+        "op": ">=",
+        "target": 1,
+        "modeId": "gomoku_15x15"
+      },
+      "locales": {
+        "en": {
+          "title": "Five in a row",
+          "description": "Win a full 15×15 Gomoku match."
+        },
+        "ru": {
+          "title": "Пять в ряд",
+          "description": "Выиграйте партию в гомоку на поле 15×15."
+        }
+      }
+    },
+    {
+      "id": "ttt_win_streak",
+      "kind": "tiered",
+      "icon": "Flame",
+      "tiers": [
+        { "tier": 1, "target": 3, "xpReward": 75 },
+        { "tier": 2, "target": 10, "xpReward": 150 },
+        { "tier": 3, "target": 25, "xpReward": 300 }
+      ],
+      "rule": {
+        "metric": "metadata.win_streak",
+        "op": ">="
+      },
+      "locales": {
+        "en": {
+          "title": "Unbeaten streak",
+          "description": "Win consecutive matches without a loss."
+        },
+        "ru": {
+          "title": "Серия побед",
+          "description": "Выиграйте несколько партий подряд без поражений."
+        }
+      }
+    }
+  ]
+}
