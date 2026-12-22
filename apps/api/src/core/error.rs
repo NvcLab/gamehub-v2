@@ -90,6 +90,10 @@ impl AppError {
         Self::new(StatusCode::FORBIDDEN, "user_banned", message)
     }
 
+    pub fn server_authoritative_only(message: impl Into<String>) -> Self {
+        Self::new(StatusCode::FORBIDDEN, "server_authoritative_only", message)
+    }
+
     pub fn not_found(message: impl Into<String>) -> Self {
         Self::new(StatusCode::NOT_FOUND, "not_found", message)
     }
@@ -104,6 +108,10 @@ impl AppError {
             "validation_failed",
             message,
         )
+    }
+
+    pub fn rate_limited(message: impl Into<String>) -> Self {
+        Self::new(StatusCode::TOO_MANY_REQUESTS, "rate_limited", message)
     }
 
     pub fn service_unavailable(message: impl Into<String>) -> Self {

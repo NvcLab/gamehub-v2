@@ -17,6 +17,7 @@ use crate::core::error::{
     AppError, ErrorBody, ErrorEnvelope, REQUEST_ID_HEADER, enrich_error_request_id,
 };
 use crate::core::models::UserRole;
+use crate::core::models_runs::{AnticheatStatus, DeviceType};
 use crate::core::state::AppState;
 use crate::modules::auth::dto::{
     MeResponse, TelegramMiniAppAuthRequest, TelegramMiniAppAuthResponse, WsTicketResponse,
@@ -28,6 +29,11 @@ use crate::modules::catalog::dto::{
 };
 use crate::modules::catalog::handlers as catalog_handlers;
 use crate::modules::catalog::manifest::ModeSortOrder;
+use crate::modules::runs::dto::{
+    PlaytimeResponse, RecordPlaytimeRequest, RunDetailResponse, StartRunRequest, StartRunResponse,
+    SubmitRunRequest, SubmitRunResponse,
+};
+use crate::modules::runs::handlers as runs_handlers;
 use crate::routes::health::{DependencyStatus, HealthResponse, HealthStatus};
 use crate::routes::{health, static_files};
 
@@ -60,11 +66,21 @@ const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self' 'wa
         GameCatalogDetail,
         GameModeDto,
         ModeSortOrder,
+        DeviceType,
+        AnticheatStatus,
+        StartRunRequest,
+        StartRunResponse,
+        SubmitRunRequest,
+        SubmitRunResponse,
+        RunDetailResponse,
+        RecordPlaytimeRequest,
+        PlaytimeResponse,
     )),
     tags(
         (name = "system", description = "Platform health and operational endpoints"),
         (name = "auth", description = "Authentication, Telegram Mini App exchange, WebSocket tickets, and user profile"),
-        (name = "catalog", description = "Public platform bootstrap and game catalog endpoints")
+        (name = "catalog", description = "Public platform bootstrap and game catalog endpoints"),
+        (name = "runs", description = "Solo/Daily run lifecycle, anti-cheat replay verification, and playtime tracking")
     )
 )]
 struct ApiDoc;
@@ -79,6 +95,11 @@ fn api_openapi_router() -> OpenApiRouter<AppState> {
         .routes(routes!(catalog_handlers::get_bootstrap))
         .routes(routes!(catalog_handlers::list_games))
         .routes(routes!(catalog_handlers::get_game))
+        .routes(routes!(runs_handlers::start_run))
+        .routes(routes!(runs_handlers::submit_run))
+        .routes(routes!(runs_handlers::get_run))
+        .routes(routes!(runs_handlers::get_run_replay))
+        .routes(routes!(runs_handlers::record_playtime))
 }
 
 /// Builds the complete `OpenAPI` 3.1 specification without connecting to `PostgreSQL`, `Valkey`,

@@ -29,6 +29,7 @@ hmac.workspace = true
 http.workspace = true
 http-body-util.workspace = true
 idwick-sdk.workspace = true
+inventory.workspace = true
 reqwest.workspace = true
 secrecy.workspace = true
 sentry.workspace = true
@@ -45,6 +46,7 @@ tracing-subscriber.workspace = true
 utoipa.workspace = true
 utoipa-axum.workspace = true
 uuid.workspace = true
+zstd.workspace = true
 
 [dev-dependencies]
 tempfile = "3"

@@ -25,6 +25,7 @@ hmac = "0.13"
 http = "1"
 http-body-util = "0.1"
 idwick-sdk = { version = "0.6.0", features = ["axum"] }
+inventory = "0.3"
 postcard = { version = "1", default-features = false, features = ["alloc"] }
 rand_chacha = "0.10"
 rand_core = "0.10"
