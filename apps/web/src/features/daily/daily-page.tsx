@@ -247,7 +247,10 @@ export function DailyPage() {
             </CardContent>
           </Card>
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3" data-testid="daily-today-grid">
+          <div
+            className="grid grid-cols-1 gap-4 md:grid-cols-[repeat(auto-fit,minmax(300px,1fr))]"
+            data-testid="daily-today-grid"
+          >
             {dailyToday.challenges.map((challenge) => {
               const game = gamesBySlug.get(challenge.game_slug);
               const Icon = resolveGameIcon(game?.icon ?? 'Gamepad2');

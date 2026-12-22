@@ -523,7 +523,7 @@ export default function Game2048({ sdk }: GameComponentProps) {
     <div
       data-testid="game-2048-root"
       data-game-mode={mode}
-      className="flex h-full w-full max-w-full flex-col items-center justify-center gap-2 overflow-hidden px-2 py-2 sm:px-3"
+      className="flex h-full w-full max-w-full flex-col items-center justify-start pt-3 sm:justify-center sm:pt-2 gap-2.5 overflow-hidden px-2 py-2 sm:px-3"
     >
       {/* Compact score & mode strip anchored with 2048 Amber rail */}
       <div style={{ width: boardDimension }} className="flex items-center justify-between gap-2">
@@ -544,18 +544,14 @@ export default function Game2048({ sdk }: GameComponentProps) {
         </div>
 
         <div className="flex items-center gap-2 font-mono text-xs tabular-nums">
-          <div className="rounded-lg border border-border bg-surface px-2.5 py-1 text-right">
-            <span className="mr-1.5 text-[11px] font-sans text-muted-foreground">
-              {t('hud.bestTile')}
-            </span>
+          <div className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5">
+            <span className="text-[11px] font-sans text-muted-foreground">{t('hud.bestTile')}</span>
             <span data-testid="game-2048-max-tile" className="font-semibold text-foreground">
               {snapshot?.max_tile ?? 0}
             </span>
           </div>
-          <div className="rounded-lg border border-border bg-surface px-2.5 py-1 text-right">
-            <span className="mr-1.5 text-[11px] font-sans text-muted-foreground">
-              {t('hud.score')}
-            </span>
+          <div className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5">
+            <span className="text-[11px] font-sans text-muted-foreground">{t('hud.score')}</span>
             <span data-testid="game-2048-score" className="font-semibold text-foreground">
               {sdk.format.number(snapshot?.score ?? 0)}
             </span>
@@ -565,9 +561,9 @@ export default function Game2048({ sdk }: GameComponentProps) {
             onClick={() => void initializeRun({ clearSave: true })}
             data-testid="game-2048-new-game"
             aria-label={t('status.newGameButton')}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
           >
-            <RotateCcw className="size-3.5" aria-hidden="true" />
+            <RotateCcw className="size-4" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -654,12 +650,14 @@ export default function Game2048({ sdk }: GameComponentProps) {
       {/* Discreet controls hint */}
       {showHint &&
         (isMobile ? (
-          <p
-            style={{ width: boardDimension }}
-            className="truncate text-center text-[11px] text-muted-foreground"
-          >
-            {t('controls.hintMobile')}
-          </p>
+          showTouchControls ? (
+            <p
+              style={{ width: boardDimension }}
+              className="truncate text-center text-[11px] text-muted-foreground"
+            >
+              {t('controls.hintMobile')}
+            </p>
+          ) : null
         ) : (
           <div
             style={{ width: boardDimension }}

@@ -269,10 +269,10 @@ export function AppShell() {
                 onClick={triggerSignIn}
                 disabled={authStatus === 'authenticating'}
                 data-testid="sign-in-button"
-                className="h-9 px-2.5 sm:px-3 text-xs"
+                className="h-9 px-3 text-xs font-medium"
               >
-                <LogIn className="size-4 sm:size-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">{t('auth.signIn')}</span>
+                <LogIn className="size-3.5" aria-hidden="true" />
+                <span>{t('auth.signIn')}</span>
               </Button>
             ) : null}
 

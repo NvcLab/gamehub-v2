@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
+  ArrowLeft,
   Ban,
   CheckCircle2,
   Gamepad2,
+  LogIn,
   Megaphone,
   ScrollText,
   Search,
@@ -41,6 +43,8 @@ export function AdminPage() {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const authUser = useAuthStore((state) => state.user);
+  const authMode = useAuthStore((state) => state.mode);
+  const login = useAuthStore((state) => state.login);
   const serverProfile = useAuthStore((state) => state.serverProfile);
   const effectiveRole = serverProfile?.role ?? authUser?.role ?? 'user';
   const isStaff = effectiveRole === 'admin' || effectiveRole === 'moderator';
@@ -172,6 +176,20 @@ export function AdminPage() {
           </CardTitle>
           <CardDescription>{t('admin.forbiddenDescription')}</CardDescription>
         </CardHeader>
+        <CardContent className="flex flex-wrap items-center gap-2">
+          {authMode === 'guest' ? (
+            <Button size="sm" onClick={() => void login('/admin')}>
+              <LogIn className="size-4" aria-hidden="true" />
+              <span>{t('auth.signIn')}</span>
+            </Button>
+          ) : null}
+          <Button variant="outline" size="sm" asChild>
+            <a href="/">
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              <span>{t('nav.games')}</span>
+            </a>
+          </Button>
+        </CardContent>
       </Card>
     );
   }

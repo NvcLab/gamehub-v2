@@ -78,8 +78,8 @@ function resolvePalette(theme: GameTheme, colorblind: ColorblindPalette): BoardP
 
   return {
     background: isLight ? '#F8FAFC' : '#0B0D11',
-    cellAlt: isLight ? 'rgba(15, 23, 42, 0.018)' : 'rgba(255, 255, 255, 0.014)',
-    grid: isLight ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255, 255, 255, 0.045)',
+    cellAlt: isLight ? 'rgba(15, 23, 42, 0.03)' : 'rgba(255, 255, 255, 0.032)',
+    grid: isLight ? 'rgba(15, 23, 42, 0.075)' : 'rgba(255, 255, 255, 0.065)',
     border: isLight ? 'rgba(15, 23, 42, 0.12)' : 'rgba(255, 255, 255, 0.09)',
     cornerTick: '#10B981',
     wrapBorder: '#10B981',
