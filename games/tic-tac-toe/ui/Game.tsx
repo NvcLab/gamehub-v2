@@ -18,6 +18,8 @@ import {
 
 type OpponentKind = 'bot' | 'local';
 
+const MEDIUM_9X9_STAR_POINTS = new Set([2 * 9 + 2, 2 * 9 + 6, 4 * 9 + 4, 6 * 9 + 2, 6 * 9 + 6]);
+
 const GOMOKU_STAR_POINTS = new Set([
   3 * 15 + 3,
   3 * 15 + 11,
@@ -25,6 +27,12 @@ const GOMOKU_STAR_POINTS = new Set([
   11 * 15 + 3,
   11 * 15 + 11,
 ]);
+
+function centerCellForMode(mode: BoardMode): number {
+  if (mode === 'gomoku_15x15') return 7 * 15 + 7;
+  if (mode === 'medium_9x9') return 4 * 9 + 4;
+  return 4;
+}
 
 function formatTemplate(template: string, params: Record<string, string | number>): string {
   return template.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, key: string) =>
@@ -90,9 +98,7 @@ export default function TicTacToeGame({ sdk }: GameComponentProps) {
   const [difficulty, setDifficulty] = useState<AiDifficulty>('medium');
   const [humanMark, setHumanMark] = useState<Mark>('X');
   const [snapshot, setSnapshot] = useState<TicTacToeSnapshot>(() => createInitialSnapshot(mode));
-  const [cursorIndex, setCursorIndex] = useState<number>(() =>
-    mode === 'gomoku_15x15' ? 7 * 15 + 7 : 4,
-  );
+  const [cursorIndex, setCursorIndex] = useState<number>(() => centerCellForMode(mode));
   const [botThinking, setBotThinking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [scores, setScores] = useState<{ X: number; O: number; draws: number }>({
@@ -131,7 +137,7 @@ export default function TicTacToeGame({ sdk }: GameComponentProps) {
       submittedMatchRef.current = false;
       setBotThinking(false);
       setSnapshot(createInitialSnapshot(targetMode));
-      setCursorIndex(targetMode === 'gomoku_15x15' ? 7 * 15 + 7 : 4);
+      setCursorIndex(centerCellForMode(targetMode));
       void startRunSession(targetMode);
     },
     [mode, startRunSession],
@@ -215,7 +221,7 @@ export default function TicTacToeGame({ sdk }: GameComponentProps) {
 
     const durationMs = Math.max(1000, Date.now() - matchStartedAtRef.current);
     const difficultyScore = difficulty === 'hard' ? 300 : difficulty === 'medium' ? 200 : 100;
-    const modeBonus = mode === 'gomoku_15x15' ? 150 : 0;
+    const modeBonus = mode === 'gomoku_15x15' ? 150 : mode === 'medium_9x9' ? 75 : 0;
 
     setSubmitting(true);
     void sdk.runs
@@ -360,6 +366,9 @@ export default function TicTacToeGame({ sdk }: GameComponentProps) {
   ]);
 
   const isGomoku = mode === 'gomoku_15x15';
+  const isMedium = mode === 'medium_9x9';
+  const isCompactGrid = isGomoku || isMedium;
+  const starPoints = isGomoku ? GOMOKU_STAR_POINTS : isMedium ? MEDIUM_9X9_STAR_POINTS : null;
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-4 px-2 py-2 sm:px-4">
@@ -498,8 +507,8 @@ export default function TicTacToeGame({ sdk }: GameComponentProps) {
         </div>
       </div>
 
-      {/* Turn / Result Banner */}
-      <div className="flex w-full items-center justify-between gap-2 px-1">
+      {/* Turn / Goal Hint Banner */}
+      <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-500/25 bg-indigo-500/8 px-3.5 py-2.5">
         <div className="flex items-center gap-2">
           {snapshot.status.kind === 'won' ? (
             <Trophy className="size-4 text-amber-500" aria-hidden="true" />
@@ -516,10 +525,11 @@ export default function TicTacToeGame({ sdk }: GameComponentProps) {
           )}
           <span className="text-sm font-semibold text-foreground">{statusHeadline}</span>
         </div>
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span>{isGomoku ? copy.hud.goal5 : copy.hud.goal3}</span>
-          <span>·</span>
-          <span className="font-mono tabular-nums">
+        <div className="flex items-center gap-2 text-xs">
+          <span className="inline-flex items-center rounded-full bg-indigo-600/15 px-2.5 py-0.5 font-semibold text-indigo-700 dark:bg-indigo-400/20 dark:text-indigo-200">
+            {formatTemplate(copy.hud.goalBadge, { count: snapshot.winLength })}
+          </span>
+          <span className="font-mono tabular-nums text-muted-foreground">
             {formatTemplate(copy.hud.moves, { count: snapshot.moveCount })}
           </span>
         </div>
@@ -529,11 +539,21 @@ export default function TicTacToeGame({ sdk }: GameComponentProps) {
       <section
         aria-label={copy.controls.boardLabel}
         className={`w-full select-none rounded-3xl border border-border/80 bg-card/90 shadow-md ${
-          isGomoku ? 'max-w-[560px] p-2 sm:p-3' : 'max-w-[400px] p-3 sm:p-4'
+          isGomoku
+            ? 'max-w-[560px] p-2 sm:p-3'
+            : isMedium
+              ? 'max-w-[480px] p-2.5 sm:p-3.5'
+              : 'max-w-[400px] p-3 sm:p-4'
         }`}
       >
         <div
-          className={`grid aspect-square w-full ${isGomoku ? 'gap-[2px] bg-border/40 p-[2px] rounded-xl' : 'gap-2.5 sm:gap-3'}`}
+          className={`grid aspect-square w-full ${
+            isGomoku
+              ? 'gap-[2px] rounded-xl bg-border/40 p-[2px]'
+              : isMedium
+                ? 'gap-1 rounded-2xl bg-border/35 p-1'
+                : 'gap-2.5 sm:gap-3'
+          }`}
           style={{
             gridTemplateColumns: `repeat(${snapshot.size}, minmax(0, 1fr))`,
           }}
@@ -544,7 +564,7 @@ export default function TicTacToeGame({ sdk }: GameComponentProps) {
             const isWinning = winningCells.has(idx);
             const isLastMove = snapshot.lastMove === idx;
             const isCursor = cursorIndex === idx && snapshot.status.kind === 'in_progress';
-            const isStarPoint = isGomoku && cell === null && GOMOKU_STAR_POINTS.has(idx);
+            const isStarPoint = cell === null && (starPoints?.has(idx) ?? false);
             const disabled =
               paused || isBotTurn || snapshot.status.kind !== 'in_progress' || cell !== null;
 
@@ -562,13 +582,13 @@ export default function TicTacToeGame({ sdk }: GameComponentProps) {
                   commitMove(idx);
                 }}
                 className={`relative flex aspect-square items-center justify-center transition-all focus-visible:outline-none ${
-                  isGomoku ? 'rounded-[4px]' : 'rounded-2xl border'
+                  isGomoku ? 'rounded-[4px]' : isMedium ? 'rounded-lg' : 'rounded-2xl border'
                 } ${
                   isWinning
                     ? 'bg-amber-500/20 ring-2 ring-amber-500/80 border-amber-500/70'
                     : isLastMove
                       ? 'bg-indigo-500/10 ring-1 ring-indigo-500/50 border-indigo-500/40'
-                      : isGomoku
+                      : isCompactGrid
                         ? 'bg-background hover:bg-muted/70'
                         : 'border-border/70 bg-background/90 hover:border-indigo-500/50 hover:bg-muted/50'
                 } ${isCursor && !disabled ? 'ring-2 ring-indigo-500/60' : ''} ${
@@ -576,14 +596,14 @@ export default function TicTacToeGame({ sdk }: GameComponentProps) {
                 }`}
               >
                 {cell ? (
-                  <MarkSvg mark={cell} compact={isGomoku} winning={isWinning} />
+                  <MarkSvg mark={cell} compact={isCompactGrid} winning={isWinning} />
                 ) : isStarPoint ? (
                   <span className="size-1.5 rounded-full bg-muted-foreground/45" />
                 ) : null}
                 {isLastMove && cell ? (
                   <span
                     className={`pointer-events-none absolute right-1 top-1 rounded-full ${
-                      isGomoku ? 'size-1' : 'size-2'
+                      isGomoku ? 'size-1' : isMedium ? 'size-1.5' : 'size-2'
                     } ${cell === 'X' ? 'bg-indigo-500' : 'bg-emerald-500'}`}
                   />
                 ) : null}
@@ -609,7 +629,9 @@ export default function TicTacToeGame({ sdk }: GameComponentProps) {
           ) : null}
         </div>
       ) : (
-        <p className="text-center text-xs text-muted-foreground">{copy.controls.hint}</p>
+        <p className="text-center text-xs text-muted-foreground">
+          {formatTemplate(copy.hud.goalHint, { count: snapshot.winLength })}
+        </p>
       )}
     </div>
   );
@@ -651,7 +673,7 @@ export function ReplayView({ sdk, blob, modeId }: ReplayViewProps) {
   }, [moves.length, playing, step]);
 
   const snapshot = useMemo(() => replayMoves(mode, moves.slice(0, step)), [mode, moves, step]);
-  const isGomoku = mode === 'gomoku_15x15';
+  const isCompactReplay = mode === 'gomoku_15x15' || mode === 'medium_9x9';
 
   if (moves.length === 0) {
     return (
@@ -684,7 +706,7 @@ export function ReplayView({ sdk, blob, modeId }: ReplayViewProps) {
               key={`replay-${r}-${c}`}
               className="flex aspect-square items-center justify-center rounded-lg border border-border/60 bg-background"
             >
-              {cell ? <MarkSvg mark={cell} compact={isGomoku} winning={false} /> : null}
+              {cell ? <MarkSvg mark={cell} compact={isCompactReplay} winning={false} /> : null}
             </div>
           );
         })}

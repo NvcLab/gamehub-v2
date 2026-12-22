@@ -3,6 +3,7 @@
   "tagline": "Classic 3×3 duels and tactical 15×15 five-in-a-row",
   "modes": {
     "classic_3x3": "Classic 3×3",
+    "medium_9x9": "Tactical 9×9",
     "gomoku_15x15": "Gomoku 15×15"
   },
   "opponent": {
@@ -24,8 +25,8 @@
     "turnO": "{{name}}'s turn (O)",
     "thinking": "Bot is thinking...",
     "moves": "Move {{count}}",
-    "goal3": "3 in a row",
-    "goal5": "5 in a row"
+    "goalBadge": "Goal: {{count}} in a row",
+    "goalHint": "Place {{count}} marks in a horizontal, vertical, or diagonal line to win."
   },
   "status": {
     "win": "{{name}} wins!",

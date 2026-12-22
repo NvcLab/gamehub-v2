@@ -7,5 +7,6 @@ pub mod daily;
 pub mod leaderboards;
 pub mod og;
 pub mod progression;
+pub mod pvp;
 pub mod runs;
 pub mod saves;

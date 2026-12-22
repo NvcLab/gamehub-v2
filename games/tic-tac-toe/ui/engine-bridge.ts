@@ -1,4 +1,4 @@
-export type BoardMode = 'classic_3x3' | 'gomoku_15x15';
+export type BoardMode = 'classic_3x3' | 'medium_9x9' | 'gomoku_15x15';
 export type Mark = 'X' | 'O';
 export type AiDifficulty = 'easy' | 'medium' | 'hard';
 
@@ -19,15 +19,21 @@ export interface TicTacToeSnapshot {
 }
 
 export function normalizeBoardMode(modeId: string | undefined): BoardMode {
-  return modeId === 'gomoku_15x15' || modeId === 'gomoku' ? 'gomoku_15x15' : 'classic_3x3';
+  if (modeId === 'medium_9x9' || modeId === '9x9') return 'medium_9x9';
+  if (modeId === 'gomoku_15x15' || modeId === 'gomoku' || modeId === '15x15') return 'gomoku_15x15';
+  return 'classic_3x3';
 }
 
 export function boardSizeForMode(mode: BoardMode): number {
-  return mode === 'gomoku_15x15' ? 15 : 3;
+  if (mode === 'gomoku_15x15') return 15;
+  if (mode === 'medium_9x9') return 9;
+  return 3;
 }
 
 export function winLengthForMode(mode: BoardMode): number {
-  return mode === 'gomoku_15x15' ? 5 : 3;
+  if (mode === 'gomoku_15x15') return 5;
+  if (mode === 'medium_9x9') return 4;
+  return 3;
 }
 
 export function opponentMark(mark: Mark): Mark {
@@ -239,6 +245,7 @@ function minimax3x3(
 function scoreGomokuCell(
   board: readonly (Mark | null)[],
   size: number,
+  winLength: number,
   row: number,
   col: number,
   mark: Mark,
@@ -269,16 +276,16 @@ function scoreGomokuCell(
       }
     }
 
-    if (count >= 5) {
+    if (count >= winLength) {
       total += 100000;
-    } else if (count === 4 && openEnds === 2) {
+    } else if (count + 1 === winLength && openEnds === 2) {
       total += 15000;
-    } else if (count === 4 && openEnds === 1) {
+    } else if (count + 1 === winLength && openEnds === 1) {
       total += 3200;
-    } else if (count === 3 && openEnds === 2) {
+    } else if (count + 2 === winLength && openEnds === 2) {
       openThrees += 1;
       total += 2200;
-    } else if (count === 3 && openEnds === 1) {
+    } else if (count + 2 === winLength && openEnds === 1) {
       total += 320;
     } else if (count === 2 && openEnds === 2) {
       total += 180;
@@ -404,8 +411,15 @@ export function chooseAiMove(
   const scored = candidates.map((idx) => {
     const row = Math.floor(idx / snapshot.size);
     const col = idx % snapshot.size;
-    const attack = scoreGomokuCell(snapshot.board, snapshot.size, row, col, me);
-    const defend = scoreGomokuCell(snapshot.board, snapshot.size, row, col, opp);
+    const attack = scoreGomokuCell(snapshot.board, snapshot.size, snapshot.winLength, row, col, me);
+    const defend = scoreGomokuCell(
+      snapshot.board,
+      snapshot.size,
+      snapshot.winLength,
+      row,
+      col,
+      opp,
+    );
     const centerBias = 14 - (Math.abs(row - half) + Math.abs(col - half));
     return {
       idx,
