@@ -7,6 +7,12 @@ import {
   type GameLocale,
   type GameManifest,
   type LocalizedPair,
+  type RatingStrategy,
+  RatingStrategySchema,
+  type ScoreSortOrder,
+  ScoreSortOrderSchema,
+  type ScoreUnit,
+  ScoreUnitSchema,
   safeParseGameManifest,
 } from '@gamehub/game-sdk';
 import {
@@ -34,6 +40,18 @@ export interface CatalogGameCapabilities {
   readonly saves: boolean;
 }
 
+export interface CatalogGameMode {
+  readonly id: string;
+  readonly sortOrder: ScoreSortOrder;
+  readonly scoreUnit: ScoreUnit;
+  readonly dailyEligible: boolean;
+  readonly splitDeviceLeaderboard: boolean;
+  readonly rating: {
+    readonly strategy: RatingStrategy;
+  };
+  readonly locales: LocalizedPair;
+}
+
 export interface CatalogGameItem {
   readonly slug: string;
   readonly accent: GameAccent;
@@ -46,6 +64,7 @@ export interface CatalogGameItem {
   readonly localized: LocalizedPair;
   readonly tags: readonly string[];
   readonly capabilities: CatalogGameCapabilities;
+  readonly modes: readonly CatalogGameMode[];
   readonly modeCount: number;
 }
 
@@ -114,6 +133,44 @@ export const WAVE_1_SHOWCASE_GAMES: readonly CatalogGameItem[] = [
       daily: true,
       saves: false,
     },
+    modes: [
+      {
+        id: 'classic',
+        sortOrder: 'desc',
+        scoreUnit: 'points',
+        dailyEligible: true,
+        splitDeviceLeaderboard: true,
+        rating: { strategy: 'none' },
+        locales: {
+          en: {
+            title: 'Classic',
+            description: 'Wall collision & rising speed survival',
+          },
+          ru: {
+            title: 'Классика',
+            description: 'Стены и ускоряющееся выживание',
+          },
+        },
+      },
+      {
+        id: 'no_walls',
+        sortOrder: 'desc',
+        scoreUnit: 'points',
+        dailyEligible: false,
+        splitDeviceLeaderboard: true,
+        rating: { strategy: 'none' },
+        locales: {
+          en: {
+            title: 'No Walls',
+            description: 'Wrap-around edges for endless survival',
+          },
+          ru: {
+            title: 'Без стен',
+            description: 'Проход сквозь границы поля',
+          },
+        },
+      },
+    ],
     modeCount: 2,
   },
   {
@@ -142,6 +199,44 @@ export const WAVE_1_SHOWCASE_GAMES: readonly CatalogGameItem[] = [
       daily: true,
       saves: true,
     },
+    modes: [
+      {
+        id: 'classic_4x4',
+        sortOrder: 'desc',
+        scoreUnit: 'points',
+        dailyEligible: true,
+        splitDeviceLeaderboard: false,
+        rating: { strategy: 'none' },
+        locales: {
+          en: {
+            title: 'Classic 4×4',
+            description: 'Standard 4×4 grid with cloud saves',
+          },
+          ru: {
+            title: 'Классика 4×4',
+            description: 'Стандартное поле 4×4 с облачными сейвами',
+          },
+        },
+      },
+      {
+        id: 'speed_2048',
+        sortOrder: 'asc',
+        scoreUnit: 'time_ms',
+        dailyEligible: false,
+        splitDeviceLeaderboard: true,
+        rating: { strategy: 'none' },
+        locales: {
+          en: {
+            title: 'Speedrun 2048',
+            description: 'Fastest time to forge the 2048 tile',
+          },
+          ru: {
+            title: 'Спидран 2048',
+            description: 'Минимальное время до плитки 2048',
+          },
+        },
+      },
+    ],
     modeCount: 2,
   },
   {
@@ -170,6 +265,44 @@ export const WAVE_1_SHOWCASE_GAMES: readonly CatalogGameItem[] = [
       daily: true,
       saves: false,
     },
+    modes: [
+      {
+        id: 'marathon',
+        sortOrder: 'desc',
+        scoreUnit: 'points',
+        dailyEligible: true,
+        splitDeviceLeaderboard: true,
+        rating: { strategy: 'none' },
+        locales: {
+          en: {
+            title: 'Marathon',
+            description: 'Endless SRS survival & high score chase',
+          },
+          ru: {
+            title: 'Марафон',
+            description: 'Бесконечная игра по правилам SRS на рекорд',
+          },
+        },
+      },
+      {
+        id: 'sprint_40',
+        sortOrder: 'asc',
+        scoreUnit: 'time_ms',
+        dailyEligible: true,
+        splitDeviceLeaderboard: true,
+        rating: { strategy: 'none' },
+        locales: {
+          en: {
+            title: '40-Line Sprint',
+            description: 'Clear 40 lines in the fastest time',
+          },
+          ru: {
+            title: 'Спринт 40 линий',
+            description: 'Очистите 40 линий за минимальное время',
+          },
+        },
+      },
+    ],
     modeCount: 2,
   },
   {
@@ -198,6 +331,44 @@ export const WAVE_1_SHOWCASE_GAMES: readonly CatalogGameItem[] = [
       daily: false,
       saves: false,
     },
+    modes: [
+      {
+        id: 'gomoku_ranked',
+        sortOrder: 'desc',
+        scoreUnit: 'rating',
+        dailyEligible: false,
+        splitDeviceLeaderboard: false,
+        rating: { strategy: 'glicko2_1v1' },
+        locales: {
+          en: {
+            title: 'Gomoku Ranked',
+            description: '15×15 five-in-a-row with Glicko-2 rating',
+          },
+          ru: {
+            title: 'Гомоку Рейтинг',
+            description: 'Поле 15×15, пять в ряд с рейтингом Glicko-2',
+          },
+        },
+      },
+      {
+        id: 'classic_3x3',
+        sortOrder: 'desc',
+        scoreUnit: 'rating',
+        dailyEligible: false,
+        splitDeviceLeaderboard: false,
+        rating: { strategy: 'glicko2_1v1' },
+        locales: {
+          en: {
+            title: 'Classic 3×3',
+            description: 'Fast 3×3 duels vs players or AI',
+          },
+          ru: {
+            title: 'Классика 3×3',
+            description: 'Быстрые дуэли 3×3 с игроками или ИИ',
+          },
+        },
+      },
+    ],
     modeCount: 2,
   },
 ];
@@ -249,6 +420,16 @@ function manifestToCatalogItem(manifest: GameManifest): CatalogGameItem {
   const pvpEnabled = manifest.multiplayer.enabled || manifest.capabilities?.multiplayer === true;
   const soloEnabled = !pvpEnabled || manifest.multiplayer.supportsAi;
 
+  const modes: CatalogGameMode[] = manifest.modes.map((mode) => ({
+    id: mode.id,
+    sortOrder: mode.sortOrder,
+    scoreUnit: mode.scoreUnit,
+    dailyEligible: mode.dailyEligible,
+    splitDeviceLeaderboard: mode.splitDeviceLeaderboard,
+    rating: { strategy: mode.rating.strategy },
+    locales: mode.locales,
+  }));
+
   return {
     slug: manifest.slug,
     accent: manifest.accent,
@@ -266,7 +447,8 @@ function manifestToCatalogItem(manifest: GameManifest): CatalogGameItem {
       daily: dailyEligible,
       saves: manifest.saves.enabled || manifest.capabilities?.saves === true,
     },
-    modeCount: manifest.modes.length,
+    modes,
+    modeCount: modes.length,
   };
 }
 
@@ -339,6 +521,83 @@ function parseRemoteCategory(raw: string, fallback: GameCategory): GameCategory 
   return parsed.success ? parsed.data : fallback;
 }
 
+function formatModeIdTitle(modeId: string): string {
+  return modeId
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((segment) => `${segment.charAt(0).toUpperCase()}${segment.slice(1)}`)
+    .join(' ');
+}
+
+function parseRemoteModeLocales(
+  rawLocales: unknown,
+  fallbackId: string,
+  existingMode?: CatalogGameMode,
+): LocalizedPair {
+  if (rawLocales && typeof rawLocales === 'object') {
+    const record = rawLocales as Record<string, unknown>;
+    const enObj = record.en as Record<string, unknown> | undefined;
+    const ruObj = record.ru as Record<string, unknown> | undefined;
+    const enTitle = typeof enObj?.title === 'string' && enObj.title.trim() ? enObj.title : null;
+    const enDesc =
+      typeof enObj?.description === 'string' && enObj.description.trim() ? enObj.description : null;
+    const ruTitle = typeof ruObj?.title === 'string' && ruObj.title.trim() ? ruObj.title : null;
+    const ruDesc =
+      typeof ruObj?.description === 'string' && ruObj.description.trim() ? ruObj.description : null;
+
+    if (enTitle || ruTitle) {
+      const label = formatModeIdTitle(fallbackId);
+      return {
+        en: {
+          title: enTitle ?? existingMode?.locales.en.title ?? label,
+          description: enDesc ?? existingMode?.locales.en.description ?? label,
+        },
+        ru: {
+          title: ruTitle ?? existingMode?.locales.ru.title ?? enTitle ?? label,
+          description: ruDesc ?? existingMode?.locales.ru.description ?? enDesc ?? label,
+        },
+      };
+    }
+  }
+
+  if (existingMode) {
+    return existingMode.locales;
+  }
+
+  const label = formatModeIdTitle(fallbackId);
+  return {
+    en: { title: label, description: label },
+    ru: { title: label, description: label },
+  };
+}
+
+function mapRemoteModes(
+  remoteModes: ApiGameCatalogItem['modes'],
+  existingModes?: readonly CatalogGameMode[],
+): readonly CatalogGameMode[] {
+  if (remoteModes.length === 0) {
+    return existingModes ?? [];
+  }
+  const existingById = new Map((existingModes ?? []).map((m) => [m.id, m]));
+  return remoteModes.map((mode) => {
+    const existing = existingById.get(mode.id);
+    const parsedSort = ScoreSortOrderSchema.safeParse(mode.sort_order);
+    const parsedUnit = ScoreUnitSchema.safeParse(mode.score_unit);
+    const parsedRating = RatingStrategySchema.safeParse(mode.rating_strategy);
+    return {
+      id: mode.id,
+      sortOrder: parsedSort.success ? parsedSort.data : (existing?.sortOrder ?? 'desc'),
+      scoreUnit: parsedUnit.success ? parsedUnit.data : (existing?.scoreUnit ?? 'points'),
+      dailyEligible: mode.daily_eligible,
+      splitDeviceLeaderboard: mode.split_device_leaderboard,
+      rating: {
+        strategy: parsedRating.success ? parsedRating.data : (existing?.rating.strategy ?? 'none'),
+      },
+      locales: parseRemoteModeLocales(mode.locales, mode.id, existing),
+    };
+  });
+}
+
 function apiGameToCatalogItem(
   remote: ApiGameCatalogItem,
   existing?: CatalogGameItem,
@@ -347,6 +606,7 @@ function apiGameToCatalogItem(
   const dailyEligible = remote.modes.some((mode) => mode.daily_eligible);
   const accent = parseRemoteAccent(remote.accent, existing?.accent ?? 'indigo');
   const category = parseRemoteCategory(remote.category, existing?.category ?? 'arcade');
+  const mappedModes = mapRemoteModes(remote.modes, existing?.modes);
 
   if (existing) {
     return {
@@ -364,7 +624,8 @@ function apiGameToCatalogItem(
         saves: remote.saves_enabled,
         daily: remote.modes.length > 0 ? dailyEligible : existing.capabilities.daily,
       },
-      modeCount: remote.modes.length > 0 ? remote.modes.length : existing.modeCount,
+      modes: mappedModes,
+      modeCount: mappedModes.length > 0 ? mappedModes.length : existing.modeCount,
     };
   }
 
@@ -394,7 +655,8 @@ function apiGameToCatalogItem(
       daily: dailyEligible,
       saves: remote.saves_enabled,
     },
-    modeCount: remote.modes.length,
+    modes: mappedModes,
+    modeCount: mappedModes.length,
   };
 }
 

@@ -1,4 +1,4 @@
-import { Link, Outlet, useRouter } from '@tanstack/react-router';
+import { Link, Outlet, useRouter, useRouterState } from '@tanstack/react-router';
 import {
   Flame,
   Gamepad2,
@@ -72,10 +72,16 @@ function getInitials(displayName: string): string {
   return `${parts[0]?.charAt(0) ?? ''}${parts[1]?.charAt(0) ?? ''}`.toUpperCase();
 }
 
+export function isGamePlayerRoute(pathname: string): boolean {
+  return /^\/games\/[^/]+(?:\/.*)?$/.test(pathname);
+}
+
 export function AppShell() {
   const router = useRouter();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { isMiniApp } = useTelegramMiniApp(router);
   const startAppHandledRef = useRef(false);
+  const hideChrome = isGamePlayerRoute(pathname);
 
   const { locale, toggleLocale, t } = useI18n();
   const theme = useThemeStore((state) => state.theme);
@@ -116,9 +122,23 @@ export function AppShell() {
         : 'controls.theme.dark';
   const themeLabel = t(themeLabelKey);
 
+  if (hideChrome) {
+    return (
+      <div
+        data-testid="app-shell-immersive"
+        className="min-h-dvh w-full overflow-x-clip bg-canvas text-foreground flex flex-col"
+      >
+        <Outlet />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-dvh w-full overflow-x-clip bg-canvas text-foreground flex flex-col">
-      <header className="sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur-md pt-[calc(var(--tg-safe-top)+var(--tg-content-safe-top))]">
+      <header
+        data-testid="app-shell-topbar"
+        className="sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur-md pt-[calc(var(--tg-safe-top)+var(--tg-content-safe-top))]"
+      >
         <div className="mx-auto flex h-12 md:h-14 w-full max-w-7xl items-center justify-between gap-2 px-3 sm:px-4 md:px-6">
           <div className="flex items-center gap-4 lg:gap-6 min-w-0">
             <Link
