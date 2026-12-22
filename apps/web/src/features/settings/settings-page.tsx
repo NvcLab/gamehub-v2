@@ -3,6 +3,7 @@ import {
   AlertCircle,
   Cloud,
   Contrast,
+  ExternalLink,
   Eye,
   Heart,
   History,
@@ -96,6 +97,8 @@ export function SettingsPage() {
   const theme = useThemeStore((state) => state.theme);
   const setTheme = useThemeStore((state) => state.setTheme);
   const authMode = useAuthStore((state) => state.mode);
+  const getAccountManagementUrl = useAuthStore((state) => state.getAccountManagementUrl);
+  const accountManagementUrl = getAccountManagementUrl();
 
   const audioMuted = usePreferencesStore((state) => state.audioMuted);
   const audioVolume = usePreferencesStore((state) => state.audioVolume);
@@ -171,11 +174,24 @@ export function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6" data-testid="settings-page">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-          {t('settings.title')}
-        </h1>
-        <p className="text-sm text-muted-foreground">{t('settings.subtitle')}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            {t('settings.title')}
+          </h1>
+          <p className="text-sm text-muted-foreground">{t('settings.subtitle')}</p>
+        </div>
+        <Button variant="outline" size="sm" asChild>
+          <a
+            href={accountManagementUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="settings-idwick-profile-link"
+          >
+            <span>{t('profile.manageAccount')}</span>
+            <ExternalLink className="size-3.5" aria-hidden="true" />
+          </a>
+        </Button>
       </div>
 
       {/* Appearance & Language */}

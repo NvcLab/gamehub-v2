@@ -93,7 +93,7 @@ describe('ProfilePage (/profile)', () => {
 
     // External idwick account management link
     const manageLink = screen.getByTestId('manage-account-link');
-    expect(manageLink).toHaveAttribute('href', 'https://id.nvclab.com/account');
+    expect(manageLink).toHaveAttribute('href', 'https://id.nvclab.com/profile');
     expect(manageLink).toHaveAttribute('target', '_blank');
     expect(manageLink).toHaveAttribute('rel', 'noopener noreferrer');
 
@@ -145,7 +145,7 @@ describe('ProfilePage (/profile)', () => {
     expect(screen.queryByTestId('profile-sign-out')).not.toBeInTheDocument();
     expect(screen.getByTestId('manage-account-link')).toHaveAttribute(
       'href',
-      'https://id.nvclab.com/account',
+      'https://id.nvclab.com/profile',
     );
   });
 

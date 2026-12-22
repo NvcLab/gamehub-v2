@@ -111,6 +111,8 @@ pub fn verify_tma_session_token(
         username: clean_optional_string(claims.username),
         display_name: clean_optional_string(claims.display_name),
         avatar_url: clean_optional_string(claims.avatar_url),
+        locale: None,
+        zoneinfo: None,
         roles: claims.roles,
     })
 }
@@ -137,6 +139,8 @@ mod tests {
             username: Some("Arcade_Player".to_owned()),
             display_name: Some("Arcade Player".to_owned()),
             avatar_url: Some("https://cdn.example/avatar.png".to_owned()),
+            locale: None,
+            zoneinfo: None,
             roles: roles.iter().map(|r| (*r).to_owned()).collect(),
         }
     }

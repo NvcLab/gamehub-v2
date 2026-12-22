@@ -201,6 +201,8 @@ describe('Unified AuthAdapter & AuthStore (Guest / Telegram Mini App / OIDC PKCE
           name: 'Alex Arcade',
           picture: 'https://id.nvclab.com/avatars/alex.png',
           email: 'alex@nvclab.com',
+          locale: 'ru-RU',
+          zoneinfo: 'Europe/Moscow',
           roles: ['admin'],
         }),
       );
@@ -244,7 +246,7 @@ describe('Unified AuthAdapter & AuthStore (Guest / Telegram Mini App / OIDC PKCE
 
       useAuthStore.getState().resetForTesting(adapter);
       expect(useAuthStore.getState().getAccountManagementUrl()).toBe(
-        'https://id.nvclab.com/account',
+        'https://id.nvclab.com/profile',
       );
 
       // 1. Start OIDC PKCE login
@@ -297,6 +299,8 @@ describe('Unified AuthAdapter & AuthStore (Guest / Telegram Mini App / OIDC PKCE
         displayName: 'Alex Arcade',
         avatarUrl: 'https://id.nvclab.com/avatars/alex.png',
         email: 'alex@nvclab.com',
+        locale: 'ru-RU',
+        zoneinfo: 'Europe/Moscow',
         role: 'admin',
       });
 
@@ -438,7 +442,7 @@ describe('Unified AuthAdapter & AuthStore (Guest / Telegram Mini App / OIDC PKCE
         'https://id.runtime.example',
       );
       expect(useAuthStore.getState().getAccountManagementUrl()).toBe(
-        'https://id.runtime.example/account',
+        'https://id.runtime.example/profile',
       );
       expect(useAuthStore.getState().bootstrap?.current_season_id).toBe(3);
     });

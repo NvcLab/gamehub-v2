@@ -780,6 +780,7 @@ fn register_user(
             display_name: Some(username.to_owned()),
             avatar_url: None,
             roles,
+            ..VerifiedIdentity::default()
         },
     )?;
     Ok(user)

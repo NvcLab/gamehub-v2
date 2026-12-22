@@ -45,6 +45,10 @@ describe('SettingsPage (/settings)', () => {
     );
 
     expect(await screen.findByTestId('settings-page')).toBeInTheDocument();
+    expect(screen.getByTestId('settings-idwick-profile-link')).toHaveAttribute(
+      'href',
+      'https://id.nvclab.com/profile',
+    );
 
     // Theme: dark -> light -> system
     await user.click(screen.getByTestId('settings-theme-light'));
@@ -171,6 +175,10 @@ describe('SettingsPage (/settings)', () => {
     );
 
     expect(await screen.findByTestId('settings-page')).toBeInTheDocument();
+    expect(screen.getByTestId('settings-idwick-profile-link')).toHaveAttribute(
+      'href',
+      'https://id.nvclab.com/profile',
+    );
 
     // Start remapping "up"
     await user.click(screen.getByTestId('keybind-remap-up'));
@@ -239,6 +247,10 @@ describe('SettingsPage (/settings)', () => {
     );
 
     expect(await screen.findByTestId('settings-page')).toBeInTheDocument();
+    expect(screen.getByTestId('settings-idwick-profile-link')).toHaveAttribute(
+      'href',
+      'https://id.nvclab.com/profile',
+    );
     expect(patchSpy).not.toHaveBeenCalled();
 
     // Transition from guest -> oidc authenticated

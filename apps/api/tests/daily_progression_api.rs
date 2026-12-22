@@ -706,7 +706,7 @@ fn seed_user(
             username: Some(user.username.clone()),
             display_name: Some(user.display_name.clone()),
             avatar_url: user.avatar_url.clone(),
-            roles: Vec::new(),
+            ..VerifiedIdentity::default()
         },
     )?;
     harness.user_repo.seed(user.clone())?;
