@@ -228,7 +228,7 @@ export function LeaderboardsPage({ initialGameSlug, initialModeId }: Leaderboard
       <Card>
         <CardContent className="space-y-4 pt-5">
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <p className="text-xs font-medium text-muted-foreground">
               {t('leaderboards.selectGame')}
             </p>
             <div className="flex flex-wrap gap-2" data-testid="leaderboards-game-selector">
@@ -266,7 +266,7 @@ export function LeaderboardsPage({ initialGameSlug, initialModeId }: Leaderboard
 
           {activeGame && activeGame.modes.length > 0 ? (
             <div className="space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <p className="text-xs font-medium text-muted-foreground">
                 {t('leaderboards.selectMode')}
               </p>
               <div className="flex flex-wrap gap-2" data-testid="leaderboards-mode-selector">
@@ -301,7 +301,7 @@ export function LeaderboardsPage({ initialGameSlug, initialModeId }: Leaderboard
               aria-label={t('leaderboards.filter.scope')}
               className="space-y-1.5 border-0 p-0 m-0"
             >
-              <legend className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <legend className="text-xs font-medium text-muted-foreground">
                 {t('leaderboards.filter.scope')}
               </legend>
               <div className="grid grid-cols-3 gap-1.5">
@@ -330,7 +330,7 @@ export function LeaderboardsPage({ initialGameSlug, initialModeId }: Leaderboard
               aria-label={t('leaderboards.filter.device')}
               className="space-y-1.5 border-0 p-0 m-0"
             >
-              <legend className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <legend className="text-xs font-medium text-muted-foreground">
                 {t('leaderboards.filter.device')}
               </legend>
               <div className="grid grid-cols-3 gap-1.5">
@@ -358,7 +358,7 @@ export function LeaderboardsPage({ initialGameSlug, initialModeId }: Leaderboard
               aria-label={t('leaderboards.filter.period')}
               className="space-y-1.5 border-0 p-0 m-0"
             >
-              <legend className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <legend className="text-xs font-medium text-muted-foreground">
                 {t('leaderboards.filter.period')}
               </legend>
               <div className="grid grid-cols-3 gap-1.5">
@@ -486,15 +486,15 @@ export function LeaderboardsPage({ initialGameSlug, initialModeId }: Leaderboard
             <div className="w-full overflow-x-auto">
               <table className="w-full border-collapse text-left text-sm" data-testid="lb-table">
                 <thead>
-                  <tr className="border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground">
-                    <th className="py-2.5 pr-3 font-semibold">{t('leaderboards.column.rank')}</th>
-                    <th className="py-2.5 px-3 font-semibold">{t('leaderboards.column.player')}</th>
-                    <th className="hidden sm:table-cell py-2.5 px-3 font-semibold">
+                  <tr className="border-b border-border text-xs text-muted-foreground">
+                    <th className="py-2.5 pr-3 font-medium">{t('leaderboards.column.rank')}</th>
+                    <th className="py-2.5 px-3 font-medium">{t('leaderboards.column.player')}</th>
+                    <th className="hidden sm:table-cell py-2.5 px-3 font-medium">
                       {t('leaderboards.column.device')}
                     </th>
                     <th
                       data-testid="lb-score-column-header"
-                      className="py-2.5 pl-3 text-right font-semibold"
+                      className="py-2.5 pl-3 text-right font-medium"
                     >
                       {scoreColumnHeader}
                     </th>
@@ -510,7 +510,7 @@ export function LeaderboardsPage({ initialGameSlug, initialModeId }: Leaderboard
                         entry.is_current_user && 'bg-primary/10',
                       )}
                     >
-                      <td className="py-3 pr-3 font-mono text-xs font-bold tabular-nums text-muted-foreground">
+                      <td className="py-3 pr-3 font-mono text-xs font-medium tabular-nums text-muted-foreground">
                         #{entry.rank}
                       </td>
                       <td className="py-3 px-3">

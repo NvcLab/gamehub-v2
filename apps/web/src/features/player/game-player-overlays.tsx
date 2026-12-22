@@ -19,7 +19,6 @@ import {
   Play,
   RotateCcw,
   Share2,
-  Sparkles,
   Trophy,
   Vibrate,
   Volume2,
@@ -71,7 +70,10 @@ export function PauseOverlay({
     >
       <div className="w-full max-w-sm rounded-2xl border border-border bg-surface p-6 shadow-2xl space-y-5">
         <div className="space-y-1 text-center">
-          <h2 id="pause-overlay-title" className="text-xl font-bold tracking-tight text-foreground">
+          <h2
+            id="pause-overlay-title"
+            className="text-xl font-semibold tracking-tight text-foreground"
+          >
             {t('player.pause.title')}
           </h2>
           <p className="text-xs text-muted-foreground">{t('player.pause.subtitle')}</p>
@@ -81,6 +83,7 @@ export function PauseOverlay({
           <Button className="w-full" size="lg" onClick={onResume} data-testid="pause-resume-button">
             <Play className="size-4" aria-hidden="true" />
             <span>{t('player.pause.resume')}</span>
+            <kbd className="kbd-keycap ml-1">Esc</kbd>
           </Button>
           <Button
             variant="outline"
@@ -186,7 +189,7 @@ export function SummaryOverlay({
           <div className="flex items-center gap-2">
             {summary.isNewBest ? (
               <Badge variant="warning" data-testid="summary-new-best">
-                <Sparkles className="size-3" aria-hidden="true" />
+                <Trophy className="size-3.5" aria-hidden="true" />
                 <span>{t('player.summary.newBest')}</span>
               </Badge>
             ) : null}
@@ -199,18 +202,18 @@ export function SummaryOverlay({
 
           <h2
             id="summary-overlay-title"
-            className="text-2xl font-bold tracking-tight text-foreground"
+            className="text-2xl font-semibold tracking-tight text-foreground"
           >
             {outcomeTitle}
           </h2>
 
           <div className="mt-1 rounded-xl border border-border bg-elevated/70 px-5 py-3 w-full">
-            <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
+            <p className="text-xs font-medium text-muted-foreground">
               {t('player.summary.finalScore')}
             </p>
             <p
               data-testid="summary-score-value"
-              className="mt-0.5 font-mono text-3xl font-bold text-foreground tabular-nums"
+              className="mt-0.5 font-mono text-3xl font-semibold text-foreground tabular-nums"
             >
               {displayScore}
             </p>
@@ -251,7 +254,7 @@ export function SummaryOverlay({
 
         {summary.unlockedAchievements && summary.unlockedAchievements.length > 0 ? (
           <div className="space-y-2" data-testid="summary-achievements">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <p className="text-xs font-medium text-muted-foreground">
               {t('player.summary.achievementsTitle')}
             </p>
             <div className="space-y-1.5">

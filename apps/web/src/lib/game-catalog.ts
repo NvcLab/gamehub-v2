@@ -119,11 +119,11 @@ export const WAVE_1_SHOWCASE_GAMES: readonly CatalogGameItem[] = [
     localized: {
       en: {
         title: 'Snake',
-        description: 'Classic grid survival, wrap-around & Daily seeds',
+        description: 'Classic grid survival with no-walls mode and daily seeds',
       },
       ru: {
         title: 'Змейка',
-        description: 'Классическая аркада, режим без стен и Daily-сиды',
+        description: 'Классическая змейка с режимом без стен и ежедневными сидами',
       },
     },
     tags: ['arcade', 'solo', 'daily', 'classic', 'snake', 'змейка'],
@@ -185,11 +185,11 @@ export const WAVE_1_SHOWCASE_GAMES: readonly CatalogGameItem[] = [
     localized: {
       en: {
         title: '2048',
-        description: 'Tactical tile merging with seeded boards & cloud saves',
+        description: 'Merge tiles on shared seeds with cloud saves',
       },
       ru: {
         title: '2048',
-        description: 'Тактическое слияние плиток, сиды и облачные сейвы',
+        description: 'Складывай плитки на общем сиде с облачными сохранениями',
       },
     },
     tags: ['puzzle', 'solo', 'daily', 'tiles', 'saves', '2048'],
@@ -251,11 +251,11 @@ export const WAVE_1_SHOWCASE_GAMES: readonly CatalogGameItem[] = [
     localized: {
       en: {
         title: 'Tetris',
-        description: 'SRS rotation, 7-bag RNG, Sprint & Marathon modes',
+        description: 'Standard SRS rotation with Sprint and Marathon modes',
       },
       ru: {
         title: 'Тетрис',
-        description: 'Вращение SRS, 7-bag ГСЧ, режимы Спринт и Марафон',
+        description: 'Тетрис с вращением SRS, Спринтом и Марафоном',
       },
     },
     tags: ['arcade', 'puzzle', 'solo', 'daily', 'tetris', 'тетрис'],
@@ -317,11 +317,11 @@ export const WAVE_1_SHOWCASE_GAMES: readonly CatalogGameItem[] = [
     localized: {
       en: {
         title: 'Tic-Tac-Toe / Gomoku',
-        description: 'Real-time PvP rooms, Glicko-2 rating & Alpha-Beta AI',
+        description: 'Live PvP rooms, Glicko-2 rating, and built-in AI',
       },
       ru: {
         title: 'Крестики-нолики / Гомоку',
-        description: 'PvP-комнаты в реальном времени, рейтинг Glicko-2 и ИИ',
+        description: 'PvP-комнаты, рейтинг Glicko-2 и игра против ИИ',
       },
     },
     tags: ['strategy', 'board', 'pvp', 'ranked', 'gomoku', 'гомоку', 'крестики-нолики'],

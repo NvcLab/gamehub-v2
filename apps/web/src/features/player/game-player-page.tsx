@@ -738,12 +738,12 @@ export function GamePlayerPage({
           >
             <div
               data-testid="hud-score-pill"
-              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-elevated/90 px-2.5 py-0.5 text-xs"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-elevated/90 px-2.5 py-0.5 text-xs"
             >
-              <span className="hidden md:inline text-[10px] uppercase tracking-wider text-muted-foreground">
+              <span className="hidden md:inline text-xs text-muted-foreground">
                 {t('player.scoreLabel')}
               </span>
-              <span className="font-mono font-bold text-foreground tabular-nums">
+              <span className="font-mono font-semibold text-foreground tabular-nums">
                 {scoreDisplay}
               </span>
             </div>
@@ -880,7 +880,7 @@ export function GamePlayerPage({
             data-testid="player-stage-loading"
             className="flex flex-col items-center gap-3 p-6 text-center"
           >
-            <span className="game-accent-surface flex size-12 items-center justify-center rounded-2xl border animate-pulse">
+            <span className="game-accent-surface flex size-12 items-center justify-center rounded-xl border">
               <GameIcon className="size-6" aria-hidden="true" />
             </span>
             <p className="text-sm text-muted-foreground">{t('player.stage.loading')}</p>
@@ -903,7 +903,7 @@ export function GamePlayerPage({
             </span>
             <Badge variant="outline">{t('player.stage.comingSoonBadge')}</Badge>
             <div className="space-y-1.5">
-              <h2 className="text-xl font-bold tracking-tight text-foreground">
+              <h2 className="text-xl font-semibold tracking-tight text-foreground">
                 {game
                   ? t('player.stage.comingSoonTitle', { game: gameTitle })
                   : t('player.stage.unknownTitle')}

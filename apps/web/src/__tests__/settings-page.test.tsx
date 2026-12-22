@@ -178,7 +178,7 @@ describe('SettingsPage (/settings)', () => {
     // Attempting to bind KeyF must be blocked with clear alert message
     fireEvent.keyDown(window, { code: 'KeyF', key: 'f' });
     expect(screen.getByTestId('settings-keybind-error')).toHaveTextContent(
-      'KeyF is permanently reserved for Fullscreen',
+      'F is reserved for fullscreen',
     );
     expect(usePreferencesStore.getState().keyBindings.up).toEqual(['ArrowUp', 'KeyW']);
 

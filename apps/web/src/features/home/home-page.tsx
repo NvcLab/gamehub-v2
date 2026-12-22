@@ -1,6 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { ArrowRight, Flame, Sparkles, Swords } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { Flame, Swords } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { GuestBanner } from '@/features/home/guest-banner';
 import { MvpGamesGrid } from '@/features/home/mvp-games-grid';
@@ -14,19 +13,12 @@ export function HomePage() {
     <div className="space-y-6 sm:space-y-8">
       <GuestBanner />
 
-      <section className="relative overflow-hidden rounded-2xl border border-border bg-surface p-5 sm:p-8">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full bg-primary/15 blur-3xl"
-        />
-        <div className="relative flex flex-col gap-5 max-w-2xl">
-          <Badge variant="default" className="w-fit">
-            <Sparkles className="size-3.5" aria-hidden="true" />
-            <span>{t('hero.badge')}</span>
-          </Badge>
+      <section className="rounded-2xl border border-border bg-surface p-6 sm:p-8">
+        <div className="flex flex-col gap-5 max-w-2xl">
+          <p className="text-xs font-medium text-muted-foreground">{t('hero.badge')}</p>
 
-          <div className="space-y-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-4xl">
+          <div className="space-y-2">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-4xl">
               {t('hero.title')}
             </h1>
             <p className="text-sm text-muted-foreground sm:text-base leading-relaxed">
@@ -39,7 +31,6 @@ export function HomePage() {
               <Link to="/daily">
                 <Flame className="size-4" aria-hidden="true" />
                 <span>{t('hero.ctaPlay')}</span>
-                <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </Button>
 

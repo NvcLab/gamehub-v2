@@ -76,15 +76,15 @@ describe('LeaderboardsPage (/leaderboards)', () => {
     await user.click(screen.getByTestId('lb-mode-sprint_40'));
 
     await waitFor(() => {
-      expect(screen.getByTestId('lb-score-column-header')).toHaveTextContent('Best Time');
+      expect(screen.getByTestId('lb-score-column-header')).toHaveTextContent('Best time');
     });
-    expect(screen.getByTestId('lb-sort-direction')).toHaveTextContent('Lowest / Fastest first');
+    expect(screen.getByTestId('lb-sort-direction')).toHaveTextContent('Fastest first');
     expect(screen.getByTestId('lb-row-1')).toHaveTextContent('00:42.35');
 
     // Switch to Tic-Tac-Toe / Gomoku -> Gomoku Ranked (glicko2_1v1)
     await user.click(screen.getByTestId('lb-game-tic-tac-toe'));
     await waitFor(() => {
-      expect(screen.getByTestId('lb-score-column-header')).toHaveTextContent('Glicko-2 Rating');
+      expect(screen.getByTestId('lb-score-column-header')).toHaveTextContent('Glicko-2 rating');
     });
     expect(screen.getByTestId('lb-row-1')).toHaveTextContent('1742 ±45');
 

@@ -50,7 +50,7 @@ describe('HomePage & AppShell integration', () => {
       expect(screen.getByTestId('health-overall-status')).toHaveTextContent('Operational');
     });
     expect(screen.getByText('Version 0.1.0-test')).toBeInTheDocument();
-    expect(screen.getByText('Deterministic Rust/WASM Arcade')).toBeInTheDocument();
+    expect(screen.getByText('Play solo seeds or face friends live')).toBeInTheDocument();
 
     // Verify mobile bottom tab bar has 5 tabs: Home, Daily, Lobby, Top, Profile
     const mobileNav = screen.getByTestId('mobile-bottom-nav');
@@ -71,7 +71,7 @@ describe('HomePage & AppShell integration', () => {
 
     expect(localeToggle).toHaveTextContent('RU');
     expect(document.documentElement.lang).toBe('ru');
-    expect(screen.getByText('Детерминированная Rust/WASM-аркада')).toBeInTheDocument();
+    expect(screen.getByText('Играй на рекорды и в PvP с друзьями')).toBeInTheDocument();
     expect(screen.getByTestId('health-overall-status')).toHaveTextContent('Работает');
 
     // Cycle theme: dark -> light -> system
@@ -87,10 +87,10 @@ describe('HomePage & AppShell integration', () => {
 
     // Expand platform diagnostics and run interactive WASM smoke roll
     await user.click(screen.getByTestId('diagnostics-toggle'));
-    const seedInput = await screen.findByLabelText('Детерминированный сид');
+    const seedInput = await screen.findByLabelText('Сид');
     await user.clear(seedInput);
     await user.type(seedInput, 'interactive-seed-42');
-    await user.click(screen.getByRole('button', { name: 'Выполнить бросок' }));
+    await user.click(screen.getByRole('button', { name: 'Запустить' }));
 
     await waitFor(() => {
       expect(screen.getByTestId('wasm-result-summary')).toHaveTextContent('interactive-seed-42');

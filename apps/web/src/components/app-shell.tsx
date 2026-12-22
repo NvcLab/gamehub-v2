@@ -139,19 +139,19 @@ export function AppShell() {
         data-testid="app-shell-topbar"
         className="sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur-md pt-[calc(var(--tg-safe-top)+var(--tg-content-safe-top))]"
       >
-        <div className="mx-auto flex h-12 md:h-14 w-full max-w-7xl items-center justify-between gap-2 px-3 sm:px-4 md:px-6">
+        <div className="mx-auto flex h-12 md:h-14 w-full max-w-7xl items-center justify-between gap-2 px-4 md:px-6">
           <div className="flex items-center gap-4 lg:gap-6 min-w-0">
             <Link
               to="/"
-              className="flex items-center gap-2 font-semibold tracking-tight text-foreground hover:opacity-90 transition-opacity shrink-0"
+              className="flex items-center gap-2 font-medium tracking-tight text-foreground hover:opacity-90 transition-opacity shrink-0"
             >
-              <span className="flex size-8 items-center justify-center rounded-lg bg-primary/15 text-primary border border-primary/30">
+              <span className="flex size-8 items-center justify-center rounded-lg border border-border bg-elevated text-foreground">
                 <Gamepad2 className="size-4" aria-hidden="true" />
               </span>
-              <span className="text-sm sm:text-base font-bold tracking-tight">
+              <span className="text-sm sm:text-base font-semibold tracking-tight">
                 {t('brand.name')}
               </span>
-              <span className="hidden sm:inline-flex rounded bg-elevated px-1.5 py-0.5 font-mono text-[11px] font-semibold text-muted-foreground border border-border">
+              <span className="hidden sm:inline font-mono text-xs text-muted-foreground">
                 {t('brand.version')}
               </span>
             </Link>
@@ -163,12 +163,13 @@ export function AppShell() {
                   to={to}
                   activeOptions={{ exact: to === '/' }}
                   activeProps={{
-                    className: 'bg-elevated text-foreground font-medium',
+                    className: 'border-border bg-elevated text-foreground font-medium',
                   }}
                   inactiveProps={{
-                    className: 'text-muted-foreground hover:text-foreground hover:bg-elevated/60',
+                    className:
+                      'border-transparent text-muted-foreground hover:text-foreground hover:bg-elevated/60',
                   }}
-                  className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm transition-colors"
+                  className="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm transition-colors"
                 >
                   <Icon className="size-4" aria-hidden="true" />
                   <span>{t(labelKey)}</span>
@@ -184,9 +185,9 @@ export function AppShell() {
               onClick={toggleLocale}
               aria-label={t('controls.locale.switchAria', { locale: locale.toUpperCase() })}
               data-testid="locale-toggle"
-              className="h-9 px-2 sm:px-2.5 font-mono text-xs uppercase"
+              className="h-9 px-2 sm:px-2.5 font-mono text-xs"
             >
-              <Languages className="size-3.5" aria-hidden="true" />
+              <Languages className="size-4" aria-hidden="true" />
               <span>{locale.toUpperCase()}</span>
             </Button>
 
@@ -228,7 +229,7 @@ export function AppShell() {
                       className="size-5 rounded-full object-cover"
                     />
                   ) : (
-                    <span className="flex size-5 items-center justify-center rounded-full bg-primary/20 font-mono text-[10px] font-bold text-primary">
+                    <span className="flex size-5 items-center justify-center rounded-full border border-border bg-elevated font-mono text-[10px] font-semibold text-foreground">
                       {getInitials(authUser.displayName)}
                     </span>
                   )}
