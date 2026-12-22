@@ -3,6 +3,7 @@ import { Link, useSearch } from '@tanstack/react-router';
 import {
   ArrowDown,
   ArrowUp,
+  Film,
   Globe,
   LogIn,
   Monitor,
@@ -17,6 +18,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { type ReplayTarget, ReplayViewerModal } from '@/features/replays/replay-viewer-modal';
 import {
   fetchGamesCatalog,
   fetchLeaderboard,
@@ -171,6 +173,7 @@ export function LeaderboardsPage({ initialGameSlug, initialModeId }: Leaderboard
   const [scope, setScope] = useState<LeaderboardScope>('all');
   const [device, setDevice] = useState<LeaderboardDevice>('all');
   const [period, setPeriod] = useState<LeaderboardPeriod>('all_time');
+  const [activeReplay, setActiveReplay] = useState<ReplayTarget | null>(null);
 
   const isGuestRestrictedScope = authMode === 'guest' && scope !== 'all';
 
@@ -498,62 +501,105 @@ export function LeaderboardsPage({ initialGameSlug, initialModeId }: Leaderboard
                     >
                       {scoreColumnHeader}
                     </th>
+                    <th className="py-2.5 pl-3 text-right font-medium">
+                      {t('leaderboards.column.replay')}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70">
-                  {data.entries.map((entry) => (
-                    <tr
-                      key={`${entry.rank}-${entry.user_id}`}
-                      data-testid={`lb-row-${entry.rank}`}
-                      className={cn(
-                        'transition-colors hover:bg-elevated/50',
-                        entry.is_current_user && 'bg-primary/10',
-                      )}
-                    >
-                      <td className="py-3 pr-3 font-mono text-xs font-medium tabular-nums text-muted-foreground">
-                        #{entry.rank}
-                      </td>
-                      <td className="py-3 px-3">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="truncate font-medium text-foreground">
-                            {entry.display_name}
-                          </span>
-                          <span className="hidden md:inline truncate font-mono text-xs text-muted-foreground">
-                            @{entry.username}
-                          </span>
-                          {entry.is_current_user ? (
-                            <Badge variant="default" className="text-[10px]">
-                              {t('leaderboards.youBadge')}
-                            </Badge>
-                          ) : null}
-                        </div>
-                      </td>
-                      <td className="hidden sm:table-cell py-3 px-3 text-xs text-muted-foreground">
-                        {entry.device === 'mobile' ? (
-                          <span className="inline-flex items-center gap-1">
-                            <Smartphone className="size-3.5" aria-hidden="true" />
-                            <span>{t('leaderboards.device.mobile')}</span>
-                          </span>
-                        ) : entry.device === 'desktop' ? (
-                          <span className="inline-flex items-center gap-1">
-                            <Monitor className="size-3.5" aria-hidden="true" />
-                            <span>{t('leaderboards.device.desktop')}</span>
-                          </span>
-                        ) : (
-                          <span>—</span>
+                  {data.entries.map((entry) => {
+                    const formattedValue = formatLeaderboardValue(entry, activeMode);
+                    return (
+                      <tr
+                        key={`${entry.rank}-${entry.user_id}`}
+                        data-testid={`lb-row-${entry.rank}`}
+                        className={cn(
+                          'transition-colors hover:bg-elevated/50',
+                          entry.is_current_user && 'bg-primary/10',
                         )}
-                      </td>
-                      <td className="py-3 pl-3 text-right font-mono font-semibold text-foreground tabular-nums">
-                        {formatLeaderboardValue(entry, activeMode)}
-                      </td>
-                    </tr>
-                  ))}
+                      >
+                        <td className="py-3 pr-3 font-mono text-xs font-medium tabular-nums text-muted-foreground">
+                          #{entry.rank}
+                        </td>
+                        <td className="py-3 px-3">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="truncate font-medium text-foreground">
+                              {entry.display_name}
+                            </span>
+                            <span className="hidden md:inline truncate font-mono text-xs text-muted-foreground">
+                              @{entry.username}
+                            </span>
+                            {entry.is_current_user ? (
+                              <Badge variant="default" className="text-[10px]">
+                                {t('leaderboards.youBadge')}
+                              </Badge>
+                            ) : null}
+                          </div>
+                        </td>
+                        <td className="hidden sm:table-cell py-3 px-3 text-xs text-muted-foreground">
+                          {entry.device === 'mobile' ? (
+                            <span className="inline-flex items-center gap-1">
+                              <Smartphone className="size-3.5" aria-hidden="true" />
+                              <span>{t('leaderboards.device.mobile')}</span>
+                            </span>
+                          ) : entry.device === 'desktop' ? (
+                            <span className="inline-flex items-center gap-1">
+                              <Monitor className="size-3.5" aria-hidden="true" />
+                              <span>{t('leaderboards.device.desktop')}</span>
+                            </span>
+                          ) : (
+                            <span>—</span>
+                          )}
+                        </td>
+                        <td className="py-3 pl-3 text-right font-mono font-semibold text-foreground tabular-nums">
+                          {formattedValue}
+                        </td>
+                        <td className="py-3 pl-3 text-right">
+                          {entry.run_id && activeGame && activeMode ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              data-testid={`lb-watch-replay-${entry.rank}`}
+                              aria-label={t('leaderboards.watchReplayAria', {
+                                player: entry.display_name,
+                              })}
+                              onClick={() =>
+                                setActiveReplay({
+                                  runId: entry.run_id as string,
+                                  gameSlug: activeGame.slug,
+                                  modeId: activeMode.id,
+                                  playerName: entry.display_name,
+                                  username: entry.username,
+                                  scoreLabel: formattedValue,
+                                })
+                              }
+                              className="h-7 gap-1.5 px-2.5 text-xs"
+                            >
+                              <Film className="size-3.5" aria-hidden="true" />
+                              <span className="hidden sm:inline">
+                                {t('leaderboards.watchReplay')}
+                              </span>
+                            </Button>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           )}
         </CardContent>
       </Card>
+
+      <ReplayViewerModal
+        open={Boolean(activeReplay)}
+        target={activeReplay}
+        onClose={() => setActiveReplay(null)}
+      />
     </div>
   );
 }
