@@ -651,15 +651,36 @@ export default function Game2048({ sdk }: GameComponentProps) {
         )}
       </div>
 
-      {/* Controls hint */}
-      {showHint && (
-        <p
-          style={{ width: boardDimension }}
-          className="truncate text-center text-xs text-muted-foreground"
-        >
-          {isMobile ? t('controls.hintMobile') : t('controls.hintDesktop')}
-        </p>
-      )}
+      {/* Discreet controls hint */}
+      {showHint &&
+        (isMobile ? (
+          <p
+            style={{ width: boardDimension }}
+            className="truncate text-center text-[11px] text-muted-foreground"
+          >
+            {t('controls.hintMobile')}
+          </p>
+        ) : (
+          <div
+            style={{ width: boardDimension }}
+            className="hidden items-center justify-center gap-3 text-[11px] text-muted-foreground sm:flex"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground/85">
+                WASD
+              </kbd>
+              <span className="text-muted-foreground/60">/</span>
+              <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground/85">
+                Arrows
+              </kbd>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground/85">
+                R
+              </kbd>
+            </span>
+          </div>
+        ))}
 
       {/* Optional Touch D-Pad rendered on mobile only when enabled in Settings */}
       {showTouchControls && (
