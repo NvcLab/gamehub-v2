@@ -1068,6 +1068,123 @@
         }
       }
     },
+    "/api/v1/og/game/{slug}": {
+      "get": {
+        "tags": [
+          "og"
+        ],
+        "summary": "Returns a dynamically rendered 1200x630 PNG `OpenGraph` card for an enabled game.",
+        "description": "Callers request `/api/v1/og/game/{slug}.png` (the `.png` suffix is validated by the handler).",
+        "operationId": "get_game_og_card",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "Unique game slug with `.png` suffix (e.g. `snake.png`)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rendered 1200x630 PNG OpenGraph card",
+            "content": {
+              "image/png": {}
+            }
+          },
+          "404": {
+            "description": "Game not found or disabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/og/profile/{username}": {
+      "get": {
+        "tags": [
+          "og"
+        ],
+        "summary": "Returns a dynamically rendered 1200x630 PNG `OpenGraph` card for a public player profile.",
+        "description": "Callers request `/api/v1/og/profile/{username}.png` (the `.png` suffix is validated by the handler).",
+        "operationId": "get_profile_og_card",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "description": "Public player username with `.png` suffix (e.g. `alex.png`)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rendered 1200x630 PNG OpenGraph card",
+            "content": {
+              "image/png": {}
+            }
+          },
+          "404": {
+            "description": "Player profile not found or private",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/og/run/{run_id}": {
+      "get": {
+        "tags": [
+          "og"
+        ],
+        "summary": "Returns a dynamically rendered 1200x630 PNG `OpenGraph` card for a verified public game run.",
+        "description": "Callers request `/api/v1/og/run/{run_id}.png` (the `.png` suffix is validated by the handler).",
+        "operationId": "get_run_og_card",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "description": "Verified run identifier with `.png` suffix (e.g. `{uuid}.png`)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rendered 1200x630 PNG OpenGraph card",
+            "content": {
+              "image/png": {}
+            }
+          },
+          "404": {
+            "description": "Run not found, unverified, or private",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/runs/start": {
       "post": {
         "tags": [
@@ -3172,6 +3289,10 @@
     {
       "name": "notifications",
       "description": "In-app notification bell history and read acknowledgement"
+    },
+    {
+      "name": "og",
+      "description": "Dynamic 1200x630 PNG OpenGraph cards rendered via resvg with Cyrillic fonts"
     }
   ]
 }

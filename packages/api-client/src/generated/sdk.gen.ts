@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateWsTicketData, CreateWsTicketErrors, CreateWsTicketResponses, DeleteGameSaveData, DeleteGameSaveErrors, DeleteGameSaveResponses, GetBootstrapData, GetBootstrapErrors, GetBootstrapResponses, GetDailyArchiveData, GetDailyArchiveErrors, GetDailyArchiveResponses, GetDailyTodayData, GetDailyTodayErrors, GetDailyTodayResponses, GetGameData, GetGameErrors, GetGameResponses, GetGameSaveData, GetGameSaveErrors, GetGameSaveResponses, GetLeaderboardData, GetLeaderboardErrors, GetLeaderboardResponses, GetMeData, GetMeErrors, GetMeResponses, GetRunData, GetRunErrors, GetRunReplayData, GetRunReplayErrors, GetRunReplayResponses, GetRunResponses, GetSeasonLeaderboardData, GetSeasonLeaderboardErrors, GetSeasonLeaderboardResponses, HealthCheckData, HealthCheckErrors, HealthCheckResponses, ListAchievementsData, ListAchievementsErrors, ListAchievementsResponses, ListGamesData, ListGamesErrors, ListGamesResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, MarkNotificationsReadData, MarkNotificationsReadErrors, MarkNotificationsReadResponses, PatchMeProfileData, PatchMeProfileErrors, PatchMeProfileResponses, PutGameSaveData, PutGameSaveErrors, PutGameSaveResponses, RecordPlaytimeData, RecordPlaytimeErrors, RecordPlaytimeResponses, StartRunData, StartRunErrors, StartRunResponses, SubmitRunData, SubmitRunErrors, SubmitRunResponses, TelegramMiniappAuthData, TelegramMiniappAuthErrors, TelegramMiniappAuthResponses } from './types.gen';
+import type { CreateWsTicketData, CreateWsTicketErrors, CreateWsTicketResponses, DeleteGameSaveData, DeleteGameSaveErrors, DeleteGameSaveResponses, GetBootstrapData, GetBootstrapErrors, GetBootstrapResponses, GetDailyArchiveData, GetDailyArchiveErrors, GetDailyArchiveResponses, GetDailyTodayData, GetDailyTodayErrors, GetDailyTodayResponses, GetGameData, GetGameErrors, GetGameOgCardData, GetGameOgCardErrors, GetGameOgCardResponses, GetGameResponses, GetGameSaveData, GetGameSaveErrors, GetGameSaveResponses, GetLeaderboardData, GetLeaderboardErrors, GetLeaderboardResponses, GetMeData, GetMeErrors, GetMeResponses, GetProfileOgCardData, GetProfileOgCardErrors, GetProfileOgCardResponses, GetRunData, GetRunErrors, GetRunOgCardData, GetRunOgCardErrors, GetRunOgCardResponses, GetRunReplayData, GetRunReplayErrors, GetRunReplayResponses, GetRunResponses, GetSeasonLeaderboardData, GetSeasonLeaderboardErrors, GetSeasonLeaderboardResponses, HealthCheckData, HealthCheckErrors, HealthCheckResponses, ListAchievementsData, ListAchievementsErrors, ListAchievementsResponses, ListGamesData, ListGamesErrors, ListGamesResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, MarkNotificationsReadData, MarkNotificationsReadErrors, MarkNotificationsReadResponses, PatchMeProfileData, PatchMeProfileErrors, PatchMeProfileResponses, PutGameSaveData, PutGameSaveErrors, PutGameSaveResponses, RecordPlaytimeData, RecordPlaytimeErrors, RecordPlaytimeResponses, StartRunData, StartRunErrors, StartRunResponses, SubmitRunData, SubmitRunErrors, SubmitRunResponses, TelegramMiniappAuthData, TelegramMiniappAuthErrors, TelegramMiniappAuthResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -157,6 +157,27 @@ export const markNotificationsRead = <ThrowOnError extends boolean = false>(opti
         ...options.headers
     }
 });
+
+/**
+ * Returns a dynamically rendered 1200x630 PNG `OpenGraph` card for an enabled game.
+ *
+ * Callers request `/api/v1/og/game/{slug}.png` (the `.png` suffix is validated by the handler).
+ */
+export const getGameOgCard = <ThrowOnError extends boolean = false>(options: Options<GetGameOgCardData, ThrowOnError>): RequestResult<GetGameOgCardResponses, GetGameOgCardErrors, ThrowOnError> => (options.client ?? client).get<GetGameOgCardResponses, GetGameOgCardErrors, ThrowOnError>({ url: '/api/v1/og/game/{slug}', ...options });
+
+/**
+ * Returns a dynamically rendered 1200x630 PNG `OpenGraph` card for a public player profile.
+ *
+ * Callers request `/api/v1/og/profile/{username}.png` (the `.png` suffix is validated by the handler).
+ */
+export const getProfileOgCard = <ThrowOnError extends boolean = false>(options: Options<GetProfileOgCardData, ThrowOnError>): RequestResult<GetProfileOgCardResponses, GetProfileOgCardErrors, ThrowOnError> => (options.client ?? client).get<GetProfileOgCardResponses, GetProfileOgCardErrors, ThrowOnError>({ url: '/api/v1/og/profile/{username}', ...options });
+
+/**
+ * Returns a dynamically rendered 1200x630 PNG `OpenGraph` card for a verified public game run.
+ *
+ * Callers request `/api/v1/og/run/{run_id}.png` (the `.png` suffix is validated by the handler).
+ */
+export const getRunOgCard = <ThrowOnError extends boolean = false>(options: Options<GetRunOgCardData, ThrowOnError>): RequestResult<GetRunOgCardResponses, GetRunOgCardErrors, ThrowOnError> => (options.client ?? client).get<GetRunOgCardResponses, GetRunOgCardErrors, ThrowOnError>({ url: '/api/v1/og/run/{run_id}', ...options });
 
 /**
  * Starts a solo or Daily run, returning a one-time 4-hour `run_token` and deterministic `seed`.
