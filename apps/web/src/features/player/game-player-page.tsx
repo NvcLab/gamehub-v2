@@ -749,6 +749,7 @@ export function GamePlayerPage({
   const gameTitle = game ? (game.localized[locale]?.title ?? game.localized.en.title) : slug;
   const activeModeTitle = activeMode.locales[locale]?.title ?? activeMode.locales.en.title;
   const GameIcon = game ? resolveGameIcon(game.icon) : Gamepad2;
+  const isGameDisabled = Boolean(game && !game.enabled);
 
   return (
     <div
@@ -963,7 +964,30 @@ export function GamePlayerPage({
         data-testid="player-stage"
         className="relative flex flex-1 min-h-0 w-full items-center justify-center overflow-hidden bg-canvas"
       >
-        {moduleState === 'loading' ? (
+        {isGameDisabled ? (
+          <div
+            data-testid="player-stage-disabled"
+            className="mx-auto flex max-w-md flex-col items-center gap-3 rounded-2xl border border-border bg-surface p-6 text-center shadow-sm"
+          >
+            <span className="flex size-12 items-center justify-center rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-500">
+              <GameIcon className="size-6" aria-hidden="true" />
+            </span>
+            <h2 className="text-base font-semibold text-foreground">
+              {t('player.stage.disabledTitle')}
+            </h2>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              {t('player.stage.disabledDescription')}
+            </p>
+            <Button variant="default" size="sm" asChild className="mt-1">
+              <Link to="/">
+                <ArrowLeft className="size-4" aria-hidden="true" />
+                <span>{t('player.back')}</span>
+              </Link>
+            </Button>
+          </div>
+        ) : null}
+
+        {!isGameDisabled && moduleState === 'loading' ? (
           <div
             data-testid="player-stage-loading"
             className="flex flex-col items-center gap-3 p-6 text-center"
@@ -975,7 +999,7 @@ export function GamePlayerPage({
           </div>
         ) : null}
 
-        {moduleState === 'ready' && GameComponent && sdkRuntime ? (
+        {!isGameDisabled && moduleState === 'ready' && GameComponent && sdkRuntime ? (
           <div data-testid="player-game-mount" className="h-full w-full">
             <GameComponent sdk={sdkRuntime.sdk} />
           </div>

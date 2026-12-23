@@ -1,4 +1,5 @@
 pub mod achievements;
+pub mod cosmetics;
 pub mod ops;
 pub mod promos;
 pub mod settings;
@@ -17,6 +18,9 @@ use crate::core::error::AppError;
 use crate::core::models::UserRole;
 use crate::core::models_runs::AnticheatStatus;
 use crate::core::state::AppState;
+use crate::routes::health::{
+    runtime_built_at, runtime_git_sha, runtime_started_at, runtime_version,
+};
 
 const DEFAULT_LIMIT: i64 = 50;
 const MAX_LIMIT: i64 = 100;
@@ -32,6 +36,10 @@ pub struct AdminOverviewResponse {
     pub flagged_runs: i64,
     pub enabled_games: i64,
     pub active_announcements: i64,
+    pub version: String,
+    pub git_sha: Option<String>,
+    pub built_at: String,
+    pub started_at: DateTime<Utc>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -282,6 +290,7 @@ pub fn router() -> Router<AppState> {
         )
         .merge(ops::router())
         .merge(achievements::router())
+        .merge(cosmetics::router())
         .route("/api/v1/admin/audit-logs", get(list_audit_logs))
 }
 
@@ -375,6 +384,10 @@ async fn get_overview(
         flagged_runs,
         enabled_games,
         active_announcements,
+        version: runtime_version(),
+        git_sha: runtime_git_sha(),
+        built_at: runtime_built_at(),
+        started_at: runtime_started_at(),
     }))
 }
 

@@ -91,8 +91,15 @@ describe('Auto-discovered game catalog', () => {
     expect(ruMatch.map((g) => g.slug)).toEqual(['snake']);
   });
 
-  it('merges live /api/v1/games payloads via mergeCatalogWithRemote and keeps local fallback when empty', () => {
-    expect(mergeCatalogWithRemote(WAVE_1_SHOWCASE_GAMES, [])).toBe(WAVE_1_SHOWCASE_GAMES);
+  it('merges live /api/v1/games payloads via mergeCatalogWithRemote and disables games omitted by server', () => {
+    expect(mergeCatalogWithRemote(WAVE_1_SHOWCASE_GAMES, undefined)).toBe(WAVE_1_SHOWCASE_GAMES);
+    expect(mergeCatalogWithRemote(WAVE_1_SHOWCASE_GAMES, null)).toBe(WAVE_1_SHOWCASE_GAMES);
+
+    const allDisabled = mergeCatalogWithRemote(WAVE_1_SHOWCASE_GAMES, []);
+    expect(allDisabled.every((g) => !g.enabled)).toBe(true);
+    expect(
+      filterCatalogGames(allDisabled, { query: '', filter: 'all', locale: 'en' }),
+    ).toHaveLength(0);
 
     const merged = mergeCatalogWithRemote(WAVE_1_SHOWCASE_GAMES, [
       {
@@ -126,9 +133,16 @@ describe('Auto-discovered game catalog', () => {
     ]);
 
     expect(merged[0]?.slug).toBe('tetris');
+    expect(merged[0]?.enabled).toBe(true);
     expect(merged[0]?.sortOrder).toBe(1);
     expect(merged[0]?.category).toBe('puzzle');
     expect(merged[0]?.modeCount).toBe(1);
+
+    const snake = merged.find((g) => g.slug === 'snake');
+    expect(snake?.enabled).toBe(false);
+
+    const visible = filterCatalogGames(merged, { query: '', filter: 'all', locale: 'en' });
+    expect(visible.map((g) => g.slug)).toEqual(['tetris']);
   });
 
   it('computes category counts, filters by capabilities/favorites, and sorts cleanly for large libraries', () => {

@@ -162,6 +162,9 @@ export function renderSnakeBoard(
   const cellH = boardPx / snapshot.height;
 
   ctx.save();
+  const scaleX = cssWidth > 0 && canvas.width > 0 ? canvas.width / cssWidth : 1;
+  const scaleY = cssHeight > 0 && canvas.height > 0 ? canvas.height / cssHeight : 1;
+  ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
   ctx.fillStyle = palette.background;
   ctx.fillRect(0, 0, cssWidth, cssHeight);
 
@@ -298,24 +301,27 @@ export function renderSnakeBoard(
   const total = snapshot.snake.length;
   const basePad = Math.max(1.5, Math.min(cellW, cellH) * 0.1);
   const alpha = options.reducedMotion ? 1 : Math.max(0, Math.min(1, options.interpAlpha ?? 1));
-  const prevSnake = options.prevSnapshot?.snake;
+  const prevSnake =
+    options.prevSnapshot && options.prevSnapshot.tick + 1 === snapshot.tick
+      ? options.prevSnapshot.snake
+      : undefined;
 
   const interpPos = (index: number): { readonly gx: number; readonly gy: number } => {
     const curr = snapshot.snake[index];
     if (!curr) {
       return { gx: 0, gy: 0 };
     }
-    if (alpha >= 1 || !prevSnake || prevSnake.length === 0) {
+    if (alpha >= 1 || !prevSnake || index >= prevSnake.length) {
       return { gx: curr.x, gy: curr.y };
     }
-    const prev = prevSnake[index] ?? prevSnake[prevSnake.length - 1];
+    const prev = prevSnake[index];
     if (!prev) {
       return { gx: curr.x, gy: curr.y };
     }
     const dx = curr.x - prev.x;
     const dy = curr.y - prev.y;
-    // Do not streak across the board on wrap-around portal transitions
-    if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+    // Reject any non-cardinal jump (wrap-around portal transitions, stale snapshots)
+    if (Math.abs(dx) + Math.abs(dy) > 1) {
       return { gx: curr.x, gy: curr.y };
     }
     return {

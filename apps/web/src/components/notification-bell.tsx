@@ -7,12 +7,15 @@ import {
   Flame,
   Megaphone,
   Swords,
+  Trash2,
   UserPlus,
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
+  clearAllNotifications,
+  deleteNotificationById,
   fetchNotifications,
   markNotificationsAsRead,
   type NotificationItemDto,
@@ -178,6 +181,52 @@ export function NotificationBell() {
     },
   });
 
+  const clearAllMutation = useMutation({
+    mutationFn: () => clearAllNotifications(),
+    onSuccess: () => {
+      queryClient.setQueryData<NotificationsListResponse>(['notifications', user?.id ?? 'anon'], {
+        unread_count: 0,
+        items: [],
+      });
+      const currentProfile = useAuthStore.getState().serverProfile;
+      if (currentProfile) {
+        useAuthStore.setState({
+          serverProfile: {
+            ...currentProfile,
+            unread_notifications: 0,
+          },
+        });
+      }
+    },
+  });
+
+  const deleteOneMutation = useMutation({
+    mutationFn: (id: string) => deleteNotificationById(id),
+    onSuccess: (result, id) => {
+      queryClient.setQueryData<NotificationsListResponse>(
+        ['notifications', user?.id ?? 'anon'],
+        (prev) => {
+          if (!prev) {
+            return prev;
+          }
+          return {
+            unread_count: result.unread_count,
+            items: prev.items.filter((item) => item.id !== id),
+          };
+        },
+      );
+      const currentProfile = useAuthStore.getState().serverProfile;
+      if (currentProfile) {
+        useAuthStore.setState({
+          serverProfile: {
+            ...currentProfile,
+            unread_notifications: result.unread_count,
+          },
+        });
+      }
+    },
+  });
+
   useEffect(() => {
     if (!open) {
       return;
@@ -269,6 +318,19 @@ export function NotificationBell() {
                   <span>{t('notifications.markAllRead')}</span>
                 </Button>
               ) : null}
+              {items.length > 0 ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => clearAllMutation.mutate()}
+                  disabled={clearAllMutation.isPending}
+                  data-testid="notifications-clear-all"
+                  className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
+                >
+                  <Trash2 className="size-3.5" aria-hidden="true" />
+                  <span>{t('notifications.clearAll')}</span>
+                </Button>
+              ) : null}
               <button
                 type="button"
                 onClick={() => setOpen(false)}
@@ -344,18 +406,30 @@ export function NotificationBell() {
                           ) : null}
                         </div>
 
-                        {isUnread ? (
+                        <div className="flex items-center gap-1">
+                          {isUnread ? (
+                            <button
+                              type="button"
+                              onClick={() => markReadMutation.mutate({ ids: [item.id] })}
+                              disabled={markReadMutation.isPending}
+                              data-testid={`notification-mark-read-${item.id}`}
+                              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-primary hover:bg-elevated cursor-pointer"
+                            >
+                              <Check className="size-3" aria-hidden="true" />
+                              <span>{t('notifications.markRead')}</span>
+                            </button>
+                          ) : null}
                           <button
                             type="button"
-                            onClick={() => markReadMutation.mutate({ ids: [item.id] })}
-                            disabled={markReadMutation.isPending}
-                            data-testid={`notification-mark-read-${item.id}`}
-                            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-primary hover:bg-elevated cursor-pointer"
+                            onClick={() => deleteOneMutation.mutate(item.id)}
+                            disabled={deleteOneMutation.isPending}
+                            aria-label={t('notifications.deleteAria')}
+                            data-testid={`notification-delete-${item.id}`}
+                            className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-elevated hover:text-destructive cursor-pointer"
                           >
-                            <Check className="size-3" aria-hidden="true" />
-                            <span>{t('notifications.markRead')}</span>
+                            <X className="size-3" aria-hidden="true" />
                           </button>
-                        ) : null}
+                        </div>
                       </div>
                     </div>
                   </div>

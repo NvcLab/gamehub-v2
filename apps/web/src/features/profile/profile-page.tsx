@@ -26,6 +26,13 @@ import {
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import {
+  AvatarWithFrame,
+  type CosmeticItemDto,
+  CosmeticTitleBadge,
+  getCosmeticLocalizedName,
+  ProfileBannerBackground,
+} from '@/components/profile-cosmetics';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -34,6 +41,8 @@ import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
 import {
   fetchPlatformConfig,
+  fetchPublicCosmetics,
+  fetchPublicLevelStats,
   type LevelProgressionConfig,
   redeemPromoCode,
 } from '@/features/admin/admin-api';
@@ -68,7 +77,9 @@ interface ProfileProgressionSummary {
 
 interface ParsedProfileCustomizations {
   readonly pinnedAchievements: readonly string[];
+  readonly selectedBackground: string | null;
   readonly selectedFrame: string | null;
+  readonly selectedTitle: string | null;
   readonly selectedBadge: string | null;
   readonly totalPlaytimeSec: number;
 }
@@ -147,7 +158,9 @@ function parseProfileCustomizations(profileJson: unknown): ParsedProfileCustomiz
   if (!profileJson || typeof profileJson !== 'object' || Array.isArray(profileJson)) {
     return {
       pinnedAchievements: [],
+      selectedBackground: null,
       selectedFrame: null,
+      selectedTitle: null,
       selectedBadge: null,
       totalPlaytimeSec: 0,
     };
@@ -158,9 +171,19 @@ function parseProfileCustomizations(profileJson: unknown): ParsedProfileCustomiz
     .filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0)
     .slice(0, 3);
 
+  const selectedBackground =
+    typeof record.selected_background === 'string' && record.selected_background.trim().length > 0
+      ? record.selected_background.trim()
+      : null;
+
   const selectedFrame =
     typeof record.selected_frame === 'string' && record.selected_frame.trim().length > 0
       ? record.selected_frame.trim()
+      : null;
+
+  const selectedTitle =
+    typeof record.selected_title === 'string' && record.selected_title.trim().length > 0
+      ? record.selected_title.trim()
       : null;
 
   const selectedBadge =
@@ -176,7 +199,9 @@ function parseProfileCustomizations(profileJson: unknown): ParsedProfileCustomiz
 
   return {
     pinnedAchievements,
+    selectedBackground,
     selectedFrame,
+    selectedTitle,
     selectedBadge,
     totalPlaytimeSec,
   };
@@ -184,39 +209,24 @@ function parseProfileCustomizations(profileJson: unknown): ParsedProfileCustomiz
 
 function formatUnlockLabel(itemId: string): string {
   return itemId
-    .replace(/^(frame:|badge:|title:|accent:)/, '')
+    .replace(/^(frame:|badge:|title:|accent:|bg:|background:)/, '')
     .replace(/[_-]+/g, ' ')
     .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+function isBackgroundUnlock(itemId: string): boolean {
+  const lower = itemId.toLowerCase();
+  return lower.startsWith('bg:') || lower.startsWith('background:');
+}
+
+function isTitleUnlock(itemId: string): boolean {
+  const lower = itemId.toLowerCase();
+  return lower.startsWith('title:');
 }
 
 function isFrameUnlock(itemId: string): boolean {
   const lower = itemId.toLowerCase();
   return lower.includes('frame') || lower.includes('accent') || lower.includes('border');
-}
-
-function getFrameRingClass(frameId: string | null): string {
-  if (!frameId) {
-    return 'border-primary/50';
-  }
-  const lower = frameId.toLowerCase();
-  if (lower.includes('emerald') || lower.includes('snake') || lower.includes('level_5')) {
-    return 'border-emerald-500 ring-2 ring-emerald-500/25';
-  }
-  if (
-    lower.includes('amber') ||
-    lower.includes('gold') ||
-    lower.includes('2048') ||
-    lower.includes('level_15')
-  ) {
-    return 'border-amber-500 ring-2 ring-amber-500/25';
-  }
-  if (lower.includes('rose') || lower.includes('crimson')) {
-    return 'border-rose-500 ring-2 ring-rose-500/25';
-  }
-  if (lower.includes('cyan') || lower.includes('sky')) {
-    return 'border-sky-500 ring-2 ring-sky-500/25';
-  }
-  return 'border-primary ring-2 ring-primary/30';
 }
 
 function formatPlaytime(
@@ -304,6 +314,21 @@ export function ProfilePage() {
     staleTime: 60_000,
   });
 
+  const { data: cosmeticsData } = useQuery({
+    queryKey: ['cosmetics', 'public'],
+    queryFn: ({ signal }) => fetchPublicCosmetics(signal),
+    retry: false,
+    staleTime: 60_000,
+  });
+
+  const { data: levelStats } = useQuery({
+    queryKey: ['platform', 'level-stats'],
+    queryFn: ({ signal }) => fetchPublicLevelStats(signal),
+    enabled: isAuthenticated,
+    retry: false,
+    staleTime: 60_000,
+  });
+
   const { data: seasonLeaderboard } = useQuery({
     queryKey: ['leaderboards', 'platform', 'season', user?.id ?? 'guest'],
     queryFn: ({ signal }) => fetchSeasonLeaderboard({ limit: 5 }, signal),
@@ -363,8 +388,29 @@ export function ProfilePage() {
     return map;
   }, [achievementsData?.items]);
 
+  const cosmeticsById = useMemo(() => {
+    const map = new Map<string, CosmeticItemDto>();
+    for (const item of cosmeticsData?.items ?? []) {
+      map.set(item.id, item);
+    }
+    return map;
+  }, [cosmeticsData?.items]);
+
+  const levelPercentByLevel = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const entry of levelStats?.distribution ?? []) {
+      map.set(entry.level, entry.percent);
+    }
+    return map;
+  }, [levelStats?.distribution]);
+
   const availableUnlocks = useMemo(() => {
     const merged = new Set<string>(serverProfile?.unlocks ?? []);
+    for (const item of cosmeticsData?.items ?? []) {
+      if (item.is_default) {
+        merged.add(item.id);
+      }
+    }
     const level = serverProfile?.level ?? 1;
     const tiers = platformConfig?.level_progression?.levels;
     if (tiers && tiers.length > 0) {
@@ -388,14 +434,47 @@ export function ProfilePage() {
       if (level >= 15) merged.add('frame:level_15');
     }
     return Array.from(merged);
-  }, [platformConfig?.level_progression?.levels, serverProfile?.level, serverProfile?.unlocks]);
+  }, [
+    cosmeticsData?.items,
+    platformConfig?.level_progression?.levels,
+    serverProfile?.level,
+    serverProfile?.unlocks,
+  ]);
+
+  const backgroundUnlocks = useMemo(
+    () =>
+      availableUnlocks.filter((id) => {
+        const meta = cosmeticsById.get(id);
+        return meta ? meta.kind === 'background' : isBackgroundUnlock(id);
+      }),
+    [availableUnlocks, cosmeticsById],
+  );
   const frameUnlocks = useMemo(
-    () => availableUnlocks.filter((id) => isFrameUnlock(id)),
-    [availableUnlocks],
+    () =>
+      availableUnlocks.filter((id) => {
+        const meta = cosmeticsById.get(id);
+        return meta ? meta.kind === 'frame' : isFrameUnlock(id);
+      }),
+    [availableUnlocks, cosmeticsById],
+  );
+  const titleUnlocks = useMemo(
+    () =>
+      availableUnlocks.filter((id) => {
+        const meta = cosmeticsById.get(id);
+        return meta ? meta.kind === 'title' : isTitleUnlock(id);
+      }),
+    [availableUnlocks, cosmeticsById],
   );
   const badgeUnlocks = useMemo(
-    () => availableUnlocks.filter((id) => !isFrameUnlock(id)),
-    [availableUnlocks],
+    () =>
+      availableUnlocks.filter((id) => {
+        const meta = cosmeticsById.get(id);
+        if (meta) {
+          return meta.kind === 'badge';
+        }
+        return !isBackgroundUnlock(id) && !isFrameUnlock(id) && !isTitleUnlock(id);
+      }),
+    [availableUnlocks, cosmeticsById],
   );
 
   if (!isAuthenticated) {
@@ -504,7 +583,19 @@ export function ProfilePage() {
   const effectiveRole = serverProfile?.role ?? user.role;
   const showRoleBadge = effectiveRole === 'admin' || effectiveRole === 'moderator';
   const playerMatchId = serverProfile?.id ?? user.id;
-  const avatarFrameClass = getFrameRingClass(customizations.selectedFrame);
+
+  const selectedBackgroundItem = customizations.selectedBackground
+    ? (cosmeticsById.get(customizations.selectedBackground) ?? null)
+    : null;
+  const selectedFrameItem = customizations.selectedFrame
+    ? (cosmeticsById.get(customizations.selectedFrame) ?? null)
+    : null;
+  const selectedTitleItem = customizations.selectedTitle
+    ? (cosmeticsById.get(customizations.selectedTitle) ?? null)
+    : null;
+  const selectedBadgeItem = customizations.selectedBadge
+    ? (cosmeticsById.get(customizations.selectedBadge) ?? null)
+    : null;
 
   const handleCopyMatchId = async () => {
     try {
@@ -525,13 +616,23 @@ export function ProfilePage() {
     profilePatchMutation.mutate({ pinned_achievements: next });
   };
 
+  const handleSelectBackground = (backgroundId: string | null) => {
+    profilePatchMutation.mutate({ selected_background: backgroundId });
+  };
+
   const handleSelectFrame = (frameId: string | null) => {
     profilePatchMutation.mutate({ selected_frame: frameId });
+  };
+
+  const handleSelectTitle = (titleId: string | null) => {
+    profilePatchMutation.mutate({ selected_title: titleId });
   };
 
   const handleSelectBadge = (badgeId: string | null) => {
     profilePatchMutation.mutate({ selected_badge: badgeId });
   };
+
+  const levelTrackTiers = platformConfig?.level_progression?.levels ?? [];
 
   return (
     <div className="space-y-6" data-testid="profile-authenticated-view">
@@ -543,144 +644,143 @@ export function ProfilePage() {
       </div>
 
       <Card className="overflow-hidden">
-        <div className="h-1 w-full bg-primary" aria-hidden="true" />
-        <CardContent className="p-5 sm:p-6">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-center gap-4 min-w-0">
-              <div className="relative shrink-0">
-                {user.avatarUrl ? (
-                  <img
-                    src={user.avatarUrl}
-                    alt={user.displayName}
-                    referrerPolicy="no-referrer"
-                    data-frame={customizations.selectedFrame ?? 'default'}
-                    className={`size-16 rounded-2xl border-2 object-cover ${avatarFrameClass}`}
-                  />
-                ) : (
-                  <div
-                    data-testid="profile-avatar-initials"
-                    data-frame={customizations.selectedFrame ?? 'default'}
-                    className={`flex size-16 items-center justify-center rounded-2xl border-2 bg-primary/15 font-mono text-xl font-bold text-primary ${avatarFrameClass}`}
-                  >
-                    {getInitials(user.displayName)}
+        <ProfileBannerBackground background={selectedBackgroundItem}>
+          <CardContent className="p-5 sm:p-6">
+            <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex items-center gap-4 min-w-0">
+                <AvatarWithFrame
+                  avatarUrl={user.avatarUrl}
+                  displayName={user.displayName}
+                  initials={getInitials(user.displayName)}
+                  frame={selectedFrameItem}
+                  fallbackFrameId={customizations.selectedFrame}
+                  levelBadge={t('profile.levelBadge', { level: progression.eternalLevel })}
+                  initialsTestId="profile-avatar-initials"
+                />
+
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2
+                      data-testid="profile-display-name"
+                      className="text-xl font-bold tracking-tight text-foreground truncate"
+                    >
+                      {user.displayName}
+                    </h2>
+
+                    {customizations.selectedTitle ? (
+                      <CosmeticTitleBadge
+                        item={selectedTitleItem}
+                        fallbackLabel={formatUnlockLabel(customizations.selectedTitle)}
+                        locale={locale}
+                        dataTestId="profile-equipped-title"
+                      />
+                    ) : null}
+
+                    {customizations.selectedBadge ? (
+                      <CosmeticTitleBadge
+                        item={selectedBadgeItem}
+                        fallbackLabel={formatUnlockLabel(customizations.selectedBadge)}
+                        locale={locale}
+                        dataTestId="profile-equipped-badge"
+                      />
+                    ) : null}
+
+                    {showRoleBadge ? (
+                      <Badge
+                        variant={effectiveRole === 'admin' ? 'destructive' : 'warning'}
+                        data-testid="profile-role-badge"
+                      >
+                        <Shield className="size-3" aria-hidden="true" />
+                        <span>
+                          {effectiveRole === 'admin'
+                            ? t('profile.role.admin')
+                            : t('profile.role.moderator')}
+                        </span>
+                      </Badge>
+                    ) : null}
+
+                    <Badge variant="secondary" className="text-[11px]">
+                      {mode === 'telegram_miniapp'
+                        ? t('profile.authMode.telegram')
+                        : t('profile.authMode.oidc')}
+                    </Badge>
                   </div>
-                )}
-                <span className="absolute -bottom-1.5 -right-1.5 rounded-full border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-bold text-foreground tabular-nums">
-                  {t('profile.levelBadge', { level: progression.eternalLevel })}
-                </span>
-              </div>
 
-              <div className="space-y-1.5 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2
-                    data-testid="profile-display-name"
-                    className="text-xl font-bold tracking-tight text-foreground truncate"
-                  >
-                    {user.displayName}
-                  </h2>
+                  <div className="flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground">
+                    <span data-testid="profile-username" className="font-mono text-sm truncate">
+                      @{user.username}
+                    </span>
 
-                  {customizations.selectedBadge ? (
-                    <Badge variant="default" data-testid="profile-equipped-badge">
-                      <Sparkles className="size-3" aria-hidden="true" />
-                      <span>{formatUnlockLabel(customizations.selectedBadge)}</span>
-                    </Badge>
-                  ) : null}
+                    <span className="inline-flex items-center gap-1 rounded-md border border-border bg-canvas/80 px-2 py-0.5 font-mono text-[11px] text-foreground tabular-nums">
+                      <span className="text-muted-foreground">{t('profile.matchId.label')}:</span>
+                      <code data-testid="profile-match-id" className="max-w-36 truncate">
+                        {playerMatchId}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyMatchId()}
+                        aria-label={t('profile.matchId.copy')}
+                        data-testid="copy-match-id-button"
+                        className="ml-0.5 inline-flex items-center text-muted-foreground hover:text-foreground cursor-pointer"
+                      >
+                        {copiedId ? (
+                          <Check className="size-3 text-emerald-500" aria-hidden="true" />
+                        ) : (
+                          <Copy className="size-3" aria-hidden="true" />
+                        )}
+                      </button>
+                    </span>
 
-                  {showRoleBadge ? (
-                    <Badge
-                      variant={effectiveRole === 'admin' ? 'destructive' : 'warning'}
-                      data-testid="profile-role-badge"
+                    <span
+                      data-testid="profile-playtime"
+                      className="inline-flex items-center gap-1 rounded-md border border-border bg-canvas/80 px-2 py-0.5 font-mono text-[11px] text-foreground tabular-nums"
                     >
-                      <Shield className="size-3" aria-hidden="true" />
-                      <span>
-                        {effectiveRole === 'admin'
-                          ? t('profile.role.admin')
-                          : t('profile.role.moderator')}
-                      </span>
-                    </Badge>
-                  ) : null}
-
-                  <Badge variant="secondary" className="text-[11px]">
-                    {mode === 'telegram_miniapp'
-                      ? t('profile.authMode.telegram')
-                      : t('profile.authMode.oidc')}
-                  </Badge>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground">
-                  <span data-testid="profile-username" className="font-mono text-sm truncate">
-                    @{user.username}
-                  </span>
-
-                  <span className="inline-flex items-center gap-1 rounded-md border border-border bg-canvas/80 px-2 py-0.5 font-mono text-[11px] text-foreground tabular-nums">
-                    <span className="text-muted-foreground">{t('profile.matchId.label')}:</span>
-                    <code data-testid="profile-match-id" className="max-w-36 truncate">
-                      {playerMatchId}
-                    </code>
-                    <button
-                      type="button"
-                      onClick={() => void handleCopyMatchId()}
-                      aria-label={t('profile.matchId.copy')}
-                      data-testid="copy-match-id-button"
-                      className="ml-0.5 inline-flex items-center text-muted-foreground hover:text-foreground cursor-pointer"
-                    >
-                      {copiedId ? (
-                        <Check className="size-3 text-emerald-500" aria-hidden="true" />
-                      ) : (
-                        <Copy className="size-3" aria-hidden="true" />
-                      )}
-                    </button>
-                  </span>
-
-                  <span
-                    data-testid="profile-playtime"
-                    className="inline-flex items-center gap-1 rounded-md border border-border bg-canvas/80 px-2 py-0.5 font-mono text-[11px] text-foreground tabular-nums"
-                  >
-                    <Clock className="size-3 text-muted-foreground" aria-hidden="true" />
-                    <span>{t('profile.playtime.label')}:</span>
-                    <span>{formatPlaytime(customizations.totalPlaytimeSec, t)}</span>
-                  </span>
+                      <Clock className="size-3 text-muted-foreground" aria-hidden="true" />
+                      <span>{t('profile.playtime.label')}:</span>
+                      <span>{formatPlaytime(customizations.totalPlaytimeSec, t)}</span>
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              <Button variant="default" size="sm" asChild>
-                <a
-                  href={accountManagementUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-testid="manage-account-link"
-                >
-                  <ShieldCheck className="size-4" aria-hidden="true" />
-                  <span>{t('profile.manageAccount')}</span>
-                  <ExternalLink className="size-3.5" aria-hidden="true" />
-                </a>
-              </Button>
-
-              <Button variant="outline" size="sm" asChild>
-                <Link to="/settings">
-                  <Settings className="size-4" aria-hidden="true" />
-                  <span>{t('profile.settingsLink')}</span>
-                </Link>
-              </Button>
-
-              {!inMiniApp ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    void logout();
-                  }}
-                  data-testid="profile-sign-out"
-                >
-                  <LogOut className="size-4" aria-hidden="true" />
-                  <span>{t('auth.signOut')}</span>
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <Button variant="default" size="sm" asChild>
+                  <a
+                    href={accountManagementUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="manage-account-link"
+                  >
+                    <ShieldCheck className="size-4" aria-hidden="true" />
+                    <span>{t('profile.manageAccount')}</span>
+                    <ExternalLink className="size-3.5" aria-hidden="true" />
+                  </a>
                 </Button>
-              ) : null}
+
+                <Button variant="outline" size="sm" asChild>
+                  <Link to="/settings">
+                    <Settings className="size-4" aria-hidden="true" />
+                    <span>{t('profile.settingsLink')}</span>
+                  </Link>
+                </Button>
+
+                {!inMiniApp ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      void logout();
+                    }}
+                    data-testid="profile-sign-out"
+                  >
+                    <LogOut className="size-4" aria-hidden="true" />
+                    <span>{t('auth.signOut')}</span>
+                  </Button>
+                ) : null}
+              </div>
             </div>
-          </div>
-        </CardContent>
+          </CardContent>
+        </ProfileBannerBackground>
       </Card>
 
       <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -868,6 +968,101 @@ export function ProfilePage() {
         </CardContent>
       </Card>
 
+      {levelTrackTiers.length > 0 ? (
+        <Card data-testid="profile-level-track">
+          <CardHeader className="space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Trophy className="size-4 text-primary" aria-hidden="true" />
+                <span>{t('profile.levelTrack.title')}</span>
+              </CardTitle>
+              {levelStats && levelStats.total_users > 0 ? (
+                <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
+                  {t('profile.levelTrack.totalPlayers', { count: levelStats.total_users })}
+                </Badge>
+              ) : null}
+            </div>
+            <CardDescription>{t('profile.levelTrack.subtitle')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+              {levelTrackTiers.map((tier) => {
+                const reached = progression.eternalLevel >= tier.level;
+                const isCurrent = progression.eternalLevel === tier.level;
+                const percent = levelPercentByLevel.get(tier.level);
+
+                return (
+                  <div
+                    key={tier.level}
+                    data-testid={`level-track-tier-${tier.level}`}
+                    className={`flex flex-col justify-between gap-2 rounded-xl border p-3 transition-colors ${
+                      isCurrent
+                        ? 'border-primary bg-primary/10'
+                        : reached
+                          ? 'border-emerald-500/40 bg-emerald-500/5'
+                          : 'border-border bg-canvas/60 opacity-80'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-mono text-xs font-bold text-foreground tabular-nums">
+                        {t('profile.levelBadge', { level: tier.level })}
+                      </span>
+                      {reached ? (
+                        <Check className="size-3.5 text-emerald-500" aria-hidden="true" />
+                      ) : null}
+                    </div>
+
+                    <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                      {tier.xp_required.toLocaleString()} XP
+                    </p>
+
+                    {tier.rewards.length > 0 ? (
+                      <div className="flex flex-wrap gap-1">
+                        {tier.rewards.map((reward) => {
+                          const fullId = reward.item_id?.includes(':')
+                            ? reward.item_id
+                            : reward.item_id
+                              ? `${reward.kind}:${reward.item_id}`
+                              : null;
+                          const cosmeticMeta = fullId ? cosmeticsById.get(fullId) : undefined;
+                          const label = cosmeticMeta
+                            ? getCosmeticLocalizedName(cosmeticMeta, locale)
+                            : reward.label;
+                          return (
+                            <Badge
+                              key={`${tier.level}-${reward.kind}-${reward.item_id ?? reward.label}`}
+                              variant="secondary"
+                              className="text-[10px] leading-tight"
+                            >
+                              <Sparkles
+                                className="size-2.5 mr-0.5 text-primary"
+                                aria-hidden="true"
+                              />
+                              <span className="truncate max-w-28">{label}</span>
+                            </Badge>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+
+                    {typeof percent === 'number' && (levelStats?.total_users ?? 0) > 0 ? (
+                      <span
+                        data-testid={`level-track-percent-${tier.level}`}
+                        className="inline-flex w-fit items-center rounded-md border border-border/70 bg-surface/80 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground tabular-nums"
+                      >
+                        {t('profile.levelTrack.playerPercent', {
+                          percent: Number.isInteger(percent) ? String(percent) : percent.toFixed(1),
+                        })}
+                      </span>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
       <Card data-testid="profile-cosmetics-picker">
         <CardHeader>
           <div className="flex items-center gap-2">
@@ -876,13 +1071,56 @@ export function ProfilePage() {
           </div>
           <CardDescription>{t('profile.cosmetics.subtitle')}</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-5">
           {availableUnlocks.length === 0 ? (
             <p className="text-xs text-muted-foreground" data-testid="profile-cosmetics-empty">
               {t('profile.cosmetics.empty')}
             </p>
           ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+              {/* Backgrounds */}
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-muted-foreground">
+                  {t('profile.cosmetics.backgroundsLabel')}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant={customizations.selectedBackground === null ? 'default' : 'outline'}
+                    size="sm"
+                    disabled={profilePatchMutation.isPending}
+                    onClick={() => handleSelectBackground(null)}
+                    data-testid="cosmetic-background-default"
+                    className="h-9 text-xs"
+                  >
+                    {t('profile.cosmetics.defaultBackground')}
+                  </Button>
+                  {backgroundUnlocks.map((bgId) => {
+                    const meta = cosmeticsById.get(bgId);
+                    return (
+                      <Button
+                        key={bgId}
+                        variant={customizations.selectedBackground === bgId ? 'default' : 'outline'}
+                        size="sm"
+                        disabled={profilePatchMutation.isPending}
+                        onClick={() => handleSelectBackground(bgId)}
+                        data-testid={`cosmetic-background-${bgId}`}
+                        className="h-9 gap-2 text-xs"
+                      >
+                        {meta ? (
+                          <span className="h-4 w-6 overflow-hidden rounded border border-border/70 shrink-0">
+                            <ProfileBannerBackground background={meta} className="h-full w-full" />
+                          </span>
+                        ) : null}
+                        <span>
+                          {meta ? getCosmeticLocalizedName(meta, locale) : formatUnlockLabel(bgId)}
+                        </span>
+                      </Button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Frames */}
               <div className="space-y-2">
                 <p className="text-xs font-medium text-muted-foreground">
                   {t('profile.cosmetics.framesLabel')}
@@ -894,26 +1132,78 @@ export function ProfilePage() {
                     disabled={profilePatchMutation.isPending}
                     onClick={() => handleSelectFrame(null)}
                     data-testid="cosmetic-frame-default"
-                    className="h-8 text-xs"
+                    className="h-9 text-xs"
                   >
                     {t('profile.cosmetics.defaultFrame')}
                   </Button>
-                  {frameUnlocks.map((frameId) => (
-                    <Button
-                      key={frameId}
-                      variant={customizations.selectedFrame === frameId ? 'default' : 'outline'}
-                      size="sm"
-                      disabled={profilePatchMutation.isPending}
-                      onClick={() => handleSelectFrame(frameId)}
-                      data-testid={`cosmetic-frame-${frameId}`}
-                      className="h-8 text-xs"
-                    >
-                      {formatUnlockLabel(frameId)}
-                    </Button>
-                  ))}
+                  {frameUnlocks.map((frameId) => {
+                    const meta = cosmeticsById.get(frameId);
+                    return (
+                      <Button
+                        key={frameId}
+                        variant={customizations.selectedFrame === frameId ? 'default' : 'outline'}
+                        size="sm"
+                        disabled={profilePatchMutation.isPending}
+                        onClick={() => handleSelectFrame(frameId)}
+                        data-testid={`cosmetic-frame-${frameId}`}
+                        className="h-9 gap-2 text-xs"
+                      >
+                        {meta?.style_json.primaryColor ? (
+                          <span
+                            aria-hidden="true"
+                            className="size-3.5 rounded-full border border-border/80 shrink-0"
+                            style={{
+                              background: `linear-gradient(135deg, ${meta.style_json.primaryColor}, ${meta.style_json.secondaryColor ?? meta.style_json.primaryColor})`,
+                            }}
+                          />
+                        ) : null}
+                        <span>
+                          {meta
+                            ? getCosmeticLocalizedName(meta, locale)
+                            : formatUnlockLabel(frameId)}
+                        </span>
+                      </Button>
+                    );
+                  })}
                 </div>
               </div>
 
+              {/* Titles */}
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-muted-foreground">
+                  {t('profile.cosmetics.titlesLabel')}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant={customizations.selectedTitle === null ? 'default' : 'outline'}
+                    size="sm"
+                    disabled={profilePatchMutation.isPending}
+                    onClick={() => handleSelectTitle(null)}
+                    data-testid="cosmetic-title-none"
+                    className="h-9 text-xs"
+                  >
+                    {t('profile.cosmetics.noTitle')}
+                  </Button>
+                  {titleUnlocks.map((titleId) => {
+                    const meta = cosmeticsById.get(titleId);
+                    return (
+                      <Button
+                        key={titleId}
+                        variant={customizations.selectedTitle === titleId ? 'default' : 'outline'}
+                        size="sm"
+                        disabled={profilePatchMutation.isPending}
+                        onClick={() => handleSelectTitle(titleId)}
+                        data-testid={`cosmetic-title-${titleId}`}
+                        className="h-9 text-xs"
+                      >
+                        {meta ? getCosmeticLocalizedName(meta, locale) : formatUnlockLabel(titleId)}
+                      </Button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Badges */}
               <div className="space-y-2">
                 <p className="text-xs font-medium text-muted-foreground">
                   {t('profile.cosmetics.badgesLabel')}
@@ -925,23 +1215,26 @@ export function ProfilePage() {
                     disabled={profilePatchMutation.isPending}
                     onClick={() => handleSelectBadge(null)}
                     data-testid="cosmetic-badge-none"
-                    className="h-8 text-xs"
+                    className="h-9 text-xs"
                   >
                     {t('profile.cosmetics.noBadge')}
                   </Button>
-                  {badgeUnlocks.map((badgeId) => (
-                    <Button
-                      key={badgeId}
-                      variant={customizations.selectedBadge === badgeId ? 'default' : 'outline'}
-                      size="sm"
-                      disabled={profilePatchMutation.isPending}
-                      onClick={() => handleSelectBadge(badgeId)}
-                      data-testid={`cosmetic-badge-${badgeId}`}
-                      className="h-8 text-xs"
-                    >
-                      {formatUnlockLabel(badgeId)}
-                    </Button>
-                  ))}
+                  {badgeUnlocks.map((badgeId) => {
+                    const meta = cosmeticsById.get(badgeId);
+                    return (
+                      <Button
+                        key={badgeId}
+                        variant={customizations.selectedBadge === badgeId ? 'default' : 'outline'}
+                        size="sm"
+                        disabled={profilePatchMutation.isPending}
+                        onClick={() => handleSelectBadge(badgeId)}
+                        data-testid={`cosmetic-badge-${badgeId}`}
+                        className="h-9 text-xs"
+                      >
+                        {meta ? getCosmeticLocalizedName(meta, locale) : formatUnlockLabel(badgeId)}
+                      </Button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -1018,7 +1311,7 @@ export function ProfilePage() {
 
 export function PublicProfileRoutePage() {
   const { username } = useParams({ from: '/u/$username' });
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const user = useAuthStore((state) => state.user);
   const serverProfile = useAuthStore((state) => state.serverProfile);
 
@@ -1031,6 +1324,21 @@ export function PublicProfileRoutePage() {
     retry: false,
     staleTime: 60_000,
   });
+
+  const { data: cosmeticsData } = useQuery({
+    queryKey: ['cosmetics', 'public'],
+    queryFn: ({ signal }) => fetchPublicCosmetics(signal),
+    retry: false,
+    staleTime: 60_000,
+  });
+
+  const cosmeticsById = useMemo(() => {
+    const map = new Map<string, CosmeticItemDto>();
+    for (const item of cosmeticsData?.items ?? []) {
+      map.set(item.id, item);
+    }
+    return map;
+  }, [cosmeticsData?.items]);
 
   const { data: seasonLeaderboard } = useQuery({
     queryKey: ['leaderboards', 'platform', 'season', 'public-lookup'],
@@ -1063,64 +1371,85 @@ export function PublicProfileRoutePage() {
       ? parseProfileCustomizations(publicProfile.profile_json)
       : null;
 
+  const selectedBackgroundItem = customizations?.selectedBackground
+    ? (cosmeticsById.get(customizations.selectedBackground) ?? null)
+    : null;
+  const selectedFrameItem = customizations?.selectedFrame
+    ? (cosmeticsById.get(customizations.selectedFrame) ?? null)
+    : null;
+  const selectedTitleItem = customizations?.selectedTitle
+    ? (cosmeticsById.get(customizations.selectedTitle) ?? null)
+    : null;
+  const selectedBadgeItem = customizations?.selectedBadge
+    ? (cosmeticsById.get(customizations.selectedBadge) ?? null)
+    : null;
+
   return (
     <div className="mx-auto max-w-3xl space-y-6" data-testid="public-profile-view">
       <Card className="overflow-hidden">
-        <div className="h-1 w-full bg-primary" aria-hidden="true" />
-        <CardContent className="p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-4 min-w-0">
-              {avatarUrl ? (
-                <img
-                  src={avatarUrl}
-                  alt={displayName}
-                  referrerPolicy="no-referrer"
-                  className={`size-16 rounded-2xl border-2 object-cover ${getFrameRingClass(customizations?.selectedFrame ?? null)}`}
+        <ProfileBannerBackground background={selectedBackgroundItem}>
+          <CardContent className="p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-4 min-w-0">
+                <AvatarWithFrame
+                  avatarUrl={avatarUrl}
+                  displayName={displayName}
+                  initials={getInitials(displayName)}
+                  frame={selectedFrameItem}
+                  fallbackFrameId={customizations?.selectedFrame ?? null}
                 />
-              ) : (
-                <div
-                  className={`flex size-16 items-center justify-center rounded-2xl border-2 bg-primary/15 font-mono text-xl font-bold text-primary ${getFrameRingClass(customizations?.selectedFrame ?? null)}`}
-                >
-                  {getInitials(displayName)}
-                </div>
-              )}
 
-              <div className="space-y-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-xl font-bold tracking-tight text-foreground truncate">
-                    {displayName}
-                  </h1>
-                  <Badge variant="outline">{t('profile.public.badge')}</Badge>
-                  {level ? (
-                    <Badge variant="default" className="font-mono tabular-nums">
-                      {t('profile.levelBadge', { level })}
-                    </Badge>
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-xl font-bold tracking-tight text-foreground truncate">
+                      {displayName}
+                    </h1>
+                    {customizations?.selectedTitle ? (
+                      <CosmeticTitleBadge
+                        item={selectedTitleItem}
+                        fallbackLabel={formatUnlockLabel(customizations.selectedTitle)}
+                        locale={locale}
+                      />
+                    ) : null}
+                    {customizations?.selectedBadge ? (
+                      <CosmeticTitleBadge
+                        item={selectedBadgeItem}
+                        fallbackLabel={formatUnlockLabel(customizations.selectedBadge)}
+                        locale={locale}
+                      />
+                    ) : null}
+                    <Badge variant="outline">{t('profile.public.badge')}</Badge>
+                    {level ? (
+                      <Badge variant="default" className="font-mono tabular-nums">
+                        {t('profile.levelBadge', { level })}
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <p className="font-mono text-sm text-muted-foreground">@{username}</p>
+                  {seasonMatch ? (
+                    <p className="font-mono text-xs text-primary tabular-nums">
+                      {t('profile.public.seasonRank', {
+                        rank: seasonMatch.rank,
+                        level: seasonMatch.seasonal_level,
+                      })}
+                    </p>
                   ) : null}
                 </div>
-                <p className="font-mono text-sm text-muted-foreground">@{username}</p>
-                {seasonMatch ? (
-                  <p className="font-mono text-xs text-primary tabular-nums">
-                    {t('profile.public.seasonRank', {
-                      rank: seasonMatch.rank,
-                      level: seasonMatch.seasonal_level,
-                    })}
-                  </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {isOwnProfile ? (
+                  <Button size="sm" asChild>
+                    <Link to="/profile">{t('profile.public.editOwn')}</Link>
+                  </Button>
                 ) : null}
+                <Button variant="outline" size="sm" asChild>
+                  <Link to="/leaderboards">{t('profile.public.backLeaderboards')}</Link>
+                </Button>
               </div>
             </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {isOwnProfile ? (
-                <Button size="sm" asChild>
-                  <Link to="/profile">{t('profile.public.editOwn')}</Link>
-                </Button>
-              ) : null}
-              <Button variant="outline" size="sm" asChild>
-                <Link to="/leaderboards">{t('profile.public.backLeaderboards')}</Link>
-              </Button>
-            </div>
-          </div>
-        </CardContent>
+          </CardContent>
+        </ProfileBannerBackground>
       </Card>
 
       {!isOwnProfile && !hasRemoteProfile ? (

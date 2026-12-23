@@ -675,21 +675,36 @@ function apiGameToCatalogItem(
 
 /**
  * Merges live `GET /api/v1/games` items into the local auto-discovered/Wave 1 catalog.
- * When the remote catalog is empty or unavailable, returns `localItems` unchanged.
+ * When `remoteGames` is unavailable (`null`/`undefined`), returns `localItems` unchanged.
+ * When `remoteGames` is provided (even if empty), any local game omitted from the server
+ * catalog is marked `enabled: false` because `/api/v1/games` only returns enabled games.
  */
 export function mergeCatalogWithRemote(
   localItems: readonly CatalogGameItem[],
   remoteGames?: readonly ApiGameCatalogItem[] | null,
 ): readonly CatalogGameItem[] {
-  if (!remoteGames || remoteGames.length === 0) {
+  if (!Array.isArray(remoteGames)) {
     return localItems;
   }
 
-  const bySlug = new Map<string, CatalogGameItem>(localItems.map((item) => [item.slug, item]));
+  const remoteBySlug = new Map<string, ApiGameCatalogItem>(
+    remoteGames.map((remote) => [remote.slug, remote]),
+  );
+  const bySlug = new Map<string, CatalogGameItem>();
+
+  for (const local of localItems) {
+    const remote = remoteBySlug.get(local.slug);
+    if (remote) {
+      bySlug.set(local.slug, apiGameToCatalogItem(remote, local));
+    } else {
+      bySlug.set(local.slug, { ...local, enabled: false });
+    }
+  }
 
   for (const remote of remoteGames) {
-    const existing = bySlug.get(remote.slug);
-    bySlug.set(remote.slug, apiGameToCatalogItem(remote, existing));
+    if (!bySlug.has(remote.slug)) {
+      bySlug.set(remote.slug, apiGameToCatalogItem(remote, undefined));
+    }
   }
 
   return Array.from(bySlug.values()).sort((a, b) => {

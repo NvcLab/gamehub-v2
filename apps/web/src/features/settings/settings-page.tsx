@@ -103,6 +103,7 @@ export function SettingsPage() {
   const audioMuted = usePreferencesStore((state) => state.audioMuted);
   const audioVolume = usePreferencesStore((state) => state.audioVolume);
   const sfxVolume = usePreferencesStore((state) => state.sfxVolume);
+  const [hapticsTestResult, setHapticsTestResult] = useState<'ok' | 'blocked' | null>(null);
   const hapticsEnabled = usePreferencesStore((state) => state.hapticsEnabled);
   const reducedMotion = usePreferencesStore((state) => state.reducedMotion);
   const highContrast = usePreferencesStore((state) => state.highContrast);
@@ -366,25 +367,82 @@ export function SettingsPage() {
 
           <Separator />
 
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-start gap-3 min-w-0">
-              <Vibrate className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-              <div className="space-y-0.5">
-                <label
-                  htmlFor="settings-haptics"
-                  className="text-sm font-medium text-foreground cursor-pointer"
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-start gap-3 min-w-0">
+                <Vibrate className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                <div className="space-y-0.5">
+                  <label
+                    htmlFor="settings-haptics"
+                    className="text-sm font-medium text-foreground cursor-pointer"
+                  >
+                    {t('settings.haptics.label')}
+                  </label>
+                  <p className="text-xs text-muted-foreground">{t('settings.haptics.hint')}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-testid="settings-haptics-test"
+                  onClick={() => {
+                    const win = globalThis as unknown as {
+                      Telegram?: {
+                        WebApp?: {
+                          HapticFeedback?: {
+                            notificationOccurred: (type: 'success') => void;
+                          };
+                        };
+                      };
+                    };
+                    const tg = win.Telegram?.WebApp?.HapticFeedback;
+                    if (tg) {
+                      tg.notificationOccurred('success');
+                      setHapticsTestResult('ok');
+                      return;
+                    }
+                    if (
+                      typeof navigator !== 'undefined' &&
+                      typeof navigator.vibrate === 'function'
+                    ) {
+                      try {
+                        const ok = navigator.vibrate([35, 50, 55]);
+                        setHapticsTestResult(ok ? 'ok' : 'blocked');
+                      } catch {
+                        setHapticsTestResult('blocked');
+                      }
+                      return;
+                    }
+                    setHapticsTestResult('blocked');
+                  }}
                 >
-                  {t('settings.haptics.label')}
-                </label>
-                <p className="text-xs text-muted-foreground">{t('settings.haptics.hint')}</p>
+                  <Vibrate className="size-3.5" aria-hidden="true" />
+                  <span>{t('settings.haptics.testButton')}</span>
+                </Button>
+                <Switch
+                  id="settings-haptics"
+                  checked={hapticsEnabled}
+                  onCheckedChange={setHapticsEnabled}
+                  data-testid="settings-haptics"
+                />
               </div>
             </div>
-            <Switch
-              id="settings-haptics"
-              checked={hapticsEnabled}
-              onCheckedChange={setHapticsEnabled}
-              data-testid="settings-haptics"
-            />
+            {hapticsTestResult ? (
+              <p
+                data-testid="settings-haptics-test-status"
+                className={
+                  hapticsTestResult === 'ok'
+                    ? 'text-xs font-medium text-emerald-500'
+                    : 'text-xs font-medium text-amber-500'
+                }
+              >
+                {hapticsTestResult === 'ok'
+                  ? t('settings.haptics.testOk')
+                  : t('settings.haptics.testUnsupported')}
+              </p>
+            ) : null}
           </div>
         </CardContent>
       </Card>

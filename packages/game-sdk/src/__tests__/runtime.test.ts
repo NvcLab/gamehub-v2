@@ -145,8 +145,8 @@ describe('HapticsManager', () => {
     });
     webHaptics.vibrate('tap');
     webHaptics.vibrate('error');
-    expect(vibrateFn).toHaveBeenNthCalledWith(1, 12);
-    expect(vibrateFn).toHaveBeenNthCalledWith(2, [30, 40, 30, 40, 45]);
+    expect(vibrateFn).toHaveBeenNthCalledWith(1, 25);
+    expect(vibrateFn).toHaveBeenNthCalledWith(2, [50, 40, 50, 40, 70]);
 
     webHaptics.setEnabled(false);
     webHaptics.vibrate('success');

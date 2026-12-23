@@ -16,6 +16,7 @@ import {
   LogIn,
   Megaphone,
   MessageSquareOff,
+  Palette,
   ScrollText,
   Search,
   Send,
@@ -61,6 +62,7 @@ import {
   reviewFlaggedRun,
   sendAdminNotification,
 } from './admin-api';
+import { AdminCosmeticsTab } from './admin-cosmetics-tab';
 import { AdminLevelsTab } from './admin-levels-tab';
 import { AdminOpsTab } from './admin-ops-tab';
 import { AdminPromoTab } from './admin-promo-tab';
@@ -73,6 +75,7 @@ type AdminTab =
   | 'overview'
   | 'analytics'
   | 'levels'
+  | 'cosmetics'
   | 'achievements'
   | 'ops'
   | 'settings'
@@ -104,7 +107,7 @@ function computeBannedUntil(duration: BanDurationOption): string | null {
 }
 
 export function AdminPage() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const queryClient = useQueryClient();
   const authUser = useAuthStore((state) => state.user);
   const authMode = useAuthStore((state) => state.mode);
@@ -367,6 +370,7 @@ export function AdminPage() {
     { id: 'overview', label: t('admin.tabs.overview'), icon: Activity },
     { id: 'analytics', label: t('admin.tabs.analytics'), icon: BarChart3 },
     { id: 'levels', label: t('admin.tabs.levels'), icon: Award },
+    { id: 'cosmetics', label: t('admin.tabs.cosmetics'), icon: Palette },
     { id: 'achievements', label: t('admin.tabs.achievements'), icon: Trophy },
     { id: 'ops', label: t('admin.tabs.ops'), icon: Wrench },
     { id: 'settings', label: t('admin.tabs.settings'), icon: SlidersHorizontal },
@@ -380,11 +384,24 @@ export function AdminPage() {
     { id: 'system', label: t('admin.tabs.system'), icon: Server },
   ];
 
+  const dateLocale = locale === 'ru' ? 'ru-RU' : 'en-US';
+  const releaseVersion = overviewQuery.data?.version;
+  const releaseSha = overviewQuery.data?.git_sha;
+  const releaseBuiltAt = overviewQuery.data?.built_at ?? overviewQuery.data?.started_at;
+  const formattedBuiltAt = releaseBuiltAt
+    ? new Date(releaseBuiltAt).toLocaleString(dateLocale, {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : null;
+
   return (
     <div className="space-y-5" data-testid="admin-page">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Shield className="size-5 text-primary" aria-hidden="true" />
             <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
               {t('admin.title')}
@@ -392,6 +409,19 @@ export function AdminPage() {
             <Badge variant="outline" className="font-mono text-[11px] uppercase">
               {effectiveRole}
             </Badge>
+            {releaseVersion ? (
+              <Badge
+                variant="secondary"
+                data-testid="admin-release-badge"
+                className="font-mono text-[11px] tabular-nums"
+              >
+                v{releaseVersion}
+                {releaseSha ? ` (${releaseSha})` : ''}
+                {formattedBuiltAt
+                  ? ` · ${t('admin.release.updatedAt', { date: formattedBuiltAt })}`
+                  : ''}
+              </Badge>
+            ) : null}
           </div>
           <p className="text-sm text-muted-foreground">{t('admin.subtitle')}</p>
         </div>
@@ -862,6 +892,16 @@ export function AdminPage() {
                     <Badge variant="secondary" className="text-[10px]">
                       {game.category}
                     </Badge>
+                    {game.updated_at ? (
+                      <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                        {new Date(game.updated_at).toLocaleString(dateLocale, {
+                          day: '2-digit',
+                          month: '2-digit',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    ) : null}
                   </div>
                   {isAdmin ? (
                     <div className="flex flex-wrap items-center gap-2">
@@ -1097,6 +1137,8 @@ export function AdminPage() {
 
       {tab === 'levels' ? <AdminLevelsTab isAdmin={isAdmin} /> : null}
 
+      {tab === 'cosmetics' ? <AdminCosmeticsTab isAdmin={isAdmin} /> : null}
+
       {tab === 'achievements' ? <AdminAchievementsTab isAdmin={isAdmin} /> : null}
 
       {tab === 'ops' ? <AdminOpsTab isAdmin={isAdmin} /> : null}
@@ -1149,6 +1191,36 @@ export function AdminPage() {
 
       {tab === 'system' ? (
         <div className="space-y-4">
+          {releaseVersion ? (
+            <Card className="border-border bg-surface" data-testid="admin-system-release-card">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">{t('admin.release.title')}</CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-3 text-xs sm:grid-cols-3">
+                <div className="rounded-lg border border-border bg-canvas/60 px-3 py-2">
+                  <p className="text-muted-foreground">{t('admin.release.versionLabel')}</p>
+                  <p className="mt-1 font-mono font-semibold text-foreground">
+                    v{releaseVersion}
+                    {releaseSha ? ` (${releaseSha})` : ''}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-border bg-canvas/60 px-3 py-2">
+                  <p className="text-muted-foreground">{t('admin.release.builtAtLabel')}</p>
+                  <p className="mt-1 font-mono font-semibold text-foreground tabular-nums">
+                    {releaseBuiltAt ? new Date(releaseBuiltAt).toLocaleString(dateLocale) : '—'}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-border bg-canvas/60 px-3 py-2">
+                  <p className="text-muted-foreground">{t('admin.release.startedAtLabel')}</p>
+                  <p className="mt-1 font-mono font-semibold text-foreground tabular-nums">
+                    {overviewQuery.data?.started_at
+                      ? new Date(overviewQuery.data.started_at).toLocaleString(dateLocale)
+                      : '—'}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          ) : null}
           <AdminRoomsCard />
           <section
             data-testid="admin-system-diagnostics"
