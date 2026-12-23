@@ -17,6 +17,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { GameCoverArt } from '@/components/game-cover-art';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -165,7 +166,7 @@ export function DailyPage() {
   return (
     <div className="space-y-6" data-testid="daily-page">
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface p-5 sm:p-6 lg:col-span-7">
+        <div className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-gradient-to-br from-surface via-surface to-amber-500/8 p-5 shadow-xs sm:p-6 lg:col-span-7">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary">
@@ -297,24 +298,29 @@ export function DailyPage() {
                   key={`${challenge.game_slug}:${challenge.mode_id}`}
                   data-game-accent={game?.accent ?? 'indigo'}
                   data-testid={`daily-challenge-card-${challenge.game_slug}`}
-                  className="game-accent-card relative overflow-hidden pl-1"
+                  className="game-accent-card group relative overflow-hidden rounded-2xl transition-all hover:-translate-y-0.5 hover:shadow-md"
                 >
-                  <span
-                    aria-hidden="true"
-                    className="game-accent-rail absolute inset-y-0 left-0 w-[3px]"
-                  />
-                  <CardHeader className="space-y-2 pb-3">
+                  <div className="relative h-24 w-full overflow-hidden border-b border-border/60 bg-elevated">
+                    <GameCoverArt
+                      slug={challenge.game_slug}
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+                    <span className="game-accent-surface absolute bottom-2 left-3 flex size-8 items-center justify-center rounded-lg border shadow-sm backdrop-blur-sm">
+                      <Icon className="size-4" aria-hidden="true" />
+                    </span>
+                    {isCompleted ? (
+                      <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-emerald-600/90 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-xs backdrop-blur-xs">
+                        <CheckCircle2 className="size-3" aria-hidden="true" />
+                        {t('daily.streak.completedToday')}
+                      </span>
+                    ) : null}
+                  </div>
+                  <CardHeader className="space-y-1.5 pb-3 pt-3.5">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="game-accent-surface flex size-9 shrink-0 items-center justify-center rounded-lg border">
-                          <Icon className="size-4" aria-hidden="true" />
-                        </span>
-                        <div className="min-w-0">
-                          <CardTitle className="truncate text-base">{gameTitle}</CardTitle>
-                          <CardDescription className="truncate text-xs">
-                            {modeTitle}
-                          </CardDescription>
-                        </div>
+                      <div className="min-w-0">
+                        <CardTitle className="truncate text-base">{gameTitle}</CardTitle>
+                        <CardDescription className="truncate text-xs">{modeTitle}</CardDescription>
                       </div>
                       <Badge variant={isCompleted ? 'success' : 'outline'} className="shrink-0">
                         {isCompleted ? (

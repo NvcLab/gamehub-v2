@@ -17,6 +17,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { GameCoverArt } from '@/components/game-cover-art';
 import { useAuthStore } from '@/stores/auth-store';
 import { useI18n } from '@/stores/locale-store';
 import {
@@ -309,7 +310,7 @@ export function LobbyPage() {
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 pb-8">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-gradient-to-br from-surface via-surface to-indigo-500/8 p-5 shadow-xs">
         <div>
           <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-foreground">
             <Swords className="size-6 text-indigo-500" aria-hidden="true" />
@@ -321,6 +322,12 @@ export function LobbyPage() {
               : '1v1 duels and party games up to 16 players — create a room or join with a code.'}
           </p>
         </div>
+        {totalInQueue > 0 ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/12 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+            <Zap className="size-3.5" aria-hidden="true" />
+            {isRu ? `В поиске сейчас: ${totalInQueue}` : `In queue now: ${totalInQueue}`}
+          </span>
+        ) : null}
       </div>
 
       {errorMsg ? (
@@ -338,7 +345,7 @@ export function LobbyPage() {
             </h2>
 
             {/* Game selector grid */}
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               {LOBBY_GAMES.map((game) => {
                 const Icon = game.icon;
                 const active = game.slug === selectedGameSlug;
@@ -347,19 +354,27 @@ export function LobbyPage() {
                     key={game.slug}
                     type="button"
                     onClick={() => handleSelectGame(game)}
-                    className={`flex flex-col items-start gap-1 rounded-xl border p-2.5 text-left transition-colors cursor-pointer ${
+                    className={`group flex flex-col overflow-hidden rounded-xl border text-left transition-all cursor-pointer ${
                       active
-                        ? 'border-indigo-500 bg-indigo-600/15 text-foreground shadow-xs'
-                        : 'border-border/70 bg-background/60 text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                        ? 'border-indigo-500 bg-indigo-600/12 text-foreground ring-2 ring-indigo-500/35 shadow-sm'
+                        : 'border-border/70 bg-background/60 text-muted-foreground hover:border-border hover:bg-muted/60 hover:text-foreground'
                     }`}
                   >
-                    <div className="flex w-full items-center justify-between gap-1">
-                      <Icon className="size-4 text-indigo-400 shrink-0" aria-hidden="true" />
-                      <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                    <div className="relative h-14 w-full overflow-hidden border-b border-border/50 bg-elevated">
+                      <GameCoverArt
+                        slug={game.slug}
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+                      <span className="absolute right-1.5 top-1.5 rounded bg-black/60 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white backdrop-blur-xs">
                         {game.playersLabel}
                       </span>
+                      <Icon
+                        className="absolute bottom-1.5 left-1.5 size-3.5 text-white drop-shadow"
+                        aria-hidden="true"
+                      />
                     </div>
-                    <span className="truncate w-full text-xs font-semibold">
+                    <span className="truncate w-full px-2.5 py-2 text-xs font-semibold">
                       {isRu ? game.nameRu : game.nameEn}
                     </span>
                   </button>
