@@ -421,7 +421,10 @@ export function ProfilePage() {
         if (tier.level > level) continue;
         for (const reward of tier.rewards) {
           if (
-            (reward.kind === 'frame' || reward.kind === 'badge' || reward.kind === 'title') &&
+            (reward.kind === 'frame' ||
+              reward.kind === 'background' ||
+              reward.kind === 'badge' ||
+              reward.kind === 'title') &&
             reward.item_id
           ) {
             const fullId = reward.item_id.includes(':')

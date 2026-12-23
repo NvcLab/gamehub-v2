@@ -68,6 +68,8 @@ enum ClientWsMessage {
         #[serde(default = "default_true")]
         ready: bool,
     },
+    #[serde(rename = "room.start")]
+    RoomStart,
     #[serde(rename = "room.action")]
     RoomAction { action: Value },
     #[serde(rename = "room.chat")]
@@ -379,9 +381,14 @@ async fn handle_client_message(
                         connected: true,
                         disconnected_at: None,
                     });
-                    if guard.seats.len() == guard.handler.max_players()
+                    if guard.handler.auto_start_when_full()
+                        && guard.seats.len() == guard.handler.max_players()
                         && guard.phase == RoomPhase::Waiting
                     {
+                        let names: Vec<String> =
+                            guard.seats.iter().map(|s| s.display_name.clone()).collect();
+                        let count = names.len();
+                        guard.handler.on_match_start(count, &names);
                         guard.phase = RoomPhase::Playing;
                         guard.started_at = Some(Utc::now());
                     }
@@ -421,13 +428,50 @@ async fn handle_client_message(
             }) {
                 seat.ready = ready;
                 if guard.phase == RoomPhase::Waiting
+                    && guard.handler.auto_start_when_full()
                     && guard.seats.len() == guard.handler.max_players()
                     && guard.seats.iter().all(|s| s.ready)
                 {
+                    let names: Vec<String> =
+                        guard.seats.iter().map(|s| s.display_name.clone()).collect();
+                    let count = names.len();
+                    guard.handler.on_match_start(count, &names);
                     guard.phase = RoomPhase::Playing;
                     guard.started_at = Some(Utc::now());
                 }
                 let _ = guard.tx.send(RoomBroadcast::StateChanged);
+            }
+        }
+        ClientWsMessage::RoomStart => {
+            let Some((_, ref room_arc)) = *active_room else {
+                send_error(socket, "Not inside a room").await?;
+                return Ok(());
+            };
+            let start_err: Option<String> = {
+                let mut guard = room_arc.lock().await;
+                let seat = guard.seat_for_session(identity.session_id, identity.user_id);
+                if guard.phase != RoomPhase::Waiting {
+                    Some("Room is already started".to_owned())
+                } else if seat != Some(0) {
+                    Some("Only the room host can start the game".to_owned())
+                } else if guard.seats.len() < guard.handler.min_players() {
+                    Some(format!(
+                        "Need at least {} players to start",
+                        guard.handler.min_players()
+                    ))
+                } else {
+                    let names: Vec<String> =
+                        guard.seats.iter().map(|s| s.display_name.clone()).collect();
+                    let count = names.len();
+                    guard.handler.on_match_start(count, &names);
+                    guard.phase = RoomPhase::Playing;
+                    guard.started_at = Some(Utc::now());
+                    let _ = guard.tx.send(RoomBroadcast::StateChanged);
+                    None
+                }
+            };
+            if let Some(reason) = start_err {
+                send_error(socket, &reason).await?;
             }
         }
         ClientWsMessage::RoomAction { action } => {
@@ -438,14 +482,16 @@ async fn handle_client_message(
             let mut finished_to_persist = false;
             let action_err: Option<String> = {
                 let mut guard = room_arc.lock().await;
-                if guard.phase != RoomPhase::Playing {
+                let waiting_allowed =
+                    guard.phase == RoomPhase::Waiting && guard.handler.allow_waiting_actions();
+                if guard.phase != RoomPhase::Playing && !waiting_allowed {
                     Some("Match is not currently in progress".to_owned())
                 } else if let Some(seat) =
                     guard.seat_for_session(identity.session_id, identity.user_id)
                 {
                     match guard.handler.apply_action(seat, &action) {
                         Ok(()) => {
-                            if guard.handler.is_finished() {
+                            if guard.phase == RoomPhase::Playing && guard.handler.is_finished() {
                                 guard.phase = RoomPhase::Finished;
                                 guard.rematch_votes.clear();
                                 finished_to_persist = true;
@@ -496,23 +542,42 @@ async fn handle_client_message(
                 send_error(socket, "Message contains restricted words").await?;
                 return Ok(());
             }
+            let mut finished_to_persist = false;
             let err_msg = {
                 let mut guard = room_arc.lock().await;
                 match validate_chat_message(&mut guard, identity.session_id, &text) {
                     Ok(cleaned) => {
                         let seat = guard.seat_for_session(identity.session_id, identity.user_id);
-                        let chat = RoomChatMessage {
-                            id: Uuid::now_v7(),
-                            sender_name: identity.display_name.clone(),
-                            seat,
-                            text: cleaned,
-                            sent_at: Utc::now(),
+                        let consumed = if guard.phase == RoomPhase::Playing {
+                            if let Some(s) = seat {
+                                guard.handler.on_chat_message(s, &cleaned)
+                            } else {
+                                false
+                            }
+                        } else {
+                            false
                         };
-                        if guard.chat_history.len() >= 30 {
-                            guard.chat_history.pop_front();
+                        if consumed {
+                            if guard.handler.is_finished() {
+                                guard.phase = RoomPhase::Finished;
+                                guard.rematch_votes.clear();
+                                finished_to_persist = true;
+                            }
+                            let _ = guard.tx.send(RoomBroadcast::StateChanged);
+                        } else {
+                            let chat = RoomChatMessage {
+                                id: Uuid::now_v7(),
+                                sender_name: identity.display_name.clone(),
+                                seat,
+                                text: cleaned,
+                                sent_at: Utc::now(),
+                            };
+                            if guard.chat_history.len() >= 30 {
+                                guard.chat_history.pop_front();
+                            }
+                            guard.chat_history.push_back(chat.clone());
+                            let _ = guard.tx.send(RoomBroadcast::Chat(chat));
                         }
-                        guard.chat_history.push_back(chat.clone());
-                        let _ = guard.tx.send(RoomBroadcast::Chat(chat));
                         None
                     }
                     Err(reason) => Some(reason),
@@ -520,6 +585,13 @@ async fn handle_client_message(
             };
             if let Some(reason) = err_msg {
                 send_error(socket, &reason).await?;
+            } else if finished_to_persist {
+                let guard = room_arc.lock().await;
+                state
+                    .pvp
+                    .rooms
+                    .persist_finished_match(&guard, &state.event_bus)
+                    .await;
             }
         }
         ClientWsMessage::RoomEmoji { emoji } => {
@@ -548,8 +620,14 @@ async fn handle_client_message(
             }
             if let Some(seat) = guard.seat_for_session(identity.session_id, identity.user_id) {
                 guard.rematch_votes.insert(seat);
-                if guard.rematch_votes.len() >= guard.seats.len() && guard.seats.len() >= 2 {
+                if guard.rematch_votes.len() >= guard.seats.len()
+                    && guard.seats.len() >= guard.handler.min_players()
+                {
+                    let player_count = guard.seats.len();
+                    let names: Vec<String> =
+                        guard.seats.iter().map(|s| s.display_name.clone()).collect();
                     guard.handler.reset_for_rematch();
+                    guard.handler.on_match_start(player_count, &names);
                     guard.winner_override = None;
                     guard.rematch_votes.clear();
                     guard.phase = RoomPhase::Playing;

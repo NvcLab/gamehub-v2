@@ -137,6 +137,54 @@ async fn load_total_playtime_sec(state: &AppState, user_id: uuid::Uuid) -> i64 {
     .max(0)
 }
 
+async fn load_user_unlocks(state: &AppState, user_id: uuid::Uuid) -> Vec<String> {
+    let rows = sqlx::query_as::<_, (String, String)>(
+        "SELECT kind, item_id FROM user_unlocks WHERE user_id = $1 ORDER BY unlocked_at ASC",
+    )
+    .bind(user_id)
+    .fetch_all(&state.pg)
+    .await
+    .unwrap_or_default();
+
+    let mut out = Vec::with_capacity(rows.len());
+    for (kind, item_id) in rows {
+        if item_id.contains(':') {
+            out.push(item_id);
+        } else {
+            out.push(item_id.clone());
+            out.push(format!("{kind}:{item_id}"));
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+async fn load_unread_notifications_count(state: &AppState, user_id: uuid::Uuid) -> i64 {
+    sqlx::query_scalar::<_, i64>(
+        "SELECT COUNT(*)::bigint FROM notifications WHERE user_id = $1 AND read_at IS NULL",
+    )
+    .bind(user_id)
+    .fetch_one(&state.pg)
+    .await
+    .unwrap_or(0)
+    .max(0)
+}
+
+async fn enrich_me_response(state: &AppState, user: crate::core::models::UserRecord) -> MeResponse {
+    let user_id = user.id;
+    let (total_playtime_sec, unlocks, unread_notifications) = tokio::join!(
+        load_total_playtime_sec(state, user_id),
+        load_user_unlocks(state, user_id),
+        load_unread_notifications_count(state, user_id),
+    );
+    let mut resp = MeResponse::from(user);
+    resp.total_playtime_sec = total_playtime_sec;
+    resp.unlocks = unlocks;
+    resp.unread_notifications = unread_notifications;
+    resp
+}
+
 /// Returns the authenticated user's profile, role, progression, sanctions, and unlocks.
 #[utoipa::path(
     get,
@@ -149,10 +197,7 @@ async fn load_total_playtime_sec(state: &AppState, user_id: uuid::Uuid) -> i64 {
     )
 )]
 pub async fn get_me(State(state): State<AppState>, AuthUser(user): AuthUser) -> Json<MeResponse> {
-    let total_playtime_sec = load_total_playtime_sec(&state, user.id).await;
-    let mut resp = MeResponse::from(user);
-    resp.total_playtime_sec = total_playtime_sec;
-    Json(resp)
+    Json(enrich_me_response(&state, user).await)
 }
 
 /// Merges a JSON object patch (<= 16 KiB) into the authenticated user's `profile_json`.
@@ -203,10 +248,7 @@ pub async fn patch_me_profile(
         .patch_profile_json(user.id, patch)
         .await?;
 
-    let total_playtime_sec = load_total_playtime_sec(&state, updated.id).await;
-    let mut resp = MeResponse::from(updated);
-    resp.total_playtime_sec = total_playtime_sec;
-    Ok(Json(resp))
+    Ok(Json(enrich_me_response(&state, updated).await))
 }
 
 fn json_value_depth(value: &Value) -> usize {

@@ -1,0 +1,57 @@
+{
+  "title": "Snake Duel",
+  "tagline": "2 snakes, 1 shared apple — race to 150 pts or cut off your rival",
+  "modes": {
+    "classic": "Walls",
+    "wrap": "Wrap-Around"
+  },
+  "opponent": {
+    "bot": "vs Bot",
+    "local": "2 Players",
+    "easy": "Easy",
+    "medium": "Medium",
+    "hard": "Hard"
+  },
+  "players": {
+    "emerald": "Emerald",
+    "rose": "Rose",
+    "you": "You",
+    "bot": "Bot",
+    "p1": "Player 1",
+    "p2": "Player 2"
+  },
+  "hud": {
+    "goal": "First to {{target}} pts",
+    "length": "Len {{len}}",
+    "score": "{{score}} / {{target}}",
+    "streak": "Streak {{count}}"
+  },
+  "rules": {
+    "summary": "2 snakes fight over 1 apple (+10 pts). First to {{target}} pts or rival crash wins. Head-to-head goes to the longer snake."
+  },
+  "controls": {
+    "botDesktop": "WASD or Arrow keys to steer • Space to start",
+    "localDesktop": "P1 (Emerald): WASD • P2 (Rose): Arrow keys",
+    "mobile": "Swipe anywhere on the arena to steer",
+    "arenaLabel": "Snake Duel 20 by 20 arena"
+  },
+  "status": {
+    "ready": "Ready to duel",
+    "start": "Start Duel",
+    "rematch": "Play Again",
+    "paused": "Paused",
+    "waiting": "Waiting for second player...",
+    "win": "{{name}} wins!",
+    "draw": "It's a draw!",
+    "submitting": "Saving result...",
+    "reason": {
+      "target_score": "Reached {{target}} points first!",
+      "wall_collision": "{{loser}} hit the arena wall",
+      "body_collision": "{{loser}} crashed into a snake",
+      "head_to_head_win": "Head-to-head clash — longer snake won!",
+      "head_to_head_draw": "Head-to-head clash at equal length!",
+      "double_crash": "Both snakes crashed on the same tick!",
+      "board_full": "Arena completely filled!"
+    }
+  }
+}

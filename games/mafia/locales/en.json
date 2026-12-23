@@ -1,0 +1,155 @@
+{
+  "title": "Mafia",
+  "tagline": "Social deduction party game for 4–16 players with secret roles",
+  "modes": {
+    "classic": "Classic Mafia",
+    "extended": "Extended Roles"
+  },
+  "factions": {
+    "town": "Town",
+    "mafia": "Mafia",
+    "maniac": "Maniac",
+    "neutral": "Neutral",
+    "draw": "Draw"
+  },
+  "roles": {
+    "citizen": {
+      "name": "Citizen",
+      "short": "Finds Mafia by day",
+      "desc": "No night ability. Discuss, spot lies, and vote out the Mafia during the day."
+    },
+    "mafia": {
+      "name": "Mafia",
+      "short": "Eliminates townsfolk at night",
+      "desc": "Knows fellow Mafia members and votes on who to eliminate each night."
+    },
+    "don": {
+      "name": "Don",
+      "short": "Leads Mafia & hunts Detective",
+      "desc": "Leads the Mafia kill at night and can privately check one player to see if they are the Detective."
+    },
+    "detective": {
+      "name": "Detective",
+      "short": "Investigates one player per night",
+      "desc": "Checks one player each night to learn whether they belong to the Mafia team."
+    },
+    "doctor": {
+      "name": "Doctor",
+      "short": "Saves one player per night",
+      "desc": "Heals one player each night to protect them from elimination. Cannot heal the same player twice in a row."
+    },
+    "maniac": {
+      "name": "Maniac",
+      "short": "Solo killer against everyone",
+      "desc": "Eliminates one player each night. Wins alone when only 1–2 players remain alive."
+    },
+    "beauty": {
+      "name": "Beauty",
+      "short": "Blocks one night action",
+      "desc": "Distracts one player each night, cancelling their night ability for that night."
+    },
+    "bodyguard": {
+      "name": "Bodyguard",
+      "short": "Takes a bullet for another",
+      "desc": "Protects one player at night. If they are attacked, the Bodyguard dies in their place."
+    }
+  },
+  "phases": {
+    "waiting": "Waiting Lobby",
+    "night": "Night {{round}}",
+    "day": "Day {{round}}",
+    "voting": "Day {{round}} · Voting",
+    "finished": "Match Over"
+  },
+  "setup": {
+    "title": "Players & Roles",
+    "playersCount": "Players ({{count}}/16)",
+    "addPlayer": "Add player",
+    "playerPlaceholder": "Player name...",
+    "recommended": "Recommended for {{count}}",
+    "applyRecommended": "Apply recommended",
+    "customActive": "Custom setup",
+    "citizensLeft": "Citizens: {{count}}",
+    "revealOnDeath": "Reveal role on elimination",
+    "needMorePlayers": "Add at least {{min}} players to start",
+    "invalidRoles": "Keep at least 1 Citizen and 1 killer role",
+    "startGame": "Deal Roles & Start",
+    "hostControls": "Host Role Setup",
+    "waitingForHost": "Waiting for host to configure roles and start ({{count}}/{{min}}+ players)..."
+  },
+  "pass": {
+    "title": "Pass the device",
+    "handTo": "Hand the device to {{name}}",
+    "tapToReveal": "Tap to reveal role",
+    "hideAndNext": "Hide & pass to next",
+    "startFirstNight": "Hide & begin Night 1",
+    "progress": "Player {{current}} of {{total}}",
+    "mafiaAllies": "Your Mafia allies: {{names}}"
+  },
+  "night": {
+    "banner": "The city falls asleep...",
+    "chooseTarget": "Choose your night target",
+    "donCheckTitle": "Don's Sheriff check (optional)",
+    "donCheckHint": "Pick a player to check if they are the Detective.",
+    "citizenSleep": "You are a Citizen. Rest peacefully while special roles act.",
+    "deadSpectate": "You have been eliminated. Watch the city unfold in silence.",
+    "actedProgress": "Night actions: {{acted}} / {{total}}",
+    "targetLocked": "Target locked: {{name}}",
+    "doctorCooldown": "Healed last night",
+    "resolveNow": "Resolve Night Now",
+    "mafiaTeamVotes": "Mafia team votes"
+  },
+  "day": {
+    "banner": "Morning breaks over the city",
+    "killedMsg": "{{name}} was eliminated during the night.",
+    "savedMsg": "Someone was attacked, but the Doctor saved their life!",
+    "bodyguardMsg": "The Bodyguard sacrificed themselves to protect their charge!",
+    "peacefulMsg": "A quiet night — nobody was eliminated.",
+    "startVote": "Start Voting",
+    "voteRequests": "Ready to vote: {{count}}",
+    "discussionHint": "Discuss who seems suspicious, then move to voting."
+  },
+  "voting": {
+    "banner": "Town Hall Vote",
+    "chooseLynch": "Vote to eliminate a suspect or skip",
+    "skipVote": "Skip vote",
+    "votedFor": "Voted: {{name}}",
+    "votedSkip": "Voted: Skip",
+    "resolveNow": "Tally Votes Now",
+    "lynchedMsg": "The town voted to eliminate {{name}}.",
+    "noLynchMsg": "No consensus — nobody was eliminated."
+  },
+  "card": {
+    "yourRole": "Your Secret Role",
+    "tapToHide": "Tap to hide",
+    "tapToShow": "Tap to peek",
+    "hiddenLabel": "Role hidden (tap to peek)",
+    "privateChecks": "Your Night Checks",
+    "checkMafia": "Round {{round}}: {{name}} — MAFIA",
+    "checkClean": "Round {{round}}: {{name}} — Not Mafia",
+    "checkDetective": "Round {{round}}: {{name}} — DETECTIVE!",
+    "checkNotDetective": "Round {{round}}: {{name}} — Not Detective"
+  },
+  "winner": {
+    "town": "Town Wins!",
+    "mafia": "Mafia Wins!",
+    "maniac": "Maniac Wins!",
+    "draw": "It's a Draw!",
+    "playAgain": "Play Again",
+    "newSetup": "Back to Setup"
+  },
+  "common": {
+    "alive": "Alive",
+    "eliminated": "Eliminated",
+    "you": "You",
+    "host": "Host",
+    "rules": "Rules & Roles",
+    "close": "Close",
+    "events": "City Chronicle",
+    "noEvents": "No events yet.",
+    "moderatorMode": "Pass-and-Play / Host Mode",
+    "skip": "Skip",
+    "nextStep": "Next",
+    "roleActionOrder": "Night order: Beauty (block) → Doctor (heal) → Bodyguard → Mafia & Maniac (kill) → Detective & Don (check)."
+  }
+}

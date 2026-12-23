@@ -1,0 +1,255 @@
+{
+  "slug": "bunker",
+  "version": "1.0.0",
+  "engineVersion": 1,
+  "category": "party",
+  "icon": "Shield",
+  "accent": "amber",
+  "displayMode": "standard",
+  "defaultEnabled": true,
+  "sortOrder": 90,
+  "supportedDevices": ["desktop", "mobile"],
+  "tags": [
+    "party",
+    "debate",
+    "survival",
+    "social",
+    "bunker",
+    "catastrophe",
+    "multiplayer",
+    "pass-and-play"
+  ],
+  "anticheat": {
+    "strategy": "server_authoritative",
+    "minDurationMs": 1000,
+    "minScoreForXp": 1
+  },
+  "saves": {
+    "enabled": false,
+    "schemaVersion": 1
+  },
+  "multiplayer": {
+    "enabled": true,
+    "minPlayers": 4,
+    "maxPlayers": 12,
+    "supportsSpectators": true,
+    "supportsAi": false
+  },
+  "capabilities": {
+    "replay": false,
+    "saves": false,
+    "daily": false,
+    "challenge": false,
+    "multiplayer": true,
+    "offline": true,
+    "touchControls": true
+  },
+  "daily": {
+    "enabled": false,
+    "defaultModeId": "random"
+  },
+  "modes": [
+    {
+      "id": "random",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Random Catastrophe",
+          "description": "Face an unpredictable disaster and argue your way into the shelter."
+        },
+        "ru": {
+          "title": "Случайная катастрофа",
+          "description": "Непредсказуемый сценарий конца света — докажите, что именно вы нужны бункеру."
+        }
+      }
+    },
+    {
+      "id": "nuclear_winter",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Nuclear Winter",
+          "description": "Ash clouds and -45°C fallout. Engineers, medics, and radiation gear are vital."
+        },
+        "ru": {
+          "title": "Ядерная зима",
+          "description": "Пепел и -45°C снаружи. Нужны инженеры, врачи, энергия и защита от радиации."
+        }
+      }
+    },
+    {
+      "id": "zombie_outbreak",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Zombie Pandemic",
+          "description": "Hordes test the blast doors every night. Prioritize defense, combat, and medicine."
+        },
+        "ru": {
+          "title": "Зомби-пандемия",
+          "description": "Орды штурмуют гермодвери каждую ночь. В приоритете оборона, медицина и укрепления."
+        }
+      }
+    },
+    {
+      "id": "ai_uprising",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "AI Uprising",
+          "description": "Hunter-drones track every wireless signal. Analog skills and mechanics rule."
+        },
+        "ru": {
+          "title": "Восстание ИИ",
+          "description": "Дроны-охотники ловят любой сигнал. Спасут только аналоговые навыки и механика."
+        }
+      }
+    },
+    {
+      "id": "global_flood",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Global Flood",
+          "description": "Continents lie underwater. Desalination, diving, and hydroponics keep you afloat."
+        },
+        "ru": {
+          "title": "Всемирный потоп",
+          "description": "Континенты под водой. Опреснение, водолазное дело и гидропоника решают всё."
+        }
+      }
+    },
+    {
+      "id": "orbital_failure",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Orbital Station Failure",
+          "description": "Stranded in a cramped core pod. Aerospace repair and iron nerves are mandatory."
+        },
+        "ru": {
+          "title": "Авария орбитальной станции",
+          "description": "Тесный модуль ядра на орбите. Без инженеров, кислорода и психолога не дотянуть."
+        }
+      }
+    },
+    {
+      "id": "alien_spores",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Alien Spores",
+          "description": "Bioluminescent spores rewrite Earth's biosphere. Quarantine and biology save lives."
+        },
+        "ru": {
+          "title": "Инопланетные споры",
+          "description": "Светящиеся споры меняют биосферу. Карантин, биология и химия — главный шанс."
+        }
+      }
+    }
+  ],
+  "defaultSettings": {
+    "showHints": true
+  },
+  "achievements": [
+    {
+      "id": "bunker_first_shelter",
+      "kind": "one_shot",
+      "xpReward": 100,
+      "icon": "ShieldCheck",
+      "rule": {
+        "metric": "metadata.matches_completed",
+        "op": ">=",
+        "target": 1
+      },
+      "locales": {
+        "en": {
+          "title": "Hatch Sealed",
+          "description": "Complete your first Bunker survival debate and lock the vault door."
+        },
+        "ru": {
+          "title": "Люк задраен",
+          "description": "Завершите первую партию в «Бункер» и сформируйте состав убежища."
+        }
+      }
+    },
+    {
+      "id": "bunker_survivor_crew",
+      "kind": "one_shot",
+      "xpReward": 200,
+      "icon": "Award",
+      "rule": {
+        "metric": "score",
+        "op": ">=",
+        "target": 72,
+        "unlock": {
+          "kind": "badge",
+          "item_id": "badge:bunker_survivor"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Bunker Survivor",
+          "description": "Assemble a shelter crew with at least a 72% survival rating."
+        },
+        "ru": {
+          "title": "Выживший в бункере",
+          "description": "Соберите команду убежища с шансом выживания от 72% и выше."
+        }
+      }
+    },
+    {
+      "id": "bunker_vault_architect",
+      "kind": "one_shot",
+      "xpReward": 300,
+      "icon": "Crown",
+      "rule": {
+        "metric": "score",
+        "op": ">=",
+        "target": 88,
+        "unlock": {
+          "kind": "background",
+          "item_id": "bg:bunker_vault"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Vault Architect",
+          "description": "Build a near-perfect survival crew reaching an 88%+ survival score."
+        },
+        "ru": {
+          "title": "Архитектор убежища",
+          "description": "Сформируйте почти идеальную команду с шансом выживания 88% и выше."
+        }
+      }
+    }
+  ]
+}
