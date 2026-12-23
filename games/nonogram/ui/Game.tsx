@@ -336,7 +336,7 @@ export default function NonogramGame({ sdk }: GameComponentProps) {
       sdk.hud.setPlaying(true);
       syncHud(prog.found, prog.total, MAX_LIVES, 0);
     },
-    [hintBudget, isChallenge, isDaily, mode, sdk, syncHud],
+    [hintBudget.reset, isChallenge, isDaily, mode, sdk, syncHud],
   );
 
   // Initialize on mount or mode change

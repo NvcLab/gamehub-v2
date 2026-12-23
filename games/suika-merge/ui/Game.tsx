@@ -260,7 +260,7 @@ export default function SuikaMergeGame({ sdk }: GameComponentProps) {
     } catch {
       // Offline / guest fallback still plays cleanly
     }
-  }, [createFreshWorld, hintBudget, sdk, syncHudToSdk]);
+  }, [createFreshWorld, hintBudget.reset, sdk, syncHudToSdk]);
 
   const finishCurrentRun = useCallback(
     async (w: PhysicsWorld) => {

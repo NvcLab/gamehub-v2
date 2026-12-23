@@ -217,7 +217,7 @@ export default function WordleGame({ sdk }: GameComponentProps) {
           });
       }
     },
-    [dailyMeta.dateKey, hintBudget, sdk],
+    [dailyMeta.dateKey, hintBudget.reset, sdk],
   );
 
   useEffect(() => {

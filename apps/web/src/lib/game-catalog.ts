@@ -395,6 +395,63 @@ const DISCOVERED_MANIFEST_MODULES = import.meta.glob<Record<string, unknown>>(
   { eager: true },
 );
 
+const DISCOVERED_LOCALE_MODULES = import.meta.glob<Record<string, unknown>>(
+  '../../../../games/*/locales/*.json',
+  { eager: true },
+);
+
+function flattenLocaleMessages(
+  source: unknown,
+  prefix = '',
+  target: Record<string, string> = {},
+): Record<string, string> {
+  if (!source || typeof source !== 'object' || Array.isArray(source)) {
+    return target;
+  }
+  for (const [key, value] of Object.entries(source as Record<string, unknown>)) {
+    const nextKey = prefix ? `${prefix}.${key}` : key;
+    if (typeof value === 'string') {
+      target[nextKey] = value;
+    } else if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+      flattenLocaleMessages(value, nextKey, target);
+    }
+  }
+  return target;
+}
+
+const GAME_TRANSLATION_INDEX: Map<
+  string,
+  Record<GameLocale, Readonly<Record<string, string>>>
+> = (() => {
+  const map = new Map<string, Record<GameLocale, Record<string, string>>>();
+  for (const [modulePath, mod] of Object.entries(DISCOVERED_LOCALE_MODULES)) {
+    const match = modulePath.match(/games\/([^/]+)\/locales\/(en|ru)\.json$/);
+    if (!match) continue;
+    const slug = match[1];
+    const lang = match[2] as GameLocale;
+    if (!slug) continue;
+    const raw = unwrapJsonModule(mod);
+    const entry = map.get(slug) ?? { en: {}, ru: {} };
+    entry[lang] = flattenLocaleMessages(raw);
+    map.set(slug, entry);
+  }
+  return map;
+})();
+
+export function getGameTranslations(
+  slug: string,
+  locale: GameLocale,
+): Readonly<Record<string, string>> {
+  const entry = GAME_TRANSLATION_INDEX.get(slug);
+  if (!entry) {
+    return {};
+  }
+  if (locale === 'ru') {
+    return { ...entry.en, ...entry.ru };
+  }
+  return entry.en;
+}
+
 function formatSlugTitle(slug: string): string {
   return slug
     .split('-')
