@@ -4,6 +4,7 @@ import type {
   CosmeticRarity,
   CosmeticStyleConfig,
 } from '@/components/profile-cosmetics';
+import { fetchWithAuthRetry } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth-store';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
@@ -299,13 +300,17 @@ export interface AdminAuditLogRow {
 }
 
 async function adminFetchJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    headers: {
-      ...adminHeaders(Boolean(init?.body)),
-      ...(init?.headers ?? {}),
+  const response = await fetchWithAuthRetry(
+    `${API_BASE_URL}${path}`,
+    {
+      ...init,
+      headers: {
+        ...adminHeaders(Boolean(init?.body)),
+        ...(init?.headers ?? {}),
+      },
     },
-  });
+    () => useAuthStore.getState().accessToken,
+  );
   if (!response.ok) {
     throw new Error(`Admin request failed (${response.status})`);
   }

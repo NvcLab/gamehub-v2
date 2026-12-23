@@ -1,4 +1,4 @@
-import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { type QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { createAppQueryClient } from '@/app/query-client';
 import { type TelegramMiniAppRouterLike, useTelegramMiniApp } from '@/hooks/use-telegram-miniapp';
@@ -75,9 +75,11 @@ export function AuthProvider({ children, adapter }: AuthProviderProps) {
   const accessToken = useAuthStore((state) => state.accessToken);
   const user = useAuthStore((state) => state.user);
   const syncServerProfile = useAuthStore((state) => state.syncServerProfile);
+  const queryClient = useQueryClient();
 
   const prevModeRef = useRef<AuthMode>(mode);
   const syncAttemptedUserRef = useRef<string | null>(null);
+  const hiddenAtRef = useRef<number | null>(null);
 
   useEffect(() => {
     void initialize(adapter);
@@ -88,6 +90,49 @@ export function AuthProvider({ children, adapter }: AuthProviderProps) {
       void syncServerProfile();
     }
   }, [accessToken, mode, syncServerProfile]);
+
+  // Proactively refresh auth session & invalidate stale queries after tab resume or reconnect.
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof window === 'undefined') {
+      return;
+    }
+
+    const handleResume = () => {
+      const state = useAuthStore.getState();
+      const isAuth = state.mode === 'oidc' || state.mode === 'telegram_miniapp';
+      if (!isAuth) {
+        return;
+      }
+      void state
+        .refreshSession()
+        .catch(() => null)
+        .finally(() => {
+          void useAuthStore.getState().syncServerProfile();
+          void queryClient.invalidateQueries();
+        });
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAtRef.current = Date.now();
+        return;
+      }
+      if (document.visibilityState === 'visible') {
+        const hiddenDurationMs = hiddenAtRef.current ? Date.now() - hiddenAtRef.current : 0;
+        hiddenAtRef.current = null;
+        if (hiddenDurationMs >= 20_000) {
+          handleResume();
+        }
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('online', handleResume);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('online', handleResume);
+    };
+  }, [queryClient]);
 
   useEffect(() => {
     const wasGuest = prevModeRef.current === 'guest';

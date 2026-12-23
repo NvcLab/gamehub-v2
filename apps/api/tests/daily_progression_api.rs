@@ -1135,8 +1135,8 @@ async fn daily_today_and_archive_validate_dates_and_match_start_run_seed()
 async fn submit_run_awards_dual_xp_unlocks_level_5_and_publishes_domain_events()
 -> Result<(), Box<dyn Error>> {
     let harness = build_harness(true)?;
-    // Seed user at 970 XP (level 4; 30 XP away from level 5 milestone at 1,000 XP).
-    let alice = seed_user(&harness, "tok-alice", "alice", 970, false)?;
+    // Seed user at 680 XP (level 4; 30 XP away from level 5 milestone at 710 XP).
+    let alice = seed_user(&harness, "tok-alice", "alice", 680, false)?;
 
     // Enable 2x XP event in platform_settings.
     harness.catalog_repo.set_setting(
@@ -1158,7 +1158,7 @@ async fn submit_run_awards_dual_xp_unlocks_level_5_and_publishes_domain_events()
     // Verify eternal & seasonal XP persisted and unlock stored.
     let (eternal_xp, eternal_lvl) = harness.progression_repo.get_eternal(alice.id)?;
     let (seasonal_xp, _) = harness.progression_repo.get_seasonal(alice.id, 1)?;
-    assert_eq!(eternal_xp, 970 + full_sub.xp_gained);
+    assert_eq!(eternal_xp, 680 + full_sub.xp_gained);
     assert_eq!(eternal_lvl, 5);
     assert_eq!(seasonal_xp, full_sub.xp_gained);
 

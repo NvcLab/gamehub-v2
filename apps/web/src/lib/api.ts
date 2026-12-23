@@ -11,7 +11,6 @@ import {
   type GamesListResponse,
   getBootstrap,
   getDailyArchive,
-  getDailyToday,
   getMe,
   getSeasonLeaderboard,
   type HealthResponse,
@@ -123,7 +122,7 @@ function buildApiUrl(path: string): string {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function fetchWithAuthRetry(
+export async function fetchWithAuthRetry(
   url: string,
   init: RequestInit,
   getToken: () => string | null,
@@ -578,14 +577,18 @@ export async function recordGamePlaytime(
 }
 
 export async function fetchDailyToday(signal?: AbortSignal): Promise<DailyTodayResponse> {
-  const response = await getDailyToday({
-    client: apiClient,
-    signal,
-    headers: buildAuthHeaders(),
-  });
+  const response = await fetchWithAuthRetry(
+    buildApiUrl('/api/v1/daily/today'),
+    {
+      method: 'GET',
+      signal,
+      headers: { Accept: 'application/json' },
+    },
+    () => useAuthStore.getState().accessToken,
+  );
 
-  if (response.data) {
-    return response.data;
+  if (response.ok) {
+    return (await response.json()) as DailyTodayResponse;
   }
 
   throw new Error('Daily endpoint unavailable');
