@@ -322,7 +322,7 @@ export default function SudokuGame({ sdk }: GameComponentProps) {
     setSelectedIdx(firstEmpty === -1 ? 0 : firstEmpty);
     setPhase('playing');
     sdk.hud.setPlaying(true);
-  }, [difficulty, hintBudget, sdk]);
+  }, [difficulty, hintBudget.reset, sdk]);
 
   // Start initial run on mount or difficulty change.
   useEffect(() => {

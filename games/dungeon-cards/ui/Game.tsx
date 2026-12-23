@@ -478,7 +478,7 @@ export default function DungeonCardsGame({ sdk }: GameComponentProps) {
     setState(initial);
     syncHud(initial);
     sdk.hud.setPlaying(true);
-  }, [hintBudget, mode, sdk, syncHud]);
+  }, [hintBudget.reset, mode, sdk, syncHud]);
 
   const finalizeRun = useCallback(
     async (finalState: DungeonState, gen: number) => {

@@ -346,7 +346,7 @@ export default function SolitaireGame({ sdk }: GameComponentProps) {
       sdk.hud.setPlaying(true);
       syncHud(fresh, 0);
     },
-    [hintBudget, mode, sdk, syncHud],
+    [hintBudget.reset, mode, sdk, syncHud],
   );
 
   // Start initial run on mount or mode change
@@ -1035,7 +1035,7 @@ export default function SolitaireGame({ sdk }: GameComponentProps) {
                 ) : (
                   <div
                     className="relative w-full"
-                    style={{ paddingBottom: `${runningOffsetPx + 20}px` }}
+                    style={{ paddingBottom: `${runningOffsetPx + 115}px` }}
                   >
                     {column.map((card, cardIdx) => {
                       const topPx = cardOffsets[cardIdx] ?? 0;

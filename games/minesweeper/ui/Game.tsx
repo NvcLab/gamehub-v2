@@ -168,7 +168,7 @@ export default function MinesweeperGame({ sdk }: GameComponentProps) {
     } catch {
       // Offline / guest fallback: keep playing with local seed
     }
-  }, [hintBudget, mode, sdk]);
+  }, [hintBudget.reset, mode, sdk]);
 
   useEffect(() => {
     void startFreshRun();

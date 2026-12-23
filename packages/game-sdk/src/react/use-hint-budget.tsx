@@ -1,5 +1,5 @@
 import { Lightbulb, Sparkles } from 'lucide-react';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { GameLocale, GameSDK } from '../types.js';
 
 export interface HintBudgetConfig {
@@ -111,18 +111,34 @@ export function useHintBudget(sdk: GameSDK, config: HintBudgetConfig): HintBudge
     setIsLoadingReward(false);
   }, []);
 
-  return {
-    enabled,
-    freeRemaining,
-    rewardedRemaining,
-    totalRemaining,
-    maxTotal,
-    phase,
-    isLoadingReward,
-    canRequestHint: enabled && totalRemaining > 0 && !isLoadingReward,
-    requestHint,
-    reset,
-  };
+  const canRequestHint = enabled && totalRemaining > 0 && !isLoadingReward;
+
+  return useMemo(
+    () => ({
+      enabled,
+      freeRemaining,
+      rewardedRemaining,
+      totalRemaining,
+      maxTotal,
+      phase,
+      isLoadingReward,
+      canRequestHint,
+      requestHint,
+      reset,
+    }),
+    [
+      canRequestHint,
+      enabled,
+      freeRemaining,
+      isLoadingReward,
+      maxTotal,
+      phase,
+      requestHint,
+      reset,
+      rewardedRemaining,
+      totalRemaining,
+    ],
+  );
 }
 
 export interface HintButtonProps {

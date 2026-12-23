@@ -81,7 +81,7 @@ export default function MahjongGame({ sdk }: GameComponentProps) {
           runIdRef.current = null;
         });
     },
-    [hintBudget, sdk],
+    [hintBudget.reset, sdk],
   );
 
   useEffect(() => {

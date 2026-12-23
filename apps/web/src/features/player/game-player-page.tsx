@@ -44,6 +44,7 @@ import {
 import {
   type CatalogGameMode,
   getCatalogGames,
+  getGameTranslations,
   mergeCatalogWithRemote,
   resolveGameIcon,
 } from '@/lib/game-catalog';
@@ -514,6 +515,18 @@ export function GamePlayerPage({
     const runtime = createGameSdkRuntime({
       slug,
       modeId: activeMode.id,
+      translations: getGameTranslations(slug, snap.locale),
+      t: (key, params) => {
+        const dict = getGameTranslations(slug, runtimeSnapshotRef.current.locale);
+        const template = dict[key] ?? key;
+        if (!params) {
+          return template;
+        }
+        return template.replace(/\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}/g, (match, name: string) => {
+          const value = params[name];
+          return value === undefined ? match : String(value);
+        });
+      },
       env: {
         platform: detectPlatform(),
         locale: snap.locale,
