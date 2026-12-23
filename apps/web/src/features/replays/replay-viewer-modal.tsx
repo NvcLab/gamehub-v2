@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { fetchRunReplay, ReplayFetchError } from '@/lib/api';
 import { getCatalogGames } from '@/lib/game-catalog';
 import { isTelegramMiniApp } from '@/lib/telegram';
+import { useAuthStore } from '@/stores/auth-store';
 import { useI18n } from '@/stores/locale-store';
 import { toSdkColorblindPalette, usePreferencesStore } from '@/stores/preferences-store';
 import { resolveTheme, useThemeStore } from '@/stores/theme-store';
@@ -82,6 +83,8 @@ export function ReplayViewerModal({
   decodeReplay = decodeReplayInWorker,
 }: ReplayViewerModalProps) {
   const { locale, t } = useI18n();
+  const userRole = useAuthStore((state) => state.serverProfile?.role ?? state.user?.role ?? 'user');
+  const isStaff = userRole === 'admin' || userRole === 'moderator';
   const themePreference = useThemeStore((state) => state.theme);
   const resolvedTheme = resolveTheme(
     themePreference,
@@ -299,8 +302,8 @@ export function ReplayViewerModal({
           </Button>
         </div>
 
-        {/* Metadata bar when decoded */}
-        {state.status === 'ready' ? (
+        {/* Technical replay metadata (staff/admin only) */}
+        {state.status === 'ready' && isStaff ? (
           <div
             data-testid="replay-modal-metadata"
             className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-canvas/50 px-4 py-2 text-[11px] text-muted-foreground sm:px-5"
