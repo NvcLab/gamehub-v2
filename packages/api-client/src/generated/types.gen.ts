@@ -406,6 +406,7 @@ export type MeResponse = {
     profile_json: unknown;
     role: UserRole;
     streak_freezes_left: number;
+    total_playtime_sec?: number;
     unlocks: Array<string>;
     unread_notifications: number;
     username: string;

@@ -39,6 +39,7 @@ pub struct MeResponse {
     pub chat_muted_until: Option<DateTime<Utc>>,
     pub leaderboard_banned: bool,
     pub unread_notifications: i64,
+    pub total_playtime_sec: i64,
     pub unlocks: Vec<String>,
 }
 
@@ -58,6 +59,7 @@ impl From<UserRecord> for MeResponse {
             chat_muted_until: user.chat_muted_until,
             leaderboard_banned: user.leaderboard_banned,
             unread_notifications: 0,
+            total_playtime_sec: 0,
             unlocks: Vec::new(),
         }
     }

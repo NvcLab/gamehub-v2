@@ -189,23 +189,10 @@ pub fn generate_promo_code() -> String {
     out
 }
 
-/// Computes eternal level from total XP using the platform progression curve:
-/// `level = max { L >= 1 : 100 * (L + 1) * (L + 2) / 2 <= xp }`, starting at level 1.
+/// Computes eternal level from total XP using the logarithmic platform progression curve.
 #[must_use]
 pub fn compute_level_for_xp(xp: i64) -> i32 {
-    let safe_xp = xp.max(0);
-    let mut lvl: i64 = 1;
-    loop {
-        let threshold = 100_i64
-            .saturating_mul(lvl.saturating_add(1))
-            .saturating_mul(lvl.saturating_add(2))
-            / 2;
-        if threshold > safe_xp || lvl >= i64::from(i32::MAX) {
-            break;
-        }
-        lvl += 1;
-    }
-    i32::try_from(lvl).unwrap_or(i32::MAX)
+    crate::modules::progression::xp::level_for_xp(xp)
 }
 
 fn validate_promo_reward(
@@ -1131,14 +1118,12 @@ mod tests {
     fn compute_level_for_xp_follows_progression_curve() {
         assert_eq!(compute_level_for_xp(-100), 1);
         assert_eq!(compute_level_for_xp(0), 1);
-        assert_eq!(compute_level_for_xp(299), 1);
-        // 100 * (1+1) * (1+2) / 2 = 300 -> level 2
-        assert_eq!(compute_level_for_xp(300), 2);
-        assert_eq!(compute_level_for_xp(599), 2);
-        // 100 * (2+1) * (2+2) / 2 = 600 -> level 3
-        assert_eq!(compute_level_for_xp(600), 3);
-        // 100 * (3+1) * (3+2) / 2 = 1000 -> level 4
-        assert_eq!(compute_level_for_xp(1000), 4);
+        assert_eq!(compute_level_for_xp(99), 1);
+        assert_eq!(compute_level_for_xp(100), 2);
+        assert_eq!(compute_level_for_xp(239), 2);
+        assert_eq!(compute_level_for_xp(240), 3);
+        assert_eq!(compute_level_for_xp(710), 5);
+        assert_eq!(compute_level_for_xp(4_915), 10);
     }
 
     #[test]

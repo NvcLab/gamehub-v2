@@ -196,7 +196,7 @@ describe('ProfilePage (/profile)', () => {
     await waitFor(() => {
       expect(screen.getByTestId('profile-role-badge')).toHaveTextContent('Moderator');
       expect(screen.getByTestId('profile-eternal-xp-card')).toHaveTextContent('Lv. 3');
-      expect(screen.getByTestId('profile-eternal-xp-card')).toHaveTextContent('350 / 1000 XP');
+      expect(screen.getByTestId('profile-eternal-xp-card')).toHaveTextContent('350 / 436 XP');
       expect(screen.getByTestId('profile-streak-days')).toHaveTextContent('5');
       expect(screen.getByTestId('profile-streak-freezes')).toHaveTextContent('2');
     });

@@ -2534,6 +2534,7 @@
           "profile_json",
           "leaderboard_banned",
           "unread_notifications",
+          "total_playtime_sec",
           "unlocks"
         ],
         "properties": {
@@ -2575,6 +2576,10 @@
           "streak_freezes_left": {
             "type": "integer",
             "format": "int32"
+          },
+          "total_playtime_sec": {
+            "type": "integer",
+            "format": "int64"
           },
           "unlocks": {
             "type": "array",

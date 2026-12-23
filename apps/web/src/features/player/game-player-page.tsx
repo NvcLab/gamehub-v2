@@ -253,6 +253,11 @@ export function GamePlayerPage({
 
     return () => {
       window.clearInterval(interval);
+      if (activeSeconds >= 5) {
+        const delta = Math.min(60, activeSeconds);
+        activeSeconds = 0;
+        void recordGamePlaytime(slug, delta);
+      }
     };
   }, [accessToken, authMode, isPaused, moduleState, slug]);
 

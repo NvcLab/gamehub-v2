@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Award, Check, Plus, RefreshCw, Save, Sparkles, X } from 'lucide-react';
+import { Award, Check, Minus, Plus, RefreshCw, Save, Sparkles, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -28,7 +28,9 @@ export function AdminLevelsTab({ isAdmin }: { readonly isAdmin: boolean }) {
   });
 
   const [levels, setLevels] = useState<LevelTierConfig[]>([]);
-  const [formulaBaseStep, setFormulaBaseStep] = useState('100');
+  const [formulaLevelCount, setFormulaLevelCount] = useState('50');
+  const [formulaScaleXp, setFormulaScaleXp] = useState('250');
+  const [formulaGrowthBase, setFormulaGrowthBase] = useState('1.4');
   const [addingForLevel, setAddingForLevel] = useState<number | null>(null);
   const [rewardKind, setRewardKind] = useState<RewardKind>('frame');
   const [rewardItemId, setRewardItemId] = useState('');
@@ -49,6 +51,7 @@ export function AdminLevelsTab({ isAdmin }: { readonly isAdmin: boolean }) {
           rewards: tier.rewards.map((r) => ({ ...r })),
         })),
       );
+      setFormulaLevelCount(String(progressionQuery.data.levels.length));
     }
   }, [progressionQuery.data]);
 
@@ -97,25 +100,54 @@ export function AdminLevelsTab({ isAdmin }: { readonly isAdmin: boolean }) {
     );
   };
 
-  const handleAddLevel = () => {
+  const computeLogCurveXp = (level: number, scale: number, growth: number): number => {
+    if (level <= 1) return 0;
+    return Math.round(scale * (growth ** (level - 1) - 1));
+  };
+
+  const handleAddLevels = (count: number) => {
     setLevels((prev) => {
-      const last = prev[prev.length - 1];
-      const nextLevel = last ? last.level + 1 : 1;
-      const step = Math.max(10, Number.parseInt(formulaBaseStep, 10) || 100);
-      const prevXp = last ? last.xp_required : 0;
-      const nextXp = nextLevel === 1 ? 0 : prevXp + step * (nextLevel - 1);
-      return [...prev, { level: nextLevel, xp_required: nextXp, rewards: [] }];
+      const scale = Math.max(10, Number.parseFloat(formulaScaleXp) || 250);
+      const growth = Math.min(3.0, Math.max(1.05, Number.parseFloat(formulaGrowthBase) || 1.4));
+      const next = [...prev];
+      for (let i = 0; i < count && next.length < 200; i += 1) {
+        const last = next[next.length - 1];
+        const nextLevel = last ? last.level + 1 : 1;
+        const prevXp = last ? last.xp_required : 0;
+        const formulaXp = computeLogCurveXp(nextLevel, scale, growth);
+        const nextXp = nextLevel === 1 ? 0 : Math.max(prevXp + 100, formulaXp);
+        next.push({ level: nextLevel, xp_required: nextXp, rewards: [] });
+      }
+      setFormulaLevelCount(String(next.length));
+      return next;
+    });
+  };
+
+  const handleRemoveLastLevel = () => {
+    setLevels((prev) => {
+      if (prev.length <= 1) return prev;
+      const next = prev.slice(0, -1);
+      setFormulaLevelCount(String(next.length));
+      return next;
     });
   };
 
   const handleAutoFillFormula = () => {
-    const step = Math.max(10, Number.parseInt(formulaBaseStep, 10) || 100);
-    setLevels((prev) =>
-      prev.map((tier) => ({
-        ...tier,
-        xp_required: tier.level <= 1 ? 0 : Math.round((step * (tier.level - 1) * tier.level) / 2),
-      })),
-    );
+    const targetCount = Math.min(200, Math.max(1, Number.parseInt(formulaLevelCount, 10) || 50));
+    const scale = Math.max(10, Number.parseFloat(formulaScaleXp) || 250);
+    const growth = Math.min(3.0, Math.max(1.05, Number.parseFloat(formulaGrowthBase) || 1.4));
+    setLevels((prev) => {
+      const rewardsByLevel = new Map(prev.map((tier) => [tier.level, tier.rewards]));
+      const rebuilt: LevelTierConfig[] = [];
+      for (let lvl = 1; lvl <= targetCount; lvl += 1) {
+        rebuilt.push({
+          level: lvl,
+          xp_required: computeLogCurveXp(lvl, scale, growth),
+          rewards: rewardsByLevel.get(lvl) ?? [],
+        });
+      }
+      return rebuilt;
+    });
   };
 
   const handleAddReward = (level: number) => {
@@ -163,24 +195,69 @@ export function AdminLevelsTab({ isAdmin }: { readonly isAdmin: boolean }) {
             <CardDescription>{t('admin.levels.description')}</CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-lg border border-border bg-canvas/60 px-2 py-1">
-              <span className="text-xs text-muted-foreground">{t('admin.levels.baseStep')}</span>
+            <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-canvas/60 px-2 py-1">
+              <span className="text-xs text-muted-foreground">{t('admin.levels.count')}</span>
+              <Input
+                type="number"
+                min={1}
+                max={200}
+                value={formulaLevelCount}
+                onChange={(e) => setFormulaLevelCount(e.target.value)}
+                className="h-7 w-16 text-xs font-mono"
+              />
+              <span className="text-xs text-muted-foreground">{t('admin.levels.scaleXp')}</span>
               <Input
                 type="number"
                 min={10}
-                max={10000}
-                value={formulaBaseStep}
-                onChange={(e) => setFormulaBaseStep(e.target.value)}
+                max={100000}
+                value={formulaScaleXp}
+                onChange={(e) => setFormulaScaleXp(e.target.value)}
                 className="h-7 w-20 text-xs font-mono"
+              />
+              <span className="text-xs text-muted-foreground">
+                {t('admin.levels.growthFactor')}
+              </span>
+              <Input
+                type="number"
+                min={1.05}
+                max={3.0}
+                step={0.05}
+                value={formulaGrowthBase}
+                onChange={(e) => setFormulaGrowthBase(e.target.value)}
+                className="h-7 w-16 text-xs font-mono"
               />
               <Button size="sm" variant="outline" onClick={handleAutoFillFormula}>
                 <Sparkles className="size-3.5" aria-hidden="true" />
                 <span>{t('admin.levels.autofill')}</span>
               </Button>
             </div>
-            <Button size="sm" variant="outline" onClick={handleAddLevel}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handleAddLevels(1)}
+              disabled={levels.length >= 200}
+            >
               <Plus className="size-3.5" aria-hidden="true" />
               <span>{t('admin.levels.addLevel')}</span>
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handleAddLevels(10)}
+              disabled={levels.length >= 200}
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+              <span>{t('admin.levels.addTenLevels')}</span>
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={handleRemoveLastLevel}
+              disabled={levels.length <= 1}
+              aria-label={t('admin.levels.removeLastLevel')}
+              title={t('admin.levels.removeLastLevel')}
+            >
+              <Minus className="size-3.5" aria-hidden="true" />
             </Button>
             <Button
               size="sm"

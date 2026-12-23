@@ -131,6 +131,31 @@ export async function fetchMatchmakingStatus(
   return (await res.json()) as MatchmakingStatusResponseDto;
 }
 
+export interface QueueBucketCountDto {
+  readonly game_slug: string;
+  readonly mode_id: string;
+  readonly count: number;
+}
+
+export interface MatchmakingQueueCountsDto {
+  readonly total: number;
+  readonly queues: ReadonlyArray<QueueBucketCountDto>;
+}
+
+export async function fetchMatchmakingQueueCounts(): Promise<MatchmakingQueueCountsDto> {
+  try {
+    const res = await fetch('/api/v1/matchmaking/queue-counts', {
+      headers: authHeaders(),
+    });
+    if (!res.ok) {
+      return { total: 0, queues: [] };
+    }
+    return (await res.json()) as MatchmakingQueueCountsDto;
+  } catch {
+    return { total: 0, queues: [] };
+  }
+}
+
 export async function fetchWsTicket(): Promise<string | null> {
   const token = useAuthStore.getState().accessToken;
   if (!token) return null;

@@ -42,6 +42,10 @@ pub fn router() -> Router<AppState> {
             get(handlers::matchmaking_status),
         )
         .route(
+            "/api/v1/matchmaking/queue-counts",
+            get(handlers::matchmaking_queue_counts),
+        )
+        .route(
             "/api/v1/matchmaking/leave",
             delete(handlers::leave_matchmaking),
         )

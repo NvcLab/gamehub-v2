@@ -3,8 +3,10 @@ import { Link, useSearch } from '@tanstack/react-router';
 import {
   ArrowDown,
   ArrowUp,
+  Crown,
   Film,
   LogIn,
+  Medal,
   Monitor,
   Play,
   RotateCcw,
@@ -106,6 +108,36 @@ function formatLeaderboardValue(
     return formatDurationMs(entry.score);
   }
   return entry.score.toLocaleString();
+}
+
+function getPlayerInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'GH';
+  if (parts.length === 1) return (parts[0] ?? 'GH').slice(0, 2).toUpperCase();
+  return `${parts[0]?.[0] ?? ''}${parts[1]?.[0] ?? ''}`.toUpperCase();
+}
+
+function rankBadgeStyle(rank: number): string {
+  if (rank === 1) {
+    return 'border-amber-400/50 bg-amber-400/15 text-amber-400';
+  }
+  if (rank === 2) {
+    return 'border-slate-300/45 bg-slate-300/15 text-slate-300';
+  }
+  if (rank === 3) {
+    return 'border-orange-400/45 bg-orange-400/15 text-orange-400';
+  }
+  return 'border-transparent bg-transparent text-muted-foreground';
+}
+
+function podiumCardStyle(rank: number): string {
+  if (rank === 1) {
+    return 'border-amber-400/45 bg-gradient-to-b from-amber-500/12 via-surface to-surface sm:order-2 sm:-mt-2 shadow-md shadow-amber-500/5';
+  }
+  if (rank === 2) {
+    return 'border-slate-300/35 bg-gradient-to-b from-slate-400/10 via-surface to-surface sm:order-1';
+  }
+  return 'border-orange-400/35 bg-gradient-to-b from-orange-500/10 via-surface to-surface sm:order-3';
 }
 
 export interface LeaderboardsPageProps {
@@ -428,110 +460,230 @@ export function LeaderboardsPage({ initialGameSlug, initialModeId }: Leaderboard
               </p>
             </div>
           ) : (
-            <div className="w-full overflow-x-auto">
-              <table className="w-full border-collapse text-left text-sm" data-testid="lb-table">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="py-2.5 pr-3 font-medium">{t('leaderboards.column.rank')}</th>
-                    <th className="py-2.5 px-3 font-medium">{t('leaderboards.column.player')}</th>
-                    <th className="hidden sm:table-cell py-2.5 px-3 font-medium">
-                      {t('leaderboards.column.device')}
-                    </th>
-                    <th
-                      data-testid="lb-score-column-header"
-                      className="py-2.5 pl-3 text-right font-medium"
-                    >
-                      {scoreColumnHeader}
-                    </th>
-                    <th className="py-2.5 pl-3 text-right font-medium">
-                      {t('leaderboards.column.replay')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/70">
-                  {data.entries.map((entry) => {
+            <div className="space-y-5">
+              {/* Top-3 Podium for global scope */}
+              {scope === 'all' && data.entries.length >= 2 ? (
+                <div
+                  data-testid="lb-podium"
+                  className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:items-end pt-1"
+                >
+                  {data.entries.slice(0, 3).map((entry) => {
                     const formattedValue = formatLeaderboardValue(entry, activeMode);
                     return (
-                      <tr
-                        key={`${entry.rank}-${entry.user_id}`}
-                        data-testid={`lb-row-${entry.rank}`}
+                      <div
+                        key={`podium-${entry.rank}-${entry.user_id}`}
                         className={cn(
-                          'transition-colors hover:bg-elevated/50',
-                          entry.is_current_user && 'bg-primary/10',
+                          'relative flex flex-col items-center gap-2 rounded-2xl border p-4 text-center transition-colors',
+                          podiumCardStyle(entry.rank),
+                          entry.is_current_user && 'ring-1 ring-primary/60',
                         )}
                       >
-                        <td className="py-3 pr-3 font-mono text-xs font-medium tabular-nums text-muted-foreground">
-                          #{entry.rank}
-                        </td>
-                        <td className="py-3 px-3">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="truncate font-medium text-foreground">
-                              {entry.display_name}
-                            </span>
-                            <span className="hidden md:inline truncate font-mono text-xs text-muted-foreground">
-                              @{entry.username}
-                            </span>
-                            {entry.is_current_user ? (
-                              <Badge variant="default" className="text-[10px]">
-                                {t('leaderboards.youBadge')}
-                              </Badge>
-                            ) : null}
-                          </div>
-                        </td>
-                        <td className="hidden sm:table-cell py-3 px-3 text-xs text-muted-foreground">
-                          {entry.device === 'mobile' ? (
-                            <span className="inline-flex items-center gap-1">
-                              <Smartphone className="size-3.5" aria-hidden="true" />
-                              <span>{t('leaderboards.device.mobile')}</span>
-                            </span>
-                          ) : entry.device === 'desktop' ? (
-                            <span className="inline-flex items-center gap-1">
-                              <Monitor className="size-3.5" aria-hidden="true" />
-                              <span>{t('leaderboards.device.desktop')}</span>
-                            </span>
+                        <div className="flex items-center gap-1.5">
+                          {entry.rank === 1 ? (
+                            <Crown className="size-4 text-amber-400" aria-hidden="true" />
                           ) : (
-                            <span>—</span>
+                            <Medal
+                              className={cn(
+                                'size-4',
+                                entry.rank === 2 ? 'text-slate-300' : 'text-orange-400',
+                              )}
+                              aria-hidden="true"
+                            />
                           )}
-                        </td>
-                        <td className="py-3 pl-3 text-right font-mono font-semibold text-foreground tabular-nums">
+                          <span className="font-mono text-xs font-bold tabular-nums text-muted-foreground">
+                            #{entry.rank}
+                          </span>
+                        </div>
+
+                        <div className="flex size-11 items-center justify-center overflow-hidden rounded-full border border-border bg-elevated text-xs font-bold text-foreground">
+                          {entry.avatar_url ? (
+                            <img
+                              src={entry.avatar_url}
+                              alt={entry.display_name}
+                              className="size-full object-cover"
+                            />
+                          ) : (
+                            getPlayerInitials(entry.display_name)
+                          )}
+                        </div>
+
+                        <div className="min-w-0 max-w-full">
+                          <Link
+                            to="/u/$username"
+                            params={{ username: entry.username }}
+                            className="block truncate text-sm font-semibold text-foreground hover:text-primary transition-colors"
+                          >
+                            {entry.display_name}
+                          </Link>
+                          <p className="truncate font-mono text-[11px] text-muted-foreground">
+                            @{entry.username}
+                          </p>
+                        </div>
+
+                        <div className="font-mono text-lg font-bold tracking-tight text-foreground tabular-nums">
                           {formattedValue}
-                        </td>
-                        <td className="py-3 pl-3 text-right">
-                          {entry.run_id && activeGame && activeMode ? (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              data-testid={`lb-watch-replay-${entry.rank}`}
-                              aria-label={t('leaderboards.watchReplayAria', {
-                                player: entry.display_name,
-                              })}
-                              onClick={() =>
-                                setActiveReplay({
-                                  runId: entry.run_id as string,
-                                  gameSlug: activeGame.slug,
-                                  modeId: activeMode.id,
-                                  playerName: entry.display_name,
-                                  username: entry.username,
-                                  scoreLabel: formattedValue,
-                                })
-                              }
-                              className="h-7 gap-1.5 px-2.5 text-xs"
-                            >
-                              <Film className="size-3.5" aria-hidden="true" />
-                              <span className="hidden sm:inline">
-                                {t('leaderboards.watchReplay')}
-                              </span>
-                            </Button>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">—</span>
-                          )}
-                        </td>
-                      </tr>
+                        </div>
+
+                        <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                          {entry.device === 'mobile' ? (
+                            <Smartphone className="size-3.5" aria-hidden="true" />
+                          ) : entry.device === 'desktop' ? (
+                            <Monitor className="size-3.5" aria-hidden="true" />
+                          ) : null}
+                          {entry.is_current_user ? (
+                            <Badge variant="default" className="text-[10px]">
+                              {t('leaderboards.youBadge')}
+                            </Badge>
+                          ) : null}
+                        </div>
+                      </div>
                     );
                   })}
-                </tbody>
-              </table>
+                </div>
+              ) : null}
+
+              {/* Structured Leaderboard Table */}
+              <div className="w-full overflow-x-auto rounded-xl border border-border bg-canvas/40">
+                <table
+                  className="w-full table-fixed border-collapse text-left text-sm"
+                  data-testid="lb-table"
+                >
+                  <thead>
+                    <tr className="border-b border-border bg-surface/80 text-[11px] uppercase tracking-wider text-muted-foreground">
+                      <th className="w-14 sm:w-16 py-2.5 pl-3 pr-2 font-semibold">
+                        {t('leaderboards.column.rank')}
+                      </th>
+                      <th className="py-2.5 px-2 sm:px-3 font-semibold">
+                        {t('leaderboards.column.player')}
+                      </th>
+                      <th className="hidden sm:table-cell w-28 py-2.5 px-3 font-semibold">
+                        {t('leaderboards.column.device')}
+                      </th>
+                      <th
+                        data-testid="lb-score-column-header"
+                        className="w-24 sm:w-32 py-2.5 px-2 sm:px-3 text-right font-semibold"
+                      >
+                        {scoreColumnHeader}
+                      </th>
+                      <th className="w-14 sm:w-28 py-2.5 pl-2 pr-3 text-right font-semibold">
+                        {t('leaderboards.column.replay')}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/60">
+                    {data.entries.map((entry) => {
+                      const formattedValue = formatLeaderboardValue(entry, activeMode);
+                      const isTop3 = entry.rank >= 1 && entry.rank <= 3;
+                      return (
+                        <tr
+                          key={`${entry.rank}-${entry.user_id}`}
+                          data-testid={`lb-row-${entry.rank}`}
+                          className={cn(
+                            'transition-colors hover:bg-elevated/50',
+                            entry.is_current_user &&
+                              'bg-primary/10 shadow-[inset_3px_0_0_var(--color-primary)]',
+                          )}
+                        >
+                          <td className="py-2.5 pl-3 pr-2">
+                            <span
+                              className={cn(
+                                'inline-flex h-6 min-w-8 items-center justify-center rounded-md border px-1.5 font-mono text-xs font-semibold tabular-nums',
+                                rankBadgeStyle(entry.rank),
+                                !isTop3 && 'justify-start px-0',
+                              )}
+                            >
+                              #{entry.rank}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-2 sm:px-3">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-elevated text-[11px] font-bold text-foreground">
+                                {entry.avatar_url ? (
+                                  <img
+                                    src={entry.avatar_url}
+                                    alt={entry.display_name}
+                                    className="size-full object-cover"
+                                  />
+                                ) : (
+                                  getPlayerInitials(entry.display_name)
+                                )}
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <Link
+                                    to="/u/$username"
+                                    params={{ username: entry.username }}
+                                    className="truncate font-medium text-foreground hover:text-primary transition-colors"
+                                  >
+                                    {entry.display_name}
+                                  </Link>
+                                  {entry.is_current_user ? (
+                                    <Badge variant="default" className="shrink-0 text-[10px]">
+                                      {t('leaderboards.youBadge')}
+                                    </Badge>
+                                  ) : null}
+                                </div>
+                                <span className="hidden md:block truncate font-mono text-[11px] text-muted-foreground">
+                                  @{entry.username}
+                                </span>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="hidden sm:table-cell py-2.5 px-3 text-xs text-muted-foreground">
+                            {entry.device === 'mobile' ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-surface px-2 py-0.5 text-[11px]">
+                                <Smartphone className="size-3" aria-hidden="true" />
+                                <span>{t('leaderboards.device.mobile')}</span>
+                              </span>
+                            ) : entry.device === 'desktop' ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-surface px-2 py-0.5 text-[11px]">
+                                <Monitor className="size-3" aria-hidden="true" />
+                                <span>{t('leaderboards.device.desktop')}</span>
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground/50">—</span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-2 sm:px-3 text-right font-mono text-sm font-bold text-foreground tabular-nums">
+                            {formattedValue}
+                          </td>
+                          <td className="py-2.5 pl-2 pr-3 text-right">
+                            {entry.run_id && activeGame && activeMode ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                data-testid={`lb-watch-replay-${entry.rank}`}
+                                aria-label={t('leaderboards.watchReplayAria', {
+                                  player: entry.display_name,
+                                })}
+                                onClick={() =>
+                                  setActiveReplay({
+                                    runId: entry.run_id as string,
+                                    gameSlug: activeGame.slug,
+                                    modeId: activeMode.id,
+                                    playerName: entry.display_name,
+                                    username: entry.username,
+                                    scoreLabel: formattedValue,
+                                  })
+                                }
+                                className="h-7 gap-1.5 px-2 sm:px-2.5 text-xs"
+                              >
+                                <Film className="size-3.5" aria-hidden="true" />
+                                <span className="hidden sm:inline">
+                                  {t('leaderboards.watchReplay')}
+                                </span>
+                              </Button>
+                            ) : (
+                              <span className="text-xs text-muted-foreground/40">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </CardContent>

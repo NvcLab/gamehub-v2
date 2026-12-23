@@ -19,7 +19,7 @@ use crate::modules::progression::xp::xp_for_level;
 use crate::modules::pvp::engine::MatchmakingQueueEntry;
 
 const LEVEL_PROGRESSION_KEY: &str = "level_progression";
-const DEFAULT_LEVEL_COUNT: i32 = 20;
+const DEFAULT_LEVEL_COUNT: i32 = 50;
 const MAX_LEVEL_TIERS: usize = 200;
 const MAX_REWARDS_PER_LEVEL: usize = 10;
 const MAX_ITEM_ID_CHARS: usize = 64;
@@ -64,10 +64,10 @@ pub struct SyncLevelProgressionResponse {
     pub granted_unlocks: u64,
 }
 
-/// Builds the default 20-level quadratic progression curve with milestone rewards at 5, 10, 15.
+/// Builds the default 50-level logarithmic progression curve with milestone rewards at 5, 10, 15.
 #[must_use]
 pub fn default_level_progression() -> LevelProgressionConfig {
-    let mut levels = Vec::with_capacity(usize::try_from(DEFAULT_LEVEL_COUNT).unwrap_or(20));
+    let mut levels = Vec::with_capacity(usize::try_from(DEFAULT_LEVEL_COUNT).unwrap_or(50));
     for lvl in 1..=DEFAULT_LEVEL_COUNT {
         let mut rewards = Vec::new();
         match lvl {
@@ -1042,9 +1042,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn default_level_progression_has_20_tiers_and_milestone_rewards() {
+    fn default_level_progression_has_50_tiers_and_milestone_rewards() {
         let cfg = default_level_progression();
-        assert_eq!(cfg.levels.len(), 20);
+        assert_eq!(cfg.levels.len(), 50);
         assert_eq!(cfg.levels[0].level, 1);
         assert_eq!(cfg.levels[0].xp_required, 0);
         assert_eq!(cfg.levels[4].level, 5);
@@ -1104,6 +1104,7 @@ mod tests {
         assert_eq!(compute_level_from_table(0, &cfg), 1);
         assert_eq!(compute_level_from_table(99, &cfg), 1);
         assert_eq!(compute_level_from_table(100, &cfg), 2);
-        assert_eq!(compute_level_from_table(1000, &cfg), 5);
+        assert_eq!(compute_level_from_table(710, &cfg), 5);
+        assert_eq!(compute_level_from_table(4_915, &cfg), 10);
     }
 }

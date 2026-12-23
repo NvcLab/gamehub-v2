@@ -161,6 +161,41 @@ pub async fn leave_matchmaking(
     Json(json!({ "ok": true }))
 }
 
+#[derive(Debug, serde::Serialize)]
+pub struct QueueBucketCount {
+    pub game_slug: String,
+    pub mode_id: String,
+    pub count: usize,
+}
+
+#[derive(Debug, serde::Serialize)]
+pub struct MatchmakingQueueCountsResponse {
+    pub total: usize,
+    pub queues: Vec<QueueBucketCount>,
+}
+
+/// `GET /api/v1/matchmaking/queue-counts` — public count of players currently waiting in Quick Match.
+pub async fn matchmaking_queue_counts(
+    State(state): State<AppState>,
+) -> Json<MatchmakingQueueCountsResponse> {
+    let entries = state.pvp.rooms.list_matchmaking_queue().await;
+    let total = entries.len();
+    let mut counts: std::collections::BTreeMap<(String, String), usize> =
+        std::collections::BTreeMap::new();
+    for entry in entries {
+        *counts.entry((entry.game_slug, entry.mode_id)).or_insert(0) += 1;
+    }
+    let queues = counts
+        .into_iter()
+        .map(|((game_slug, mode_id), count)| QueueBucketCount {
+            game_slug,
+            mode_id,
+            count,
+        })
+        .collect();
+    Json(MatchmakingQueueCountsResponse { total, queues })
+}
+
 #[derive(Debug, Deserialize)]
 pub struct LeaveMatchmakingQuery {
     pub guest_session_id: Option<String>,

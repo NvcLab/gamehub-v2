@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useI18n } from '@/stores/locale-store';
 import {
   createPvpRoom,
+  fetchMatchmakingQueueCounts,
   fetchMatchmakingStatus,
   fetchPublicRooms,
   getOrCreateGuestMatchmakingId,
@@ -74,6 +75,18 @@ export function LobbyPage() {
     queryFn: () => fetchPublicRooms(),
     refetchInterval: 5000,
   });
+
+  const queueCountsQuery = useQuery({
+    queryKey: ['pvp-matchmaking-queue-counts'],
+    queryFn: () => fetchMatchmakingQueueCounts(),
+    refetchInterval: 5000,
+  });
+
+  const inSelectedModeQueue =
+    queueCountsQuery.data?.queues.find(
+      (q) => q.game_slug === 'tic-tac-toe' && q.mode_id === selectedMode,
+    )?.count ?? 0;
+  const totalInQueue = queueCountsQuery.data?.total ?? 0;
 
   const handleCreateRoom = async () => {
     setErrorMsg(null);
@@ -208,34 +221,62 @@ export function LobbyPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 pt-2">
-            <button
-              type="button"
-              disabled={creating}
-              onClick={() => void handleCreateRoom()}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-500 disabled:opacity-60"
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              {isRu ? 'Создать комнату' : 'Create room'}
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleQuickMatch()}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors ${
-                searching
-                  ? 'border-amber-500/60 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                  : 'border-border/70 bg-background text-foreground hover:bg-muted'
-              }`}
-            >
-              <Zap className="size-4" aria-hidden="true" />
-              {searching
-                ? isRu
-                  ? 'Поиск...'
-                  : 'Searching...'
-                : isRu
-                  ? 'Быстрый матч'
-                  : 'Quick Match'}
-            </button>
+          <div className="space-y-2.5 pt-2">
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={creating}
+                onClick={() => void handleCreateRoom()}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 text-xs font-semibold text-white whitespace-nowrap transition-colors hover:bg-indigo-500 disabled:opacity-60 sm:px-4 sm:text-sm"
+              >
+                <Plus className="size-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">{isRu ? 'Создать комнату' : 'Create room'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleQuickMatch()}
+                className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold whitespace-nowrap transition-colors sm:px-4 sm:text-sm ${
+                  searching
+                    ? 'border-amber-500/60 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                    : 'border-border/70 bg-background text-foreground hover:bg-muted'
+                }`}
+              >
+                <Zap className="size-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  {searching
+                    ? isRu
+                      ? 'Поиск...'
+                      : 'Searching...'
+                    : isRu
+                      ? 'Быстрый матч'
+                      : 'Quick Match'}
+                </span>
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-background/60 px-3 py-2 text-xs text-muted-foreground">
+              <span>
+                {isRu
+                  ? 'Быстрый матч автоматически подбирает случайного соперника онлайн без кода.'
+                  : 'Quick Match pairs you with a random online opponent automatically.'}
+              </span>
+              <span
+                data-testid="quick-match-queue-count"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border/70 bg-card px-2.5 py-0.5 font-mono text-[11px] font-semibold text-foreground"
+              >
+                <span
+                  className={`size-2 rounded-full ${
+                    inSelectedModeQueue > 0
+                      ? 'bg-emerald-500 animate-pulse'
+                      : 'bg-muted-foreground/40'
+                  }`}
+                  aria-hidden="true"
+                />
+                {isRu
+                  ? `В поиске: ${inSelectedModeQueue}${totalInQueue > inSelectedModeQueue ? ` (всего ${totalInQueue})` : ''}`
+                  : `In queue: ${inSelectedModeQueue}${totalInQueue > inSelectedModeQueue ? ` (${totalInQueue} total)` : ''}`}
+              </span>
+            </div>
           </div>
         </div>
 
