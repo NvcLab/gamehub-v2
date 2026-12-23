@@ -1,3 +1,4 @@
+import { fetchWithAuthRetry } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth-store';
 
 export interface RoomSummaryDto {
@@ -32,15 +33,21 @@ const GUEST_MM_STORAGE_KEY = 'gamehub.mm.guest_session_id';
 
 export function getOrCreateGuestMatchmakingId(): string {
   if (typeof window === 'undefined') return 'guest-ssr';
-  const existing = window.sessionStorage.getItem(GUEST_MM_STORAGE_KEY);
-  if (existing && existing.trim().length > 0) return existing;
-  const generated =
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? `g-${crypto.randomUUID()}`
-      : `g-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-  window.sessionStorage.setItem(GUEST_MM_STORAGE_KEY, generated);
-  return generated;
+  try {
+    const existing = window.sessionStorage.getItem(GUEST_MM_STORAGE_KEY);
+    if (existing && existing.trim().length > 0) return existing;
+    const generated =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? `g-${crypto.randomUUID()}`
+        : `g-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    window.sessionStorage.setItem(GUEST_MM_STORAGE_KEY, generated);
+    return generated;
+  } catch {
+    return `g-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  }
 }
+
+const getAccessToken = () => useAuthStore.getState().accessToken;
 
 function authHeaders(): HeadersInit {
   const token = useAuthStore.getState().accessToken;
@@ -57,9 +64,13 @@ export async function fetchPublicRooms(gameSlug?: string): Promise<RoomSummaryDt
   const params = new URLSearchParams();
   if (gameSlug) params.set('game_slug', gameSlug);
   const qs = params.toString();
-  const res = await fetch(`/api/v1/rooms${qs ? `?${qs}` : ''}`, {
-    headers: authHeaders(),
-  });
+  const res = await fetchWithAuthRetry(
+    `/api/v1/rooms${qs ? `?${qs}` : ''}`,
+    {
+      headers: authHeaders(),
+    },
+    getAccessToken,
+  );
   if (!res.ok) {
     throw new Error(`Failed to load rooms (${res.status})`);
   }
@@ -73,11 +84,15 @@ export async function createPvpRoom(input: {
   readonly is_public: boolean;
   readonly is_ranked: boolean;
 }): Promise<CreateRoomResponseDto> {
-  const res = await fetch('/api/v1/rooms', {
-    method: 'POST',
-    headers: authHeaders(),
-    body: JSON.stringify(input),
-  });
+  const res = await fetchWithAuthRetry(
+    '/api/v1/rooms',
+    {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(input),
+    },
+    getAccessToken,
+  );
   if (!res.ok) {
     throw new Error(`Failed to create room (${res.status})`);
   }
@@ -85,9 +100,13 @@ export async function createPvpRoom(input: {
 }
 
 export async function fetchRoomByCode(code: string): Promise<RoomSummaryDto> {
-  const res = await fetch(`/api/v1/rooms/${encodeURIComponent(code.trim().toUpperCase())}`, {
-    headers: authHeaders(),
-  });
+  const res = await fetchWithAuthRetry(
+    `/api/v1/rooms/${encodeURIComponent(code.trim().toUpperCase())}`,
+    {
+      headers: authHeaders(),
+    },
+    getAccessToken,
+  );
   if (!res.ok) {
     throw new Error(`Room not found (${res.status})`);
   }
@@ -99,11 +118,15 @@ export async function joinQuickMatch(input: {
   readonly mode_id: string;
   readonly guest_session_id?: string;
 }): Promise<MatchmakingJoinResponseDto> {
-  const res = await fetch('/api/v1/matchmaking/join', {
-    method: 'POST',
-    headers: authHeaders(),
-    body: JSON.stringify(input),
-  });
+  const res = await fetchWithAuthRetry(
+    '/api/v1/matchmaking/join',
+    {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(input),
+    },
+    getAccessToken,
+  );
   if (!res.ok) {
     throw new Error(`Matchmaking error (${res.status})`);
   }
@@ -112,19 +135,27 @@ export async function joinQuickMatch(input: {
 
 export async function leaveQuickMatch(guestSessionId?: string): Promise<void> {
   const qs = guestSessionId ? `?guest_session_id=${encodeURIComponent(guestSessionId)}` : '';
-  await fetch(`/api/v1/matchmaking/leave${qs}`, {
-    method: 'DELETE',
-    headers: authHeaders(),
-  });
+  await fetchWithAuthRetry(
+    `/api/v1/matchmaking/leave${qs}`,
+    {
+      method: 'DELETE',
+      headers: authHeaders(),
+    },
+    getAccessToken,
+  );
 }
 
 export async function fetchMatchmakingStatus(
   guestSessionId?: string,
 ): Promise<MatchmakingStatusResponseDto> {
   const qs = guestSessionId ? `?guest_session_id=${encodeURIComponent(guestSessionId)}` : '';
-  const res = await fetch(`/api/v1/matchmaking/status${qs}`, {
-    headers: authHeaders(),
-  });
+  const res = await fetchWithAuthRetry(
+    `/api/v1/matchmaking/status${qs}`,
+    {
+      headers: authHeaders(),
+    },
+    getAccessToken,
+  );
   if (!res.ok) {
     return { status: 'idle' };
   }
@@ -160,10 +191,14 @@ export async function fetchWsTicket(): Promise<string | null> {
   const token = useAuthStore.getState().accessToken;
   if (!token) return null;
   try {
-    const res = await fetch('/api/v1/ws/ticket', {
-      method: 'POST',
-      headers: authHeaders(),
-    });
+    const res = await fetchWithAuthRetry(
+      '/api/v1/ws/ticket',
+      {
+        method: 'POST',
+        headers: authHeaders(),
+      },
+      getAccessToken,
+    );
     if (!res.ok) return null;
     const data = (await res.json()) as { ticket?: string };
     return data.ticket ?? null;

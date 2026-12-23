@@ -179,11 +179,14 @@ export default function WordleGame({ sdk }: GameComponentProps) {
 
   const hintBudget = useHintBudget(sdk, { free: 1, rewarded: 2, placement: 'wordle_hint' });
   const runIdRef = useRef<string | null>(null);
+  const runGenRef = useRef<number>(0);
   const startedAtRef = useRef<number>(Date.now());
   const submittedRef = useRef(false);
 
   const initRound = useCallback(
     (lang: WordleLang, endless: boolean, nonce: number, keepStreak: boolean) => {
+      runGenRef.current += 1;
+      const gen = runGenRef.current;
       const seed = endless
         ? `endless-${Date.now()}-${nonce}`
         : (sdk.env.challenge?.seed ?? `daily-${dailyMeta.dateKey}`);
@@ -207,12 +210,14 @@ export default function WordleGame({ sdk }: GameComponentProps) {
         void sdk.runs
           .start(endless ? 'endless' : 'daily')
           .then((res) => {
+            if (runGenRef.current !== gen) return;
             runIdRef.current = res.runToken;
             if (!endless && res.seed) {
               setTargetWord(pickSeededWord(lang, res.seed));
             }
           })
           .catch(() => {
+            if (runGenRef.current !== gen) return;
             runIdRef.current = null;
           });
       }
@@ -223,6 +228,12 @@ export default function WordleGame({ sdk }: GameComponentProps) {
   useEffect(() => {
     initRound(wordLang, isEndless, roundNonce, false);
   }, [initRound, isEndless, wordLang, roundNonce]);
+
+  useEffect(() => {
+    return sdk.hud.onRestart(() => {
+      setRoundNonce((n) => n + 1);
+    });
+  }, [sdk.hud]);
 
   useEffect(() => {
     sdk.hud.setScore(score);
@@ -419,6 +430,16 @@ export default function WordleGame({ sdk }: GameComponentProps) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
       if (e.code === 'Escape') {
         setShowRules(false);
         return;

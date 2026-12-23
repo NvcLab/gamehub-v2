@@ -82,7 +82,7 @@ pub async fn get_public_user_profile(
         return Err(AppError::not_found("User not found"));
     }
 
-    let profile = sqlx::query_as::<_, PublicUserProfileDto>(
+    let mut profile = sqlx::query_as::<_, PublicUserProfileDto>(
         "SELECT id, username, display_name, avatar_url, level, xp, daily_streak, created_at, profile_json \
          FROM users \
          WHERE LOWER(username) = LOWER($1) \
@@ -98,6 +98,20 @@ pub async fn get_public_user_profile(
         AppError::internal("Failed to load user profile")
     })?
     .ok_or_else(|| AppError::not_found("User not found"))?;
+
+    let is_public = profile
+        .profile_json
+        .get("privacy")
+        .and_then(|p| p.get("profile_public"))
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    if !is_public {
+        return Err(AppError::not_found("User not found"));
+    }
+
+    if let Some(obj) = profile.profile_json.as_object_mut() {
+        obj.retain(|k, _| k != "privacy" && !k.starts_with("idwick_"));
+    }
 
     Ok(Json(profile))
 }
@@ -569,20 +583,27 @@ pub struct WebPushSubscription {
 /// Validates that a Web Push endpoint uses HTTPS and targets a trusted push service host (SSRF allowlist).
 pub fn validate_push_endpoint(endpoint: &str) -> Result<(), AppError> {
     let trimmed = endpoint.trim();
-    let Some(rest) = trimmed.strip_prefix("https://") else {
+    let parsed = reqwest::Url::parse(trimmed)
+        .map_err(|_| AppError::validation_failed("Invalid Web Push endpoint URL"))?;
+    if parsed.scheme() != "https" {
         return Err(AppError::validation_failed(
             "Web Push endpoint must use HTTPS",
         ));
-    };
-    let host_port = rest.split('/').next().unwrap_or("");
-    let host = host_port
-        .split(':')
-        .next()
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    if host.is_empty() || host.contains('@') {
-        return Err(AppError::validation_failed("Invalid Web Push endpoint URL"));
     }
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err(AppError::validation_failed(
+            "Web Push endpoint must not contain credentials",
+        ));
+    }
+    if parsed.port().is_some_and(|p| p != 443) {
+        return Err(AppError::validation_failed(
+            "Web Push endpoint must use default HTTPS port 443",
+        ));
+    }
+    let Some(raw_host) = parsed.host_str() else {
+        return Err(AppError::validation_failed("Invalid Web Push endpoint URL"));
+    };
+    let host = raw_host.to_ascii_lowercase();
 
     let allowed = ALLOWED_PUSH_HOST_SUFFIXES.iter().any(|suffix| {
         if let Some(dot_suffix) = suffix.strip_prefix('.') {

@@ -354,16 +354,32 @@ export default function SolitaireGame({ sdk }: GameComponentProps) {
     void startNewDeal(sdk.env.daily?.seed ?? sdk.env.challenge?.seed);
   }, [sdk.env.daily?.seed, sdk.env.challenge?.seed, startNewDeal]);
 
-  // Listen for shell restart requests
+  const [paused, setPaused] = useState(false);
+  const pausedAtRef = useRef<number | null>(null);
+
+  // Listen for shell pause & restart requests
   useEffect(() => {
-    return sdk.hud.onRestart(() => {
+    const unsubPause = sdk.hud.onPauseChange((nextPaused) => {
+      setPaused(nextPaused);
+      if (nextPaused) {
+        pausedAtRef.current = Date.now();
+      } else if (pausedAtRef.current !== null) {
+        startedAtRef.current += Date.now() - pausedAtRef.current;
+        pausedAtRef.current = null;
+      }
+    });
+    const unsubRestart = sdk.hud.onRestart(() => {
       void startNewDeal();
     });
+    return () => {
+      unsubPause();
+      unsubRestart();
+    };
   }, [sdk, startNewDeal]);
 
   // Timer tick while playing
   useEffect(() => {
-    if (state.won) return;
+    if (state.won || paused) return;
     const timer = window.setInterval(() => {
       const nextMs = Date.now() - startedAtRef.current;
       setElapsedMs(nextMs);
@@ -372,7 +388,7 @@ export default function SolitaireGame({ sdk }: GameComponentProps) {
     return () => {
       window.clearInterval(timer);
     };
-  }, [state.won, syncHud]);
+  }, [paused, state.won, syncHud]);
 
   // Finalize run on victory
   const handleVictory = useCallback(

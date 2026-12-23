@@ -847,27 +847,32 @@ export function Game({ sdk }: GameComponentProps) {
 
   // Player turn timer countdown (when enabled).
   useEffect(() => {
-    if (phase !== 'battle' || turn !== 'player' || paused || turnTimerSec <= 0) {
+    if (phase !== 'battle' || turn !== 'player' || turnTimerSec <= 0) {
       return;
     }
     setTurnSecondsLeft(turnTimerSec);
-  }, [paused, phase, turn, turnTimerSec]);
+  }, [phase, turn, turnTimerSec]);
+
+  const handlePlayerShootRef = useRef(handlePlayerShoot);
+  handlePlayerShootRef.current = handlePlayerShoot;
+  const playerShotsRef = useRef(playerShots);
+  playerShotsRef.current = playerShots;
 
   useEffect(() => {
     if (phase !== 'battle' || turn !== 'player' || paused || turnTimerSec <= 0) {
       return;
     }
     if (turnSecondsLeft <= 0) {
-      // Auto-fire a random unknown cell on timeout so match continues smoothly.
+      const shots = playerShotsRef.current;
       const candidates: Coord[] = [];
       for (let y = 0; y < BOARD_SIZE; y += 1) {
         for (let x = 0; x < BOARD_SIZE; x += 1) {
-          if (playerShots[y]?.[x] === 'unknown') candidates.push({ x, y });
+          if (shots[y]?.[x] === 'unknown') candidates.push({ x, y });
         }
       }
       const chosen = candidates[Math.floor(Math.random() * candidates.length)];
       if (chosen) {
-        handlePlayerShoot(chosen.x, chosen.y);
+        handlePlayerShootRef.current(chosen.x, chosen.y);
       }
       return;
     }
@@ -875,7 +880,7 @@ export function Game({ sdk }: GameComponentProps) {
       setTurnSecondsLeft((s) => Math.max(0, s - 1));
     }, 1000);
     return () => window.clearTimeout(id);
-  });
+  }, [paused, phase, turn, turnSecondsLeft, turnTimerSec]);
 
   const renderGrid = (kind: 'own' | 'enemy') => {
     const isEnemy = kind === 'enemy';

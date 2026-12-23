@@ -295,7 +295,19 @@ export function RoomPage() {
       case 'durak':
         return <DurakRoomGame {...commonProps} />;
       default: {
-        const gameState = rawState as unknown as TttRoomGameState;
+        const gameState = rawState as unknown as Partial<TttRoomGameState> | null;
+        if (
+          !gameState?.status ||
+          !Array.isArray(gameState.board) ||
+          typeof gameState.size !== 'number'
+        ) {
+          return (
+            <div className="rounded-xl border border-border/70 bg-card/80 p-6 text-center text-sm text-muted-foreground">
+              {isRu ? 'Ожидание состояния игры...' : 'Waiting for game state...'}
+            </div>
+          );
+        }
+        const boardSize = gameState.size;
         const winningSet = new Set<number>(
           gameState.status.kind === 'won' ? gameState.status.line : [],
         );
@@ -304,7 +316,7 @@ export function RoomPage() {
           gameState.status.kind === 'in_progress' &&
           gameState.your_mark !== null &&
           gameState.turn === gameState.your_mark;
-        const isCompact = gameState.size > 3;
+        const isCompact = boardSize > 3;
 
         return (
           <>
@@ -367,8 +379,8 @@ export function RoomPage() {
                 style={{ gridTemplateColumns: `repeat(${gameState.size}, minmax(0, 1fr))` }}
               >
                 {gameState.board.map((cell, idx) => {
-                  const row = Math.floor(idx / gameState.size);
-                  const col = idx % gameState.size;
+                  const row = Math.floor(idx / boardSize);
+                  const col = idx % boardSize;
                   const isWin = winningSet.has(idx);
                   const isLast = gameState.last_move === idx;
                   const disabled = !isMyTurn || cell !== null;

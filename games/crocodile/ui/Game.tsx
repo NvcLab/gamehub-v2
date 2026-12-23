@@ -396,22 +396,18 @@ export default function CrocodileGame({ sdk }: GameComponentProps) {
 
   useEffect(() => {
     if (!timerRunning || paused) return;
-    if (timerLeft <= 0) {
-      setTimerRunning(false);
-      sdk.audio.playCue?.('click');
-      return;
-    }
     const id = window.setInterval(() => {
       setTimerLeft((prev) => {
         if (prev <= 1) {
           setTimerRunning(false);
+          sdk.audio.playCue?.('click');
           return 0;
         }
         return prev - 1;
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [paused, sdk.audio, timerLeft, timerRunning]);
+  }, [paused, sdk.audio, timerRunning]);
 
   const redrawCanvas = useCallback(() => {
     const canvas = canvasRef.current;

@@ -406,7 +406,7 @@ impl RoomManager {
             last_chat_at: HashMap::new(),
             created_at: Utc::now(),
             started_at: None,
-            empty_since: None,
+            empty_since: Some(Instant::now()),
             winner_override: None,
             handler,
             tx,
@@ -813,7 +813,18 @@ impl RoomManager {
         if !expired_codes.is_empty() {
             let mut rooms = self.rooms.write().await;
             for code in expired_codes {
-                rooms.remove(&code);
+                if let Some(room_arc) = rooms.get(&code) {
+                    let guard = room_arc.lock().await;
+                    let still_empty =
+                        guard.seats.iter().all(|s| !s.connected) && guard.spectators.is_empty();
+                    let still_expired = guard
+                        .empty_since
+                        .is_some_and(|since| since.elapsed() >= ROOM_EMPTY_GRACE_PERIOD);
+                    drop(guard);
+                    if still_empty && still_expired {
+                        rooms.remove(&code);
+                    }
+                }
             }
         }
     }

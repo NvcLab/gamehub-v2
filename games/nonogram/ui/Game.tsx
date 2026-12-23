@@ -847,7 +847,7 @@ export default function NonogramGame({ sdk }: GameComponentProps) {
       <div
         role="application"
         aria-label={t('title')}
-        className="flex max-w-full items-center justify-center rounded-2xl border border-border/80 bg-card/90 p-2.5 shadow-md sm:p-4"
+        className="flex max-w-full items-center justify-start overflow-x-auto rounded-2xl border border-border/80 bg-card/90 p-2.5 shadow-md sm:justify-center sm:p-4"
         onMouseLeave={() => setHoverCell(null)}
       >
         <div className="inline-flex flex-col select-none touch-none">
