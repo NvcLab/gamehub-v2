@@ -906,6 +906,7 @@ fn evaluator_supports_declarative_rules_lower_better_tiers_and_custom_rust_hook(
 // ---------------------------------------------------------------------------
 
 #[tokio::test]
+#[allow(clippy::too_many_lines)]
 async fn tiered_achievements_track_progress_and_upgrade_without_duplicate_grants()
 -> Result<(), Box<dyn Error>> {
     let harness = build_harness().await?;

@@ -44,8 +44,105 @@ export interface PlatformSettingsConfig {
   readonly updated_at?: string | null;
 }
 
+export interface LevelRewardConfig {
+  readonly kind: 'frame' | 'badge' | 'title' | 'streak_freeze';
+  readonly item_id?: string | null;
+  readonly amount?: number | null;
+  readonly label: string;
+}
+
+export interface LevelTierConfig {
+  readonly level: number;
+  readonly xp_required: number;
+  readonly rewards: readonly LevelRewardConfig[];
+}
+
+export interface LevelProgressionConfig {
+  readonly levels: readonly LevelTierConfig[];
+}
+
 export interface PlatformPublicConfig extends PlatformSettingsConfig {
   readonly announcements: readonly AdminAnnouncementRow[];
+  readonly level_progression?: LevelProgressionConfig;
+}
+
+export interface SyncLevelProgressionResponse {
+  readonly updated_users: number;
+  readonly granted_unlocks: number;
+}
+
+export interface DailyActivityPoint {
+  readonly date: string;
+  readonly runs: number;
+  readonly unique_players: number;
+  readonly new_users: number;
+}
+
+export interface GameAnalyticsRow {
+  readonly game_slug: string;
+  readonly runs: number;
+  readonly unique_players: number;
+  readonly avg_duration_ms: number;
+}
+
+export interface DeviceAnalyticsRow {
+  readonly device_type: string;
+  readonly runs: number;
+}
+
+export interface RetentionSummary {
+  readonly total_users: number;
+  readonly active_7d: number;
+  readonly streak_3_plus: number;
+  readonly streak_7_plus: number;
+  readonly streak_30_plus: number;
+}
+
+export interface AdminAnalyticsResponse {
+  readonly days: number;
+  readonly daily_activity: readonly DailyActivityPoint[];
+  readonly by_game: readonly GameAnalyticsRow[];
+  readonly by_device: readonly DeviceAnalyticsRow[];
+  readonly retention: RetentionSummary;
+}
+
+export interface AdminLeaderboardRunRow {
+  readonly id: string;
+  readonly user_id: string;
+  readonly username: string;
+  readonly game_slug: string;
+  readonly mode_id: string;
+  readonly score: number;
+  readonly duration_ms: number;
+  readonly device_type: string;
+  readonly created_at: string;
+}
+
+export interface LeaderboardRebuildResponse {
+  readonly keys_warmed: number;
+  readonly all_time_entries: number;
+  readonly weekly_entries: number;
+  readonly daily_entries: number;
+}
+
+export interface AdminDailyChallengeRow {
+  readonly daily_date: string;
+  readonly game_slug: string;
+  readonly mode_id: string;
+  readonly seed: string;
+  readonly completions: number;
+}
+
+export interface AdminDailyScheduleDay {
+  readonly date: string;
+  readonly challenges: readonly AdminDailyChallengeRow[];
+}
+
+export interface MatchmakingQueueEntry {
+  readonly session_key: string;
+  readonly game_slug: string;
+  readonly mode_id: string;
+  readonly waiting_secs: number;
 }
 
 export interface AdminUserRow {
@@ -377,9 +474,91 @@ export function forceCloseAdminRoom(
 }
 
 export function fetchAdminAuditLogs(
+  params?: { readonly action?: string; readonly q?: string; readonly limit?: number },
   signal?: AbortSignal,
 ): Promise<{ readonly logs: readonly AdminAuditLogRow[] }> {
-  return adminFetchJson('/api/v1/admin/audit-logs', { signal });
+  const sp = new URLSearchParams();
+  if (params?.action?.trim()) sp.set('action', params.action.trim());
+  if (params?.q?.trim()) sp.set('q', params.q.trim());
+  if (typeof params?.limit === 'number') sp.set('limit', String(params.limit));
+  const qs = sp.toString();
+  return adminFetchJson(`/api/v1/admin/audit-logs${qs ? `?${qs}` : ''}`, { signal });
+}
+
+export function fetchAdminLevelProgression(signal?: AbortSignal): Promise<LevelProgressionConfig> {
+  return adminFetchJson('/api/v1/admin/level-progression', { signal });
+}
+
+export function putAdminLevelProgression(
+  config: LevelProgressionConfig,
+): Promise<LevelProgressionConfig> {
+  return adminFetchJson('/api/v1/admin/level-progression', {
+    method: 'PUT',
+    body: JSON.stringify(config),
+  });
+}
+
+export function syncAdminLevelProgression(): Promise<SyncLevelProgressionResponse> {
+  return adminFetchJson('/api/v1/admin/level-progression/sync', { method: 'POST' });
+}
+
+export function fetchAdminAnalytics(
+  days = 14,
+  signal?: AbortSignal,
+): Promise<AdminAnalyticsResponse> {
+  return adminFetchJson(`/api/v1/admin/analytics?days=${encodeURIComponent(String(days))}`, {
+    signal,
+  });
+}
+
+export function fetchAdminLeaderboardRuns(
+  params: { readonly game_slug?: string; readonly mode_id?: string; readonly limit?: number },
+  signal?: AbortSignal,
+): Promise<{ readonly runs: readonly AdminLeaderboardRunRow[] }> {
+  const sp = new URLSearchParams();
+  if (params.game_slug?.trim()) sp.set('game_slug', params.game_slug.trim());
+  if (params.mode_id?.trim()) sp.set('mode_id', params.mode_id.trim());
+  if (typeof params.limit === 'number') sp.set('limit', String(params.limit));
+  const qs = sp.toString();
+  return adminFetchJson(`/api/v1/admin/leaderboards/runs${qs ? `?${qs}` : ''}`, { signal });
+}
+
+export function revokeAdminLeaderboardRun(
+  runId: string,
+): Promise<{ readonly revoked: boolean; readonly run_id: string }> {
+  return adminFetchJson(`/api/v1/admin/leaderboards/runs/${encodeURIComponent(runId)}`, {
+    method: 'DELETE',
+  });
+}
+
+export function rebuildAdminLeaderboards(): Promise<LeaderboardRebuildResponse> {
+  return adminFetchJson('/api/v1/admin/leaderboards/rebuild', { method: 'POST' });
+}
+
+export function fetchAdminDailySchedule(
+  signal?: AbortSignal,
+): Promise<{ readonly days: readonly AdminDailyScheduleDay[] }> {
+  return adminFetchJson('/api/v1/admin/daily', { signal });
+}
+
+export function putAdminDailyChallenge(
+  date: string,
+  body: { readonly game_slug: string; readonly mode_id: string; readonly seed?: string },
+): Promise<AdminDailyChallengeRow> {
+  return adminFetchJson(`/api/v1/admin/daily/${encodeURIComponent(date)}`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+}
+
+export function fetchAdminMatchmakingQueue(
+  signal?: AbortSignal,
+): Promise<{ readonly entries: readonly MatchmakingQueueEntry[] }> {
+  return adminFetchJson('/api/v1/admin/matchmaking', { signal });
+}
+
+export function clearAdminMatchmakingQueue(): Promise<{ readonly cleared: number }> {
+  return adminFetchJson('/api/v1/admin/matchmaking', { method: 'DELETE' });
 }
 
 export function fetchAdminPromoCodes(

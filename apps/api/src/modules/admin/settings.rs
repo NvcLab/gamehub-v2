@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use crate::core::auth::{AdminUser, ModeratorUser};
 use crate::core::error::AppError;
 use crate::core::state::AppState;
+use crate::modules::admin::ops::{LevelProgressionConfig, load_level_progression};
 use crate::modules::admin::{AnnouncementRow, write_audit_log};
 use crate::modules::pvp::engine::RoomSummary;
 
@@ -96,6 +97,7 @@ pub struct PlatformPublicConfigResponse {
     pub feature_flags: PlatformFeatureFlags,
     pub limits: PlatformLimits,
     pub announcements: Vec<AnnouncementRow>,
+    pub level_progression: LevelProgressionConfig,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -230,12 +232,15 @@ pub async fn get_public_platform_config(
         AppError::internal("Failed to load platform config")
     })?;
 
+    let level_progression = load_level_progression(&state).await?;
+
     Ok(Json(PlatformPublicConfigResponse {
         maintenance_mode: settings.maintenance_mode,
         maintenance_message: settings.maintenance_message,
         feature_flags: settings.feature_flags,
         limits: settings.limits,
         announcements,
+        level_progression,
     }))
 }
 
