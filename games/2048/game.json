@@ -94,11 +94,11 @@
       },
       "locales": {
         "en": {
-          "title": "2048 reached",
-          "description": "Combine tiles to reach 2048 in a single run."
+          "title": "Hit 2048",
+          "description": "Merge your way to the 2048 tile in one game."
         },
         "ru": {
-          "title": "Плитка 2048",
+          "title": "Заветная 2048",
           "description": "Соберите плитку 2048 за одну партию."
         }
       }
@@ -118,12 +118,12 @@
       },
       "locales": {
         "en": {
-          "title": "High scorer",
-          "description": "Hit target score milestones in a single run."
+          "title": "Big numbers",
+          "description": "Score 4,096, 16,384, or 32,768 points in one game."
         },
         "ru": {
-          "title": "Рекордсмен",
-          "description": "Наберите целевое число очков за одну партию."
+          "title": "Крупный счёт",
+          "description": "Наберите 4 096, 16 384 или 32 768 очков за одну партию."
         }
       }
     },
@@ -140,12 +140,12 @@
       },
       "locales": {
         "en": {
-          "title": "Beyond 2048",
-          "description": "Keep playing past 2048 and build the 4096 tile."
+          "title": "Keep going",
+          "description": "Play past 2048 and build the 4096 tile."
         },
         "ru": {
-          "title": "Дальше 2048",
-          "description": "Продолжите партию после 2048 и соберите плитку 4096."
+          "title": "Это ещё не конец",
+          "description": "Не останавливайтесь на 2048 и доберитесь до плитки 4096."
         }
       }
     }

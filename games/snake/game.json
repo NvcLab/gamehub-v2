@@ -94,12 +94,12 @@
       },
       "locales": {
         "en": {
-          "title": "First Century",
-          "description": "Reach 100 points in a single Snake run."
+          "title": "First hundred",
+          "description": "Score 100 points in a single game of Snake."
         },
         "ru": {
           "title": "Первая сотня",
-          "description": "Наберите 100 очков за один забег в Змейке."
+          "description": "Наберите 100 очков за одну игру в Змейку."
         }
       }
     },
@@ -118,12 +118,12 @@
       },
       "locales": {
         "en": {
-          "title": "Apple Hunter",
-          "description": "Eat target apples in a single run to grow your snake."
+          "title": "Apple harvest",
+          "description": "Eat 15, 40, or 80 apples in one game."
         },
         "ru": {
-          "title": "Охотник за яблоками",
-          "description": "Съешьте целевое число яблок за один забег."
+          "title": "Сбор урожая",
+          "description": "Съешьте 15, 40 или 80 яблок за одну игру."
         }
       }
     },
@@ -141,12 +141,12 @@
       },
       "locales": {
         "en": {
-          "title": "Hyper Reflex",
-          "description": "Score 500+ points in Classic mode with solid walls."
+          "title": "Steady hands",
+          "description": "Score 500 points in Classic mode with solid walls."
         },
         "ru": {
-          "title": "Гиперрефлекс",
-          "description": "Наберите 500+ очков в режиме Классика со стенами."
+          "title": "Стальные нервы",
+          "description": "Наберите 500 очков в Классике, не врезавшись в стену."
         }
       }
     }

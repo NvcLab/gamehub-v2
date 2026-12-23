@@ -112,12 +112,12 @@
       },
       "locales": {
         "en": {
-          "title": "First victory",
-          "description": "Win your first match in Tic-Tac-Toe or Gomoku."
+          "title": "First win",
+          "description": "Beat a player or bot in Tic-Tac-Toe."
         },
         "ru": {
           "title": "Первая победа",
-          "description": "Выиграйте первую партию в крестики-нолики или гомоку."
+          "description": "Обыграйте соперника или бота в крестики-нолики."
         }
       }
     },
@@ -135,11 +135,11 @@
       "locales": {
         "en": {
           "title": "Five in a row",
-          "description": "Win a full 15×15 Gomoku match."
+          "description": "Win a match on the full 15×15 board."
         },
         "ru": {
           "title": "Пять в ряд",
-          "description": "Выиграйте партию в гомоку на поле 15×15."
+          "description": "Выиграйте партию на большом поле 15×15."
         }
       }
     },
@@ -158,12 +158,12 @@
       },
       "locales": {
         "en": {
-          "title": "Unbeaten streak",
-          "description": "Win consecutive matches without a loss."
+          "title": "Winning streak",
+          "description": "Win 3, 10, or 25 matches in a row."
         },
         "ru": {
-          "title": "Серия побед",
-          "description": "Выиграйте несколько партий подряд без поражений."
+          "title": "Без поражений",
+          "description": "Выиграйте 3, 10 или 25 партий подряд."
         }
       }
     }

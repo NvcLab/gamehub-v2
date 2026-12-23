@@ -95,12 +95,12 @@
       },
       "locales": {
         "en": {
-          "title": "First Tetris",
-          "description": "Clear 4 lines at once with a single drop."
+          "title": "Clean Tetris",
+          "description": "Clear 4 lines at once with a single piece."
         },
         "ru": {
-          "title": "Первый тетрис",
-          "description": "Уберите 4 линии за один ход."
+          "title": "Чистый тетрис",
+          "description": "Соберите и уберите сразу 4 линии одной фигурой."
         }
       }
     },
@@ -119,12 +119,12 @@
       },
       "locales": {
         "en": {
-          "title": "Line Clearer",
-          "description": "Clear target line milestones in a single run."
+          "title": "Line by line",
+          "description": "Clear 40, 100, or 200 lines in one game."
         },
         "ru": {
-          "title": "Мастер линий",
-          "description": "Уберите целевое число линий за одну партию."
+          "title": "Линия за линией",
+          "description": "Уберите 40, 100 или 200 линий за одну партию."
         }
       }
     },
@@ -142,12 +142,12 @@
       },
       "locales": {
         "en": {
-          "title": "Sub-60 Sprint",
-          "description": "Complete Sprint 40 in under 60 seconds."
+          "title": "Under a minute",
+          "description": "Clear 40 lines in Sprint in under 60 seconds."
         },
         "ru": {
           "title": "Быстрее минуты",
-          "description": "Завершите Спринт 40 быстрее 60 секунд."
+          "description": "Закройте 40 линий в Спринте меньше чем за 60 секунд."
         }
       }
     }
