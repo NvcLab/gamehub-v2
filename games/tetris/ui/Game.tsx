@@ -607,6 +607,9 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
   const handleBoardPointerDown = useCallback((event: PointerEvent<HTMLDivElement>) => {
     if (phaseRef.current !== 'playing' || pausedRef.current) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if ((event.target as HTMLElement | null)?.closest('button, a, input, [role="button"]')) {
+      return;
+    }
     swipeOriginRef.current = {
       x: event.clientX,
       y: event.clientY,
@@ -696,7 +699,14 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
       data-mode={mode}
       data-phase={phase}
       data-runtime={runtimeKind}
-      className="flex h-full w-full max-w-full flex-col items-center justify-center gap-2 overflow-hidden px-2 py-2 sm:px-3"
+      onPointerDown={handleBoardPointerDown}
+      onPointerMove={handleBoardPointerMove}
+      onPointerUp={handleBoardPointerUp}
+      onPointerCancel={() => {
+        swipeOriginRef.current = null;
+      }}
+      style={{ touchAction: 'none' }}
+      className="flex h-full w-full max-w-full flex-col items-center justify-start pt-2 sm:justify-center gap-2 overflow-hidden px-2 py-2 sm:px-3"
     >
       {/* Mobile compact top mini HOLD / Stats / NEXT strip (maximizes 10x20 well) */}
       {isMobile && (
@@ -817,18 +827,12 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
 
         {/* Central 10x20 HiDPI Playfield */}
         <div
-          onPointerDown={handleBoardPointerDown}
-          onPointerMove={handleBoardPointerMove}
-          onPointerUp={handleBoardPointerUp}
-          onPointerCancel={() => {
-            swipeOriginRef.current = null;
-          }}
           style={{
             width: boardWidth,
             height: boardHeight,
             backgroundColor: isDark ? '#0A0B10' : '#F8FAFC',
           }}
-          className="relative shrink-0 touch-none overflow-hidden rounded-xl border border-border shadow-sm"
+          className="relative shrink-0 overflow-hidden rounded-xl border border-border shadow-sm"
         >
           <HiDpiCanvas
             canvasRef={canvasRef}

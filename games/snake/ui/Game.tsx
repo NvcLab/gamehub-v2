@@ -443,6 +443,9 @@ export default function SnakeGame({ sdk }: GameComponentProps) {
   );
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if ((event.target as HTMLElement | null)?.closest('button, a, input, [role="button"]')) {
+      return;
+    }
     swipeOriginRef.current = {
       x: event.clientX,
       y: event.clientY,
@@ -501,18 +504,18 @@ export default function SnakeGame({ sdk }: GameComponentProps) {
       data-testid="snake-game-root"
       data-snake-mode={mode}
       data-snake-runtime={runtimeKind}
+      onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={() => {
+        swipeOriginRef.current = null;
+      }}
+      style={{ touchAction: 'none' }}
       className="flex h-full w-full max-w-full flex-col items-center justify-start pt-3 sm:justify-center sm:pt-2 gap-2.5 overflow-hidden px-2 py-2 sm:px-3"
     >
       {/* Square responsive HiDPI Canvas arena with touch swipe gestures */}
       <div
         data-testid="snake-board-stage"
-        onPointerDown={handlePointerDown}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={() => {
-          swipeOriginRef.current = null;
-        }}
         style={{
-          touchAction: 'none',
           width: boardDimension,
           height: boardDimension,
           backgroundColor: isDark ? '#0B0D11' : '#F8FAFC',
