@@ -1,3 +1,4 @@
+pub mod ops;
 pub mod promos;
 pub mod settings;
 
@@ -44,6 +45,16 @@ pub struct AdminUsersQuery {
 pub struct AdminLimitQuery {
     #[serde(default)]
     pub limit: Option<i64>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct AdminAuditLogsQuery {
+    #[serde(default)]
+    pub limit: Option<i64>,
+    #[serde(default)]
+    pub action: Option<String>,
+    #[serde(default)]
+    pub q: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
@@ -268,6 +279,7 @@ pub fn router() -> Router<AppState> {
             "/api/v1/admin/rooms/{code}",
             delete(settings::force_close_admin_room),
         )
+        .merge(ops::router())
         .route("/api/v1/admin/audit-logs", get(list_audit_logs))
 }
 
@@ -965,18 +977,39 @@ async fn delete_announcement(
 async fn list_audit_logs(
     State(state): State<AppState>,
     ModeratorUser(_actor): ModeratorUser,
-    Query(query): Query<AdminLimitQuery>,
+    Query(query): Query<AdminAuditLogsQuery>,
 ) -> Result<Json<AuditLogsResponse>, AppError> {
     let limit = clamp_limit(query.limit);
+    let action_pattern = query
+        .action
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| format!("%{s}%"));
+    let search_pattern = query
+        .q
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| format!("%{s}%"));
+
     let logs = sqlx::query_as::<_, AuditLogRow>(
         "SELECT l.id, l.actor_id, u.username AS actor_username,
                 l.action, l.target_type, l.target_id, l.details_json, l.created_at
          FROM audit_logs l
          JOIN users u ON u.id = l.actor_id
+         WHERE ($2::text IS NULL OR l.action ILIKE $2)
+           AND ($3::text IS NULL
+                OR l.action ILIKE $3
+                OR l.target_type ILIKE $3
+                OR l.target_id ILIKE $3
+                OR u.username ILIKE $3)
          ORDER BY l.created_at DESC
          LIMIT $1",
     )
     .bind(limit)
+    .bind(action_pattern)
+    .bind(search_pattern)
     .fetch_all(&state.pg)
     .await
     .map_err(|err| {

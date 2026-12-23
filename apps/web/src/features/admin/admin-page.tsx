@@ -2,7 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
   ArrowLeft,
+  Award,
   Ban,
+  BarChart3,
   Bell,
   CheckCircle2,
   ChevronDown,
@@ -24,6 +26,7 @@ import {
   Sparkles,
   Trash2,
   Users,
+  Wrench,
   XCircle,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -37,6 +40,7 @@ import { type ReplayTarget, ReplayViewerModal } from '@/features/replays/replay-
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
 import { useI18n } from '@/stores/locale-store';
+import { AdminAnalyticsTab } from './admin-analytics-tab';
 import {
   type AdminUserRow,
   createAdminAnnouncement,
@@ -55,6 +59,8 @@ import {
   reviewFlaggedRun,
   sendAdminNotification,
 } from './admin-api';
+import { AdminLevelsTab } from './admin-levels-tab';
+import { AdminOpsTab } from './admin-ops-tab';
 import { AdminPromoTab } from './admin-promo-tab';
 import { AdminReportsTab } from './admin-reports-tab';
 import { AdminRoomsCard } from './admin-rooms-card';
@@ -63,6 +69,9 @@ import { AdminUserDetailsPanel } from './admin-user-details-panel';
 
 type AdminTab =
   | 'overview'
+  | 'analytics'
+  | 'levels'
+  | 'ops'
   | 'settings'
   | 'users'
   | 'promos'
@@ -104,6 +113,8 @@ export function AdminPage() {
 
   const [tab, setTab] = useState<AdminTab>('overview');
   const [userSearch, setUserSearch] = useState('');
+  const [auditActionFilter, setAuditActionFilter] = useState('');
+  const [auditSearch, setAuditSearch] = useState('');
   const [banDurationByUser, setBanDurationByUser] = useState<Record<string, BanDurationOption>>({});
   const [banReasonByUser, setBanReasonByUser] = useState<Record<string, string>>({});
   const [editingProgressionUserId, setEditingProgressionUserId] = useState<string | null>(null);
@@ -154,8 +165,15 @@ export function AdminPage() {
   });
 
   const auditQuery = useQuery({
-    queryKey: ['admin', 'audit-logs'],
-    queryFn: ({ signal }) => fetchAdminAuditLogs(signal),
+    queryKey: ['admin', 'audit-logs', auditActionFilter, auditSearch],
+    queryFn: ({ signal }) =>
+      fetchAdminAuditLogs(
+        {
+          action: auditActionFilter || undefined,
+          q: auditSearch || undefined,
+        },
+        signal,
+      ),
     enabled: isStaff && tab === 'audit',
     retry: false,
   });
@@ -344,6 +362,9 @@ export function AdminPage() {
     readonly icon: typeof Activity;
   }> = [
     { id: 'overview', label: t('admin.tabs.overview'), icon: Activity },
+    { id: 'analytics', label: t('admin.tabs.analytics'), icon: BarChart3 },
+    { id: 'levels', label: t('admin.tabs.levels'), icon: Award },
+    { id: 'ops', label: t('admin.tabs.ops'), icon: Wrench },
     { id: 'settings', label: t('admin.tabs.settings'), icon: SlidersHorizontal },
     { id: 'users', label: t('admin.tabs.users'), icon: Users },
     { id: 'promos', label: t('admin.tabs.promos'), icon: Gift },
@@ -1068,10 +1089,30 @@ export function AdminPage() {
         </div>
       ) : null}
 
+      {tab === 'analytics' ? <AdminAnalyticsTab /> : null}
+
+      {tab === 'levels' ? <AdminLevelsTab isAdmin={isAdmin} /> : null}
+
+      {tab === 'ops' ? <AdminOpsTab isAdmin={isAdmin} /> : null}
+
       {tab === 'audit' ? (
         <Card className="border-border bg-surface">
-          <CardHeader>
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <CardTitle className="text-base">{t('admin.tabs.audit')}</CardTitle>
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                value={auditActionFilter}
+                onChange={(e) => setAuditActionFilter(e.target.value)}
+                placeholder={t('admin.audit.actionPlaceholder')}
+                className="h-8 w-44 font-mono text-xs"
+              />
+              <Input
+                value={auditSearch}
+                onChange={(e) => setAuditSearch(e.target.value)}
+                placeholder={t('admin.audit.searchPlaceholder')}
+                className="h-8 w-52 text-xs"
+              />
+            </div>
           </CardHeader>
           <CardContent className="space-y-2">
             {(auditQuery.data?.logs ?? []).map((entry) => (

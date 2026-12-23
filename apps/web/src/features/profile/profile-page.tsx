@@ -32,7 +32,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
-import { redeemPromoCode } from '@/features/admin/admin-api';
+import {
+  fetchPlatformConfig,
+  type LevelProgressionConfig,
+  redeemPromoCode,
+} from '@/features/admin/admin-api';
 import { AchievementsBrowser } from '@/features/profile/achievements-browser';
 import {
   type AchievementItemDto,
@@ -81,8 +85,12 @@ const DEFAULT_PROGRESSION: ProfileProgressionSummary = {
   streakFreezes: 1,
 };
 
-function xpForLevel(level: number): number {
+function xpForLevel(level: number, progression?: LevelProgressionConfig): number {
   const safeLevel = Math.max(1, Math.floor(level));
+  const configured = progression?.levels.find((tier) => tier.level === safeLevel);
+  if (configured) {
+    return configured.xp_required;
+  }
   return Math.round((100 * safeLevel * (safeLevel + 1)) / 2);
 }
 
@@ -90,6 +98,7 @@ function buildProgressionSummary(
   serverProfile: MeResponse | null,
   currentSeasonId?: number,
   seasonMe?: SeasonLeaderboardMeDto | null,
+  levelProgression?: LevelProgressionConfig,
 ): ProfileProgressionSummary {
   const seasonNumber =
     typeof currentSeasonId === 'number' && currentSeasonId >= 1
@@ -104,7 +113,7 @@ function buildProgressionSummary(
     seasonMe && seasonMe.seasonal_xp >= 0 ? seasonMe.seasonal_xp : DEFAULT_PROGRESSION.seasonalXp;
   const seasonalNextXp =
     seasonMe && seasonMe.seasonal_xp > 0
-      ? Math.max(xpForLevel(seasonalLevel + 1), seasonalXp + 1)
+      ? Math.max(xpForLevel(seasonalLevel + 1, levelProgression), seasonalXp + 1)
       : DEFAULT_PROGRESSION.seasonalNextXp;
 
   if (!serverProfile) {
@@ -119,7 +128,7 @@ function buildProgressionSummary(
 
   const eternalLevel = Math.max(1, serverProfile.level);
   const eternalXp = Math.max(0, serverProfile.xp);
-  const eternalNextXp = Math.max(xpForLevel(eternalLevel + 1), eternalXp + 1);
+  const eternalNextXp = Math.max(xpForLevel(eternalLevel + 1, levelProgression), eternalXp + 1);
 
   return {
     eternalLevel,
@@ -288,6 +297,13 @@ export function ProfilePage() {
     staleTime: 60_000,
   });
 
+  const { data: platformConfig } = useQuery({
+    queryKey: ['platform', 'config'],
+    queryFn: ({ signal }) => fetchPlatformConfig(signal),
+    retry: false,
+    staleTime: 60_000,
+  });
+
   const { data: seasonLeaderboard } = useQuery({
     queryKey: ['leaderboards', 'platform', 'season', user?.id ?? 'guest'],
     queryFn: ({ signal }) => fetchSeasonLeaderboard({ limit: 5 }, signal),
@@ -350,11 +366,29 @@ export function ProfilePage() {
   const availableUnlocks = useMemo(() => {
     const merged = new Set<string>(serverProfile?.unlocks ?? []);
     const level = serverProfile?.level ?? 1;
-    if (level >= 5) merged.add('frame:level_5');
-    if (level >= 10) merged.add('badge:veteran_10');
-    if (level >= 15) merged.add('frame:level_15');
+    const tiers = platformConfig?.level_progression?.levels;
+    if (tiers && tiers.length > 0) {
+      for (const tier of tiers) {
+        if (tier.level > level) continue;
+        for (const reward of tier.rewards) {
+          if (
+            (reward.kind === 'frame' || reward.kind === 'badge' || reward.kind === 'title') &&
+            reward.item_id
+          ) {
+            const fullId = reward.item_id.includes(':')
+              ? reward.item_id
+              : `${reward.kind}:${reward.item_id}`;
+            merged.add(fullId);
+          }
+        }
+      }
+    } else {
+      if (level >= 5) merged.add('frame:level_5');
+      if (level >= 10) merged.add('badge:veteran_10');
+      if (level >= 15) merged.add('frame:level_15');
+    }
     return Array.from(merged);
-  }, [serverProfile?.level, serverProfile?.unlocks]);
+  }, [platformConfig?.level_progression?.levels, serverProfile?.level, serverProfile?.unlocks]);
   const frameUnlocks = useMemo(
     () => availableUnlocks.filter((id) => isFrameUnlock(id)),
     [availableUnlocks],
@@ -457,6 +491,7 @@ export function ProfilePage() {
     serverProfile,
     bootstrap?.current_season_id,
     seasonLeaderboard?.me,
+    platformConfig?.level_progression,
   );
   const eternalPercent = Math.min(
     100,

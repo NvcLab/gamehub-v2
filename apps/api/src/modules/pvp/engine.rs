@@ -312,6 +312,15 @@ struct QueueTicket {
     enqueued_at: Instant,
 }
 
+/// Public admin snapshot of a waiting Quick Match ticket.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MatchmakingQueueEntry {
+    pub session_key: String,
+    pub game_slug: String,
+    pub mode_id: String,
+    pub waiting_secs: u64,
+}
+
 /// Outcome of `POST /api/v1/matchmaking/join`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
@@ -522,6 +531,31 @@ impl RoomManager {
         queue.retain(|t| t.session_key != session_key);
         drop(queue);
         self.matched_rooms.lock().await.remove(session_key);
+    }
+
+    /// Lists all active (non-stale) Quick Match queue entries for staff inspection.
+    pub async fn list_matchmaking_queue(&self) -> Vec<MatchmakingQueueEntry> {
+        let mut queue = self.queue.lock().await;
+        queue.retain(|t| t.enqueued_at.elapsed() < Duration::from_secs(120));
+        queue
+            .iter()
+            .map(|ticket| MatchmakingQueueEntry {
+                session_key: ticket.session_key.clone(),
+                game_slug: ticket.game_slug.clone(),
+                mode_id: ticket.mode_id.clone(),
+                waiting_secs: ticket.enqueued_at.elapsed().as_secs(),
+            })
+            .collect()
+    }
+
+    /// Clears all waiting Quick Match queue tickets and unconsumed matched room assignments.
+    pub async fn clear_matchmaking_queue(&self) -> usize {
+        let mut queue = self.queue.lock().await;
+        let cleared = queue.len();
+        queue.clear();
+        drop(queue);
+        self.matched_rooms.lock().await.clear();
+        cleared
     }
 
     /// Persists a finished `PvP` match, updates `Glicko-2` ratings for authenticated seats,
