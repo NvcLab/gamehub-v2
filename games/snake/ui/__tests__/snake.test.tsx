@@ -166,7 +166,7 @@ describe('SnakeGame UI component', () => {
     render(<SnakeGame sdk={runtime.sdk} />);
 
     expect(await screen.findByTestId('snake-mobile-dpad')).toBeInTheDocument();
-    expect(screen.getByTestId('snake-start-button')).toHaveTextContent('Начать забег');
+    expect(screen.getByTestId('snake-start-button')).toHaveTextContent('Начать игру');
 
     await runtime.dispose();
   });

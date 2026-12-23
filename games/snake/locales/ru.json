@@ -1,6 +1,6 @@
 {
   "title": "Змейка",
-  "tagline": "Классическая аркада, режим без стен и Daily-сиды",
+  "tagline": "Классическая змейка, режим без стен и игры дня",
   "modes": {
     "classic": "Классика",
     "wrap": "Без стен"
@@ -26,7 +26,7 @@
   "status": {
     "ready": "Готово",
     "startPrompt": "Нажмите направление или кнопку Старт",
-    "startButton": "Начать забег",
+    "startButton": "Начать игру",
     "paused": "Пауза",
     "gameOver": "Игра окончена",
     "submitting": "Проверка забега...",
@@ -46,7 +46,7 @@
     "restart": "Сначала",
     "speed": "Скорость воспроизведения",
     "scrubber": "Перемотка повтора по тикам",
-    "tickProgress": "Тик {{current}} / {{total}}",
+    "tickProgress": "Кадр {{current}} / {{total}}",
     "scoreLabel": "Счёт {{score}}",
     "applesLabel": "Яблоки {{apples}}",
     "invalidBlob": "Не удалось декодировать данные повтора."

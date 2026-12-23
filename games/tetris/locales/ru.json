@@ -63,7 +63,7 @@
     "pause": "Пауза",
     "restart": "Сначала",
     "speed": "Скорость",
-    "tickLabel": "Тик {{current}} / {{total}}",
+    "tickLabel": "Кадр {{current}} / {{total}}",
     "scoreLabel": "Счёт {{score}}",
     "linesLabel": "Линии {{lines}}",
     "timeLabel": "Время {{time}}",
