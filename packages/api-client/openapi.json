@@ -3234,6 +3234,7 @@
           "icon": {
             "type": "string"
           },
+          "locales": {},
           "tier": {
             "type": "integer",
             "format": "int32"

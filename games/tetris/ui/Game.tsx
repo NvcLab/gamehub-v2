@@ -8,7 +8,15 @@ import {
   TouchDPad,
   useGameLoop,
 } from '@gamehub/game-sdk/react';
-import { Archive, ArrowDownToLine, Play, RotateCcw, RotateCw } from 'lucide-react';
+import {
+  Archive,
+  ArrowDown,
+  ArrowDownToLine,
+  ArrowLeftRight,
+  Play,
+  RotateCcw,
+  RotateCw,
+} from 'lucide-react';
 import { type PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { renderTetrisBoard } from './canvas-renderer.js';
 import {
@@ -22,6 +30,7 @@ import {
   ACTION_SOFT_DROP,
   createTetrisEngine,
   FallbackTetrisEngine,
+  HOLD_MAX_Y,
   normalizeTetrisMode,
   SPRINT_TARGET_LINES,
   TETRIS_ENGINE_VERSION,
@@ -567,6 +576,9 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
     [handleEngineAction],
   );
 
+  const isHoldDisabled =
+    (snapshot?.hold_used ?? false) || (snapshot?.active != null && snapshot.active.y > HOLD_MAX_Y);
+
   const arcadeButtonConfigs = useMemo<readonly ArcadeButtonConfig[]>(
     () => [
       {
@@ -591,6 +603,7 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
         label: t('actions.hold'),
         ariaLabel: t('actions.hold'),
         icon: Archive,
+        disabled: isHoldDisabled,
       },
       {
         id: 'hard-drop',
@@ -601,7 +614,7 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
         icon: ArrowDownToLine,
       },
     ],
-    [t],
+    [isHoldDisabled, t],
   );
 
   const handleBoardPointerDown = useCallback((event: PointerEvent<HTMLDivElement>) => {
@@ -663,10 +676,8 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
         handleEngineAction(ACTION_ROTATE_CW);
         return;
       }
-      if (totalDy <= -48 && Math.abs(totalDy) > Math.abs(totalDx)) {
-        handleEngineAction(ACTION_HOLD);
-      } else if (totalDy >= 95 && Math.abs(totalDy) > Math.abs(totalDx) * 1.4) {
-        handleEngineAction(ACTION_HARD_DROP);
+      if (totalDy <= -36 && Math.abs(totalDy) > Math.abs(totalDx)) {
+        handleEngineAction(ACTION_ROTATE_CW);
       }
     },
     [handleEngineAction],
@@ -678,10 +689,12 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
   const isDark = sdk.env.theme !== 'light';
   const mobileLayout = sdk.env.mobileControlsLayout ?? 'swipe_only';
   const showTouchControls = isMobile && mobileLayout !== 'swipe_only';
+  const showMobileActionBar = isMobile && mobileLayout === 'swipe_only';
+  const controlsDisabled = phase === 'loading' || phase === 'gameover' || paused;
   const boardHeight = isMobile
     ? showTouchControls
       ? 'min(calc(100dvh - 18.5rem), calc((100vw - 1.5rem) * 2))'
-      : 'min(calc(100dvh - 10rem), calc((100vw - 1.5rem) * 2))'
+      : 'min(calc(100dvh - 13.5rem), calc((100vw - 1.5rem) * 2))'
     : 'min(calc(100dvh - 7.5rem), calc((100vw - 17rem) * 2))';
   const boardWidth = `calc(${boardHeight} / 2)`;
 
@@ -722,7 +735,7 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
               kind={snapshot?.hold ?? null}
               colorblindPalette={sdk.env.colorblindPalette}
               size="xs"
-              dimmed={snapshot?.hold_used ?? false}
+              dimmed={isHoldDisabled}
               emptyLabel={t('hud.emptyHold')}
             />
           </div>
@@ -775,7 +788,7 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
                 kind={snapshot?.hold ?? null}
                 colorblindPalette={sdk.env.colorblindPalette}
                 size="md"
-                dimmed={snapshot?.hold_used ?? false}
+                dimmed={isHoldDisabled}
                 emptyLabel={t('hud.emptyHold')}
               />
             </div>
@@ -937,6 +950,63 @@ export default function TetrisGame({ sdk }: GameComponentProps) {
           </aside>
         )}
       </div>
+
+      {/* Compact 3-button bottom action bar for swipe_only mobile mode */}
+      {showMobileActionBar && (
+        <div
+          data-testid="tetris-mobile-action-bar"
+          className="grid w-full max-w-[360px] grid-cols-3 gap-2 pt-1"
+        >
+          <button
+            type="button"
+            data-testid="tetris-mobile-btn-down"
+            disabled={controlsDisabled}
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              if (!controlsDisabled) {
+                sdk.haptics.vibrate('tap');
+                handleEngineAction(ACTION_SOFT_DROP);
+              }
+            }}
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-border bg-surface/95 px-3 py-2 text-xs font-semibold text-foreground shadow-sm active:scale-95 disabled:opacity-40"
+          >
+            <ArrowDown className="size-4 shrink-0" aria-hidden="true" />
+            <span>{t('actions.downShort')}</span>
+          </button>
+          <button
+            type="button"
+            data-testid="tetris-mobile-btn-drop"
+            disabled={controlsDisabled}
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              if (!controlsDisabled) {
+                sdk.haptics.vibrate('tap');
+                handleEngineAction(ACTION_HARD_DROP);
+              }
+            }}
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-primary/40 bg-primary/15 px-3 py-2 text-xs font-semibold text-primary shadow-sm active:scale-95 disabled:opacity-40"
+          >
+            <ArrowDownToLine className="size-4 shrink-0" aria-hidden="true" />
+            <span>{t('actions.hardDropShort')}</span>
+          </button>
+          <button
+            type="button"
+            data-testid="tetris-mobile-btn-hold"
+            disabled={controlsDisabled || isHoldDisabled}
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              if (!controlsDisabled && !isHoldDisabled) {
+                sdk.haptics.vibrate('tap');
+                handleEngineAction(ACTION_HOLD);
+              }
+            }}
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-border bg-surface/95 px-3 py-2 text-xs font-semibold text-foreground shadow-sm active:scale-95 disabled:opacity-40"
+          >
+            <ArrowLeftRight className="size-4 shrink-0" aria-hidden="true" />
+            <span>{t('actions.holdShort')}</span>
+          </button>
+        </div>
+      )}
 
       {/* Optional Mobile Touch Controls (controlled globally in Settings) */}
       {showTouchControls && (

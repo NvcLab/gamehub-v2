@@ -22,6 +22,9 @@ const BOARD_WIDTH_I32: i32 = 10;
 pub const VISIBLE_HEIGHT: usize = 20;
 /// Hidden spawn buffer rows above the visible playfield.
 pub const HIDDEN_ROWS: usize = 2;
+/// Maximum internal Y row where Hold is still allowed (top half of the 20-row visible playfield).
+#[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
+pub const HOLD_MAX_Y: i32 = (HIDDEN_ROWS as i32) + 10;
 /// Total internal board height (`VISIBLE_HEIGHT + HIDDEN_ROWS`).
 pub const TOTAL_HEIGHT: usize = VISIBLE_HEIGHT + HIDDEN_ROWS;
 const TOTAL_HEIGHT_I32: i32 = 22;
@@ -682,6 +685,9 @@ impl TetrisEngine {
         let Some(current) = self.active else {
             return false;
         };
+        if current.y > HOLD_MAX_Y {
+            return false;
+        }
         self.hold_used = true;
         if let Some(stored) = self.hold {
             self.hold = Some(current.kind);
@@ -1092,5 +1098,31 @@ mod tests {
             Err(TetrisEngineError::UnsupportedEngineVersion(99))
         );
         Ok(())
+    }
+
+    #[test]
+    fn hold_allowed_near_top_and_rejected_below_hold_max_y() {
+        let mut engine_top = TetrisEngine::new(TetrisMode::Marathon, "hold-limit-seed");
+        let initial_piece = engine_top.snapshot().active;
+        assert!(initial_piece.is_some());
+        if let Some(active) = initial_piece {
+            assert!(active.y <= HOLD_MAX_Y);
+        }
+        assert!(engine_top.apply_action(TetrisAction::Hold));
+        assert!(engine_top.snapshot().hold.is_some());
+        assert!(engine_top.snapshot().hold_used);
+
+        let mut engine_low = TetrisEngine::new(TetrisMode::Marathon, "hold-limit-seed");
+        for _ in 0..14 {
+            engine_low.apply_action(TetrisAction::SoftDrop);
+        }
+        let low_piece = engine_low.snapshot().active;
+        assert!(low_piece.is_some());
+        if let Some(active) = low_piece {
+            assert!(active.y > HOLD_MAX_Y);
+        }
+        assert!(!engine_low.apply_action(TetrisAction::Hold));
+        assert!(engine_low.snapshot().hold.is_none());
+        assert!(!engine_low.snapshot().hold_used);
     }
 }

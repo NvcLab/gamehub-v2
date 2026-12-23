@@ -4,15 +4,12 @@ import {
   ArrowDown,
   ArrowUp,
   Film,
-  Globe,
   LogIn,
   Monitor,
   Play,
   RotateCcw,
   Smartphone,
-  Target,
   Trophy,
-  Users,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -27,12 +24,7 @@ import {
   type LeaderboardPeriod,
   type LeaderboardScope,
 } from '@/lib/api';
-import {
-  type CatalogGameMode,
-  getCatalogGames,
-  mergeCatalogWithRemote,
-  resolveGameIcon,
-} from '@/lib/game-catalog';
+import { type CatalogGameMode, getCatalogGames, mergeCatalogWithRemote } from '@/lib/game-catalog';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
 import { type LocaleKey, useI18n } from '@/stores/locale-store';
@@ -40,11 +32,10 @@ import { type LocaleKey, useI18n } from '@/stores/locale-store';
 const SCOPE_OPTIONS: ReadonlyArray<{
   readonly value: LeaderboardScope;
   readonly labelKey: LocaleKey;
-  readonly icon: typeof Globe;
 }> = [
-  { value: 'all', labelKey: 'leaderboards.scope.all', icon: Globe },
-  { value: 'friends', labelKey: 'leaderboards.scope.friends', icon: Users },
-  { value: 'around_me', labelKey: 'leaderboards.scope.around_me', icon: Target },
+  { value: 'all', labelKey: 'leaderboards.scope.all' },
+  { value: 'friends', labelKey: 'leaderboards.scope.friends' },
+  { value: 'around_me', labelKey: 'leaderboards.scope.around_me' },
 ];
 
 const DEVICE_OPTIONS: ReadonlyArray<{
@@ -227,163 +218,114 @@ export function LeaderboardsPage({ initialGameSlug, initialModeId }: Leaderboard
         ) : null}
       </div>
 
-      {/* Game & Mode Selector */}
+      {/* Compact Dropdown Filters */}
       <Card>
-        <CardContent className="space-y-4 pt-5">
-          <div className="space-y-2">
-            <p className="text-xs font-medium text-muted-foreground">
-              {t('leaderboards.selectGame')}
-            </p>
-            <div className="flex flex-wrap gap-2" data-testid="leaderboards-game-selector">
-              {games.map((game) => {
-                const selected = game.slug === activeGame?.slug;
-                const Icon = resolveGameIcon(game.icon);
-                const copy = game.localized[locale] ?? game.localized.en;
-                return (
-                  <button
-                    key={game.slug}
-                    type="button"
-                    aria-pressed={selected}
-                    data-testid={`lb-game-${game.slug}`}
-                    data-game-accent={game.accent}
-                    onClick={() => {
-                      setSelectedSlug(game.slug);
-                      if (game.modes[0]) {
-                        setSelectedModeId(game.modes[0].id);
-                      }
-                    }}
-                    className={cn(
-                      'inline-flex min-h-[38px] items-center gap-2 rounded-xl border px-3 py-1.5 text-xs sm:text-sm font-medium transition-colors cursor-pointer',
-                      selected
-                        ? 'border-primary bg-primary/15 text-primary'
-                        : 'border-border bg-canvas/70 text-muted-foreground hover:bg-elevated hover:text-foreground',
-                    )}
-                  >
-                    <Icon className="size-4 shrink-0" aria-hidden="true" />
-                    <span>{copy.title}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {activeGame && activeGame.modes.length > 0 ? (
-            <div className="space-y-2">
-              <p className="text-xs font-medium text-muted-foreground">
-                {t('leaderboards.selectMode')}
-              </p>
-              <div className="flex flex-wrap gap-2" data-testid="leaderboards-mode-selector">
-                {activeGame.modes.map((mode) => {
-                  const selected = mode.id === activeMode?.id;
-                  const copy = mode.locales[locale] ?? mode.locales.en;
+        <CardContent className="pt-5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <label className="space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">
+                {t('leaderboards.selectGame')}
+              </span>
+              <select
+                data-testid="leaderboard-game-select"
+                value={activeGame?.slug ?? ''}
+                onChange={(e) => {
+                  const nextSlug = e.target.value;
+                  setSelectedSlug(nextSlug);
+                  const nextGame = games.find((g) => g.slug === nextSlug);
+                  if (nextGame?.modes[0]) {
+                    setSelectedModeId(nextGame.modes[0].id);
+                  }
+                }}
+                className="flex h-9 w-full rounded-lg border border-border bg-canvas px-2.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+              >
+                {games.map((game) => {
+                  const copy = game.localized[locale] ?? game.localized.en;
                   return (
-                    <button
-                      key={mode.id}
-                      type="button"
-                      aria-pressed={selected}
-                      data-testid={`lb-mode-${mode.id}`}
-                      onClick={() => setSelectedModeId(mode.id)}
-                      className={cn(
-                        'inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer',
-                        selected
-                          ? 'border-primary bg-primary text-primary-foreground'
-                          : 'border-border bg-surface text-muted-foreground hover:bg-elevated hover:text-foreground',
-                      )}
-                    >
-                      <span>{copy.title}</span>
-                    </button>
+                    <option key={game.slug} value={game.slug}>
+                      {copy.title}
+                    </option>
                   );
                 })}
-              </div>
-            </div>
-          ) : null}
+              </select>
+            </label>
 
-          {/* Filter controls: Scope, Device, Period */}
-          <div className="grid grid-cols-1 gap-3 pt-1 lg:grid-cols-3">
-            <fieldset
-              aria-label={t('leaderboards.filter.scope')}
-              className="space-y-1.5 border-0 p-0 m-0"
-            >
-              <legend className="text-xs font-medium text-muted-foreground">
+            {activeGame && activeGame.modes.length > 0 ? (
+              <label className="space-y-1">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {t('leaderboards.selectMode')}
+                </span>
+                <select
+                  data-testid="leaderboard-mode-select"
+                  value={activeMode?.id ?? ''}
+                  onChange={(e) => setSelectedModeId(e.target.value)}
+                  className="flex h-9 w-full rounded-lg border border-border bg-canvas px-2.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                >
+                  {activeGame.modes.map((mode) => {
+                    const copy = mode.locales[locale] ?? mode.locales.en;
+                    return (
+                      <option key={mode.id} value={mode.id}>
+                        {copy.title}
+                      </option>
+                    );
+                  })}
+                </select>
+              </label>
+            ) : null}
+
+            <label className="space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">
                 {t('leaderboards.filter.scope')}
-              </legend>
-              <div className="grid grid-cols-3 gap-1.5">
-                {SCOPE_OPTIONS.map(({ value, labelKey, icon: Icon }) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={scope === value}
-                    data-testid={`lb-scope-${value}`}
-                    onClick={() => setScope(value)}
-                    className={cn(
-                      'inline-flex min-h-[36px] items-center justify-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors cursor-pointer',
-                      scope === value
-                        ? 'border-primary bg-primary/15 text-primary'
-                        : 'border-border bg-canvas/60 text-muted-foreground hover:bg-elevated hover:text-foreground',
-                    )}
-                  >
-                    <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{t(labelKey)}</span>
-                  </button>
+              </span>
+              <select
+                data-testid="leaderboard-scope-select"
+                value={scope}
+                onChange={(e) => setScope(e.target.value as LeaderboardScope)}
+                className="flex h-9 w-full rounded-lg border border-border bg-canvas px-2.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+              >
+                {SCOPE_OPTIONS.map(({ value, labelKey }) => (
+                  <option key={value} value={value}>
+                    {t(labelKey)}
+                  </option>
                 ))}
-              </div>
-            </fieldset>
+              </select>
+            </label>
 
-            <fieldset
-              aria-label={t('leaderboards.filter.device')}
-              className="space-y-1.5 border-0 p-0 m-0"
-            >
-              <legend className="text-xs font-medium text-muted-foreground">
+            <label className="space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">
                 {t('leaderboards.filter.device')}
-              </legend>
-              <div className="grid grid-cols-3 gap-1.5">
+              </span>
+              <select
+                data-testid="leaderboard-device-select"
+                value={device}
+                onChange={(e) => setDevice(e.target.value as LeaderboardDevice)}
+                className="flex h-9 w-full rounded-lg border border-border bg-canvas px-2.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+              >
                 {DEVICE_OPTIONS.map(({ value, labelKey }) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={device === value}
-                    data-testid={`lb-device-${value}`}
-                    onClick={() => setDevice(value)}
-                    className={cn(
-                      'inline-flex min-h-[36px] items-center justify-center rounded-lg border px-2 py-1 text-xs font-medium transition-colors cursor-pointer',
-                      device === value
-                        ? 'border-primary bg-primary/15 text-primary'
-                        : 'border-border bg-canvas/60 text-muted-foreground hover:bg-elevated hover:text-foreground',
-                    )}
-                  >
-                    <span className="truncate">{t(labelKey)}</span>
-                  </button>
+                  <option key={value} value={value}>
+                    {t(labelKey)}
+                  </option>
                 ))}
-              </div>
-            </fieldset>
+              </select>
+            </label>
 
-            <fieldset
-              aria-label={t('leaderboards.filter.period')}
-              className="space-y-1.5 border-0 p-0 m-0"
-            >
-              <legend className="text-xs font-medium text-muted-foreground">
+            <label className="space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">
                 {t('leaderboards.filter.period')}
-              </legend>
-              <div className="grid grid-cols-3 gap-1.5">
+              </span>
+              <select
+                data-testid="leaderboard-period-select"
+                value={period}
+                onChange={(e) => setPeriod(e.target.value as LeaderboardPeriod)}
+                className="flex h-9 w-full rounded-lg border border-border bg-canvas px-2.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+              >
                 {PERIOD_OPTIONS.map(({ value, labelKey }) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={period === value}
-                    data-testid={`lb-period-${value}`}
-                    onClick={() => setPeriod(value)}
-                    className={cn(
-                      'inline-flex min-h-[36px] items-center justify-center rounded-lg border px-2 py-1 text-xs font-medium transition-colors cursor-pointer',
-                      period === value
-                        ? 'border-primary bg-primary/15 text-primary'
-                        : 'border-border bg-canvas/60 text-muted-foreground hover:bg-elevated hover:text-foreground',
-                    )}
-                  >
-                    <span className="truncate">{t(labelKey)}</span>
-                  </button>
+                  <option key={value} value={value}>
+                    {t(labelKey)}
+                  </option>
                 ))}
-              </div>
-            </fieldset>
+              </select>
+            </label>
           </div>
         </CardContent>
       </Card>

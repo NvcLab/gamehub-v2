@@ -676,3 +676,68 @@ export function sendAdminNotification(body: {
     body: JSON.stringify(body),
   });
 }
+
+export type AdminAchievementKind = 'one_shot' | 'tiered' | 'secret';
+
+export interface AdminAchievementLocaleEntry {
+  readonly title?: string;
+  readonly description?: string;
+}
+
+export interface AdminAchievementRow {
+  readonly id: string;
+  readonly game_slug: string | null;
+  readonly kind: AdminAchievementKind;
+  readonly tiers_json: unknown;
+  readonly xp_reward: number;
+  readonly icon: string;
+  readonly rule_json: Record<string, unknown>;
+  readonly locales_json: Record<string, AdminAchievementLocaleEntry>;
+  readonly updated_at: string;
+}
+
+export function fetchAdminAchievements(
+  signal?: AbortSignal,
+): Promise<{ readonly achievements: readonly AdminAchievementRow[] }> {
+  return adminFetchJson('/api/v1/admin/achievements', { signal });
+}
+
+export function createAdminAchievement(body: {
+  readonly id: string;
+  readonly game_slug: string | null;
+  readonly kind: AdminAchievementKind;
+  readonly xp_reward: number;
+  readonly icon: string;
+  readonly rule_json: Record<string, unknown>;
+  readonly tiers_json?: unknown;
+  readonly locales_json: Record<string, AdminAchievementLocaleEntry>;
+}): Promise<AdminAchievementRow> {
+  return adminFetchJson('/api/v1/admin/achievements', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export function patchAdminAchievement(
+  id: string,
+  body: {
+    readonly game_slug?: string | null;
+    readonly kind?: AdminAchievementKind;
+    readonly xp_reward?: number;
+    readonly icon?: string;
+    readonly rule_json?: Record<string, unknown>;
+    readonly tiers_json?: unknown;
+    readonly locales_json?: Record<string, AdminAchievementLocaleEntry>;
+  },
+): Promise<AdminAchievementRow> {
+  return adminFetchJson(`/api/v1/admin/achievements/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  });
+}
+
+export function deleteAdminAchievement(id: string): Promise<{ readonly deleted: boolean }> {
+  return adminFetchJson(`/api/v1/admin/achievements/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}

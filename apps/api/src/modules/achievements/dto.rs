@@ -28,6 +28,8 @@ pub struct UnlockedAchievementDto {
     pub icon: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unlock_item_id: Option<String>,
+    #[serde(default)]
+    pub locales: Value,
 }
 
 /// Query parameters for `GET /api/v1/achievements`.

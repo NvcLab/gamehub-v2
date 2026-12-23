@@ -4,6 +4,7 @@ export const TETRIS_ENGINE_VERSION = 1 as const;
 export const BOARD_WIDTH = 10 as const;
 export const VISIBLE_HEIGHT = 20 as const;
 export const HIDDEN_ROWS = 2 as const;
+export const HOLD_MAX_Y = HIDDEN_ROWS + 10;
 export const TOTAL_HEIGHT = VISIBLE_HEIGHT + HIDDEN_ROWS;
 export const TOTAL_CELLS = BOARD_WIDTH * TOTAL_HEIGHT;
 export const TICK_MS = 50 as const;
@@ -957,7 +958,7 @@ export class FallbackTetrisEngine implements TetrisEngineHandle {
   }
 
   private tryHold(): boolean {
-    if (this.holdUsed || !this.active) {
+    if (this.holdUsed || !this.active || this.active.y > HOLD_MAX_Y) {
       return false;
     }
     this.holdUsed = true;

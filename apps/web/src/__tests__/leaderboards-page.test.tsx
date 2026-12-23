@@ -72,8 +72,8 @@ describe('LeaderboardsPage (/leaderboards)', () => {
     expect(screen.getByTestId('lb-row-1')).toHaveTextContent('Speedster');
 
     // Switch to Tetris -> 40-Line Sprint (time_ms, asc)
-    await user.click(screen.getByTestId('lb-game-tetris'));
-    await user.click(screen.getByTestId('lb-mode-sprint'));
+    await user.selectOptions(screen.getByTestId('leaderboard-game-select'), 'tetris');
+    await user.selectOptions(screen.getByTestId('leaderboard-mode-select'), 'sprint');
 
     await waitFor(() => {
       expect(screen.getByTestId('lb-score-column-header')).toHaveTextContent('Best time');
@@ -82,15 +82,15 @@ describe('LeaderboardsPage (/leaderboards)', () => {
     expect(screen.getByTestId('lb-row-1')).toHaveTextContent('00:42.35');
 
     // Switch to Tic-Tac-Toe / Gomoku -> Gomoku Ranked (glicko2_1v1)
-    await user.click(screen.getByTestId('lb-game-tic-tac-toe'));
+    await user.selectOptions(screen.getByTestId('leaderboard-game-select'), 'tic-tac-toe');
     await waitFor(() => {
       expect(screen.getByTestId('lb-score-column-header')).toHaveTextContent('Glicko-2 rating');
     });
     expect(screen.getByTestId('lb-row-1')).toHaveTextContent('1742 ±45');
 
     // Filter by Device=mobile and Period=weekly
-    await user.click(screen.getByTestId('lb-device-mobile'));
-    await user.click(screen.getByTestId('lb-period-weekly'));
+    await user.selectOptions(screen.getByTestId('leaderboard-device-select'), 'mobile');
+    await user.selectOptions(screen.getByTestId('leaderboard-period-select'), 'weekly');
 
     await waitFor(() => {
       expect(fetchLbSpy).toHaveBeenLastCalledWith(
@@ -140,14 +140,14 @@ describe('LeaderboardsPage (/leaderboards)', () => {
     expect(await screen.findByTestId('lb-table')).toBeInTheDocument();
     const callsBeforeGuestScope = fetchLbSpy.mock.calls.length;
 
-    // Guest clicking Friends -> shows sign-in prompt and does not query backend
-    await user.click(screen.getByTestId('lb-scope-friends'));
+    // Guest selecting Friends -> shows sign-in prompt and does not query backend
+    await user.selectOptions(screen.getByTestId('leaderboard-scope-select'), 'friends');
     expect(screen.getByTestId('lb-guest-prompt')).toBeInTheDocument();
     expect(screen.getByTestId('lb-guest-signin-cta')).toBeInTheDocument();
     expect(fetchLbSpy.mock.calls.length).toBe(callsBeforeGuestScope);
 
-    // Guest clicking Around Me -> also shows sign-in prompt
-    await user.click(screen.getByTestId('lb-scope-around_me'));
+    // Guest selecting Around Me -> also shows sign-in prompt
+    await user.selectOptions(screen.getByTestId('leaderboard-scope-select'), 'around_me');
     expect(screen.getByTestId('lb-guest-prompt')).toBeInTheDocument();
     expect(fetchLbSpy.mock.calls.length).toBe(callsBeforeGuestScope);
 

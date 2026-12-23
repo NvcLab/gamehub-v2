@@ -43,7 +43,10 @@
     "rotateCw": "Поворот по час.",
     "rotateCcw": "Поворот против час.",
     "hardDrop": "Сбросить",
-    "hold": "В запас"
+    "hold": "В запас",
+    "downShort": "Вниз",
+    "hardDropShort": "Сброс",
+    "holdShort": "Карман"
   },
   "controls": {
     "hint": "Стрелки или WASD — движение, Вверх/E/Z — поворот, Пробел — сброс, C/Shift — запас.",
