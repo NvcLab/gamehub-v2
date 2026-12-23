@@ -856,10 +856,10 @@ fn hmac_daily_seed_is_deterministic_and_sensitive_to_all_inputs() -> Result<(), 
 fn level_curve_monotonicity_and_milestone_unlocks() {
     assert_eq!(xp_for_level(1), 0);
     assert_eq!(xp_for_level(2), 100);
-    assert_eq!(xp_for_level(5), 1_000);
-    assert_eq!(xp_for_level(10), 4_500);
+    assert_eq!(xp_for_level(5), 710);
+    assert_eq!(xp_for_level(10), 4_915);
 
-    for lvl in 1..=150 {
+    for lvl in 1..=85 {
         let req = xp_for_level(lvl);
         assert_eq!(level_for_xp(req), lvl);
         if lvl > 1 {

@@ -145,43 +145,63 @@ pub struct RunXpInput {
     pub event_multiplier: f64,
 }
 
+/// Scale constant `C` for the logarithmic level progression curve:
+/// `level(xp) = 1 + floor(log_b(1 + xp / C))` and `xp(level) = round(C * (b^(level - 1) - 1))`.
+pub const LEVEL_XP_SCALE: f64 = 250.0;
+
+/// Base `b` of the logarithmic level progression curve (each next level requires `1.4x` more XP).
+pub const LEVEL_XP_GROWTH: f64 = 1.4;
+
 /// Cumulative XP threshold required to reach `level` (`level >= 1`).
 ///
-/// Matches `docs/DESIGN.md` §8.1 quadratic progression curve:
+/// Inverse of the logarithmic level curve `level(xp) = 1 + floor(log_b(1 + xp / C))`:
 /// - Level 1 starts at `0 XP`.
-/// - Reaching level `L >= 2` requires `100 * (L - 1) * L / 2 = 50 * (L - 1) * L` cumulative XP.
+/// - Reaching level `L >= 2` requires `round(250 * (1.4^(L - 1) - 1))` cumulative XP:
+///   L2 = 100, L3 = 240, L4 = 436, L5 = 710, L10 = 4 915, L15 = 27 530, L20 = 149 157.
 pub fn xp_for_level(level: i32) -> i64 {
     if level <= 1 {
         return 0;
     }
-    let n = i64::from(level - 1);
-    let tri = n.saturating_mul(n.saturating_add(1)) / 2;
-    tri.saturating_mul(100)
+    let exp = level.saturating_sub(1);
+    let raw = LEVEL_XP_SCALE * (LEVEL_XP_GROWTH.powi(exp) - 1.0);
+    #[allow(clippy::cast_precision_loss)]
+    if !raw.is_finite() || raw >= (i64::MAX as f64) {
+        return i64::MAX;
+    }
+    #[allow(clippy::cast_possible_truncation)]
+    let threshold = raw.round() as i64;
+    threshold.max(0)
 }
 
 /// Exact inverse of [`xp_for_level`]: returns the highest level `L >= 1` such that
-/// `xp_for_level(L) <= xp`.
+/// `xp_for_level(L) <= xp`, growing logarithmically with `xp`.
 pub fn level_for_xp(xp: i64) -> i32 {
     if xp <= 0 {
         return 1;
     }
 
-    // Solve 50 * n * (n + 1) <= xp  <=>  n * (n + 1) <= xp / 50 using overflow-free binary search.
-    let target = u128::try_from(xp / 50).unwrap_or(0);
-    let mut lo: u128 = 0;
-    let mut hi: u128 = u128::try_from(i32::MAX - 1).unwrap_or(1_000_000);
+    #[allow(clippy::cast_precision_loss)]
+    let est = 1.0 + (1.0 + (xp as f64) / LEVEL_XP_SCALE).ln() / LEVEL_XP_GROWTH.ln();
+    #[allow(clippy::cast_possible_truncation)]
+    let mut level = if est.is_finite() {
+        (est.floor() as i32).max(1)
+    } else {
+        1
+    };
 
-    while lo < hi {
-        let mid = lo + (hi - lo).div_ceil(2);
-        let prod = mid.saturating_mul(mid.saturating_add(1));
-        if prod <= target {
-            lo = mid;
+    while level > 1 && xp_for_level(level) > xp {
+        level -= 1;
+    }
+    while level < i32::MAX {
+        let next = xp_for_level(level + 1);
+        if next <= xp && next < i64::MAX {
+            level += 1;
         } else {
-            hi = mid - 1;
+            break;
         }
     }
 
-    i32::try_from(lo.saturating_add(1)).unwrap_or(i32::MAX)
+    level
 }
 
 /// Returns cosmetic milestone unlocks earned when advancing from `old_level` to `new_level`
@@ -324,18 +344,21 @@ mod tests {
         assert_eq!(xp_for_level(0), 0);
         assert_eq!(xp_for_level(1), 0);
         assert_eq!(xp_for_level(2), 100);
-        assert_eq!(xp_for_level(3), 300);
-        assert_eq!(xp_for_level(5), 1_000);
-        assert_eq!(xp_for_level(10), 4_500);
+        assert_eq!(xp_for_level(3), 240);
+        assert_eq!(xp_for_level(5), 710);
+        assert_eq!(xp_for_level(10), 4_915);
+        assert_eq!(xp_for_level(15), 27_530);
+        assert_eq!(xp_for_level(20), 149_158);
+        assert_eq!(xp_for_level(200), i64::MAX);
 
         assert_eq!(level_for_xp(-50), 1);
         assert_eq!(level_for_xp(0), 1);
         assert_eq!(level_for_xp(99), 1);
         assert_eq!(level_for_xp(100), 2);
-        assert_eq!(level_for_xp(299), 2);
-        assert_eq!(level_for_xp(300), 3);
+        assert_eq!(level_for_xp(239), 2);
+        assert_eq!(level_for_xp(240), 3);
 
-        for level in 2..=200 {
+        for level in 2..=85 {
             let threshold = xp_for_level(level);
             assert!(threshold > xp_for_level(level - 1));
             assert_eq!(level_for_xp(threshold - 1), level - 1);

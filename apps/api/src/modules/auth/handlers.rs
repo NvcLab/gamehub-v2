@@ -123,6 +123,20 @@ pub async fn create_ws_ticket(
     }))
 }
 
+async fn load_total_playtime_sec(state: &AppState, user_id: uuid::Uuid) -> i64 {
+    sqlx::query_scalar::<_, i64>(
+        "SELECT GREATEST(
+             COALESCE((SELECT SUM(playtime_sec)::bigint FROM user_game_stats WHERE user_id = $1), 0),
+             COALESCE((SELECT (SUM(GREATEST(duration_ms, 0)) / 1000)::bigint FROM game_runs WHERE user_id = $1), 0)
+         )",
+    )
+    .bind(user_id)
+    .fetch_one(&state.pg)
+    .await
+    .unwrap_or(0)
+    .max(0)
+}
+
 /// Returns the authenticated user's profile, role, progression, sanctions, and unlocks.
 #[utoipa::path(
     get,
@@ -134,8 +148,11 @@ pub async fn create_ws_ticket(
         (status = 403, description = "Account is banned", body = ErrorEnvelope),
     )
 )]
-pub async fn get_me(AuthUser(user): AuthUser) -> Json<MeResponse> {
-    Json(MeResponse::from(user))
+pub async fn get_me(State(state): State<AppState>, AuthUser(user): AuthUser) -> Json<MeResponse> {
+    let total_playtime_sec = load_total_playtime_sec(&state, user.id).await;
+    let mut resp = MeResponse::from(user);
+    resp.total_playtime_sec = total_playtime_sec;
+    Json(resp)
 }
 
 /// Merges a JSON object patch (<= 16 KiB) into the authenticated user's `profile_json`.
@@ -186,7 +203,10 @@ pub async fn patch_me_profile(
         .patch_profile_json(user.id, patch)
         .await?;
 
-    Ok(Json(MeResponse::from(updated)))
+    let total_playtime_sec = load_total_playtime_sec(&state, updated.id).await;
+    let mut resp = MeResponse::from(updated);
+    resp.total_playtime_sec = total_playtime_sec;
+    Ok(Json(resp))
 }
 
 fn json_value_depth(value: &Value) -> usize {

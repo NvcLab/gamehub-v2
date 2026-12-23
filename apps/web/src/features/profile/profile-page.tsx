@@ -102,7 +102,10 @@ function xpForLevel(level: number, progression?: LevelProgressionConfig): number
   if (configured) {
     return configured.xp_required;
   }
-  return Math.round((100 * safeLevel * (safeLevel + 1)) / 2);
+  if (safeLevel <= 1) {
+    return 0;
+  }
+  return Math.round(250 * (1.4 ** (safeLevel - 1) - 1));
 }
 
 function buildProgressionSummary(
@@ -737,7 +740,18 @@ export function ProfilePage() {
                     >
                       <Clock className="size-3 text-muted-foreground" aria-hidden="true" />
                       <span>{t('profile.playtime.label')}:</span>
-                      <span>{formatPlaytime(customizations.totalPlaytimeSec, t)}</span>
+                      <span>
+                        {formatPlaytime(
+                          Math.max(
+                            typeof serverProfile?.total_playtime_sec === 'number' &&
+                              Number.isFinite(serverProfile.total_playtime_sec)
+                              ? Math.floor(serverProfile.total_playtime_sec)
+                              : 0,
+                            customizations.totalPlaytimeSec,
+                          ),
+                          t,
+                        )}
+                      </span>
                     </span>
                   </div>
                 </div>
