@@ -559,6 +559,17 @@ export default function Game2048({ sdk }: GameComponentProps) {
     <div
       data-testid="game-2048-root"
       data-game-mode={mode}
+      onPointerDown={(event) => {
+        if ((event.target as HTMLElement | null)?.closest('button, a, input, [role="button"]')) {
+          return;
+        }
+        handlePointerDown(event);
+      }}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={() => {
+        swipeOriginRef.current = null;
+      }}
+      style={{ touchAction: 'none' }}
       className="flex h-full w-full max-w-full flex-col items-center justify-start pt-3 sm:justify-center sm:pt-2 gap-2.5 overflow-hidden px-2 py-2 sm:px-3"
     >
       {/* Compact score & mode strip anchored with 2048 Amber rail */}
@@ -607,12 +618,7 @@ export default function Game2048({ sdk }: GameComponentProps) {
       {/* Square responsive board stage with touch swipe gestures */}
       <div
         data-testid="game-2048-stage"
-        onPointerDown={handlePointerDown}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={() => {
-          swipeOriginRef.current = null;
-        }}
-        style={{ touchAction: 'none', width: boardDimension, height: boardDimension }}
+        style={{ width: boardDimension, height: boardDimension }}
         className="relative shrink-0"
       >
         {snapshot ? (
