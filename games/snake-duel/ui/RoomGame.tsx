@@ -331,14 +331,14 @@ export function SnakeDuelRoomGame({
     currStateRef.current = parsed;
   }, [parsed]);
 
-  // Drive server tick every 140ms while playing (seated players only)
+  // Drive server tick every 140ms from host (seat 0) while playing to avoid double-tick jitter
   useEffect(() => {
-    if (!isLivePlaying || !isSeatedPlayer) return;
+    if (!isLivePlaying || room.your_seat !== 0) return;
     const timer = window.setInterval(() => {
       onActionRef.current({ type: 'tick' });
     }, TICK_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [isLivePlaying, isSeatedPlayer]);
+  }, [isLivePlaying, room.your_seat]);
 
   // Keyboard controls strictly via KeyboardEvent.code
   useEffect(() => {

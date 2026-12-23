@@ -553,7 +553,7 @@ export function LeaderboardsPage({ initialGameSlug, initialModeId }: Leaderboard
               {/* Structured Leaderboard Table */}
               <div className="w-full overflow-x-auto rounded-xl border border-border bg-canvas/40">
                 <table
-                  className="w-full table-fixed border-collapse text-left text-sm"
+                  className="w-full min-w-[360px] border-collapse text-left text-sm sm:table-fixed"
                   data-testid="lb-table"
                 >
                   <thead>

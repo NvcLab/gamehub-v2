@@ -871,7 +871,10 @@ pub fn validate_chat_message(
     Ok(cleaned)
 }
 
-fn build_room_handler(game_slug: &str, mode_id: &str) -> Result<Box<dyn RoomHandler>, AppError> {
+pub(crate) fn build_room_handler(
+    game_slug: &str,
+    mode_id: &str,
+) -> Result<Box<dyn RoomHandler>, AppError> {
     use crate::modules::pvp::games;
     match game_slug {
         "tic-tac-toe" => Ok(Box::new(TicTacToeRoomHandler::new(mode_id))),

@@ -652,8 +652,8 @@ export default function SolitaireGame({ sdk }: GameComponentProps) {
 
   useEffect(() => {
     if (!autoCompleting) return;
-    if (state.won) {
-      setAutoCompleting(false);
+    if (state.won || paused) {
+      if (state.won) setAutoCompleting(false);
       return;
     }
 
@@ -681,12 +681,22 @@ export default function SolitaireGame({ sdk }: GameComponentProps) {
     return () => {
       window.clearTimeout(timer);
     };
-  }, [autoCompleting, handleVictory, sdk, state, syncHud]);
+  }, [autoCompleting, handleVictory, paused, sdk, state, syncHud]);
 
   // Keyboard shortcuts using physical key codes
   useEffect(() => {
     const onKeyDown = (ev: KeyboardEvent) => {
       if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      const target = ev.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
       if (ev.code === 'Escape') {
         if (showRules) {
           setShowRules(false);
@@ -696,7 +706,7 @@ export default function SolitaireGame({ sdk }: GameComponentProps) {
         }
         return;
       }
-      if (showRules || autoCompleting || stateRef.current.won) return;
+      if (showRules || paused || autoCompleting || stateRef.current.won) return;
 
       if (ev.code === 'KeyZ') {
         ev.preventDefault();
@@ -724,6 +734,7 @@ export default function SolitaireGame({ sdk }: GameComponentProps) {
     handleStockClick,
     handleUndo,
     hintBudget,
+    paused,
     showRules,
   ]);
 

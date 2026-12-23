@@ -14,7 +14,7 @@ import {
   Undo2,
   Waves,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import enLocale from '../locales/en.json';
 import ruLocale from '../locales/ru.json';
 import { ShipSprite } from './ShipSprite';
@@ -179,10 +179,19 @@ export function BattleshipRoomGame({
   const [horizontal, setHorizontal] = useState<boolean>(true);
   const [hoverCell, setHoverCell] = useState<{ x: number; y: number } | null>(null);
 
-  // Sync draft ships whenever the server updates own_ships (e.g. after auto_place or rematch).
+  const lastServerShipsKeyRef = useRef<string>('');
+
+  // Sync draft ships only when server own_ships content genuinely changes (auto_place / rematch),
+  // avoiding wiping manual placement on unrelated opponent ready broadcasts.
   useEffect(() => {
     if (bs?.phase === 'placement' && Array.isArray(bs.own_ships)) {
-      setDraftShips([...bs.own_ships]);
+      const nextKey = JSON.stringify(bs.own_ships);
+      if (nextKey !== lastServerShipsKeyRef.current) {
+        lastServerShipsKeyRef.current = nextKey;
+        setDraftShips([...bs.own_ships]);
+      }
+    } else if (bs?.phase !== 'placement') {
+      lastServerShipsKeyRef.current = '';
     }
   }, [bs?.phase, bs?.own_ships]);
 

@@ -32,7 +32,7 @@ export default function MahjongGame({ sdk }: GameComponentProps) {
     generateSolvableBoard(mode, `${mode}-init-0`),
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [history, setHistory] = useState<readonly [string, string][]>([]);
+  const [history, setHistory] = useState<readonly [string, string, number][]>([]);
   const [score, setScore] = useState(0);
   const [combo, setCombo] = useState(1);
   const [shufflesUsed, setShufflesUsed] = useState(0);
@@ -234,7 +234,7 @@ export default function MahjongGame({ sdk }: GameComponentProps) {
 
   const handleTileClick = useCallback(
     (tile: BoardTile) => {
-      if (phase !== 'playing' || tile.removed) return;
+      if (phase !== 'playing' || paused || tile.removed) return;
       if (!freeIds.has(tile.id)) {
         sdk.audio.playCue?.('error');
         sdk.haptics.vibrate('error');
@@ -276,7 +276,7 @@ export default function MahjongGame({ sdk }: GameComponentProps) {
         setHintInfo(null);
         setCombo(nextCombo);
         setScore(nextScore);
-        setHistory((prev) => [...prev, [first.id, tile.id]]);
+        setHistory((prev) => [...prev, [first.id, tile.id, points]]);
         sdk.audio.playCue?.('score');
         sdk.haptics.vibrate('tap');
 
@@ -299,27 +299,28 @@ export default function MahjongGame({ sdk }: GameComponentProps) {
         window.setTimeout(() => setMismatchIds(null), 420);
       }
     },
-    [combo, freeIds, handleVictory, phase, score, sdk, selectedId, t, tiles],
+    [combo, freeIds, handleVictory, paused, phase, score, sdk, selectedId, t, tiles],
   );
 
   const handleUndo = useCallback(() => {
-    if (phase !== 'playing' || history.length === 0) return;
+    if (phase !== 'playing' || paused || history.length === 0) return;
     const last = history[history.length - 1];
     if (!last) return;
-    const [idA, idB] = last;
+    const [idA, idB, points] = last;
     setTiles((prev) =>
       prev.map((tile) => (tile.id === idA || tile.id === idB ? { ...tile, removed: false } : tile)),
     );
+    setScore((prev) => Math.max(0, prev - points));
     setHistory((prev) => prev.slice(0, -1));
     setSelectedId(null);
     setHintInfo(null);
     setCombo(1);
     sdk.audio.playCue?.('click');
     sdk.hud.toast(t('status.undoToast'), 'info');
-  }, [history, phase, sdk, t]);
+  }, [history, paused, phase, sdk, t]);
 
   const handleShuffle = useCallback(() => {
-    if (phase !== 'playing' || activeTiles.length < 2) return;
+    if (phase !== 'playing' || paused || activeTiles.length < 2) return;
     const nextCount = shufflesUsed + 1;
     setTiles((prev) => reshuffleRemainingSolvable(prev, `${seedRef.current}:s${nextCount}`));
     setShufflesUsed(nextCount);
@@ -328,10 +329,10 @@ export default function MahjongGame({ sdk }: GameComponentProps) {
     setCombo(1);
     sdk.audio.playCue?.('click');
     sdk.hud.toast(t('status.shuffledToast'), 'info');
-  }, [activeTiles.length, phase, sdk, shufflesUsed, t]);
+  }, [activeTiles.length, paused, phase, sdk, shufflesUsed, t]);
 
   const handleApplyHint = useCallback((): boolean => {
-    if (phase !== 'playing') return false;
+    if (phase !== 'playing' || paused) return false;
     const best = findBestHintPair(tiles);
     if (!best) {
       sdk.hud.toast(t('hint.noneAvailable'), 'warning');
@@ -341,7 +342,7 @@ export default function MahjongGame({ sdk }: GameComponentProps) {
     setSelectedId(best.tileAId);
     sdk.audio.playCue?.('score');
     return true;
-  }, [phase, sdk, t, tiles]);
+  }, [paused, phase, sdk, t, tiles]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

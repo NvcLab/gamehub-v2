@@ -215,12 +215,17 @@ export function RewardSpotlightModal({
           <div className="mt-4">
             <a
               href={item.href}
-              target="_blank"
-              rel="noopener noreferrer"
+              target={item.external ? '_blank' : undefined}
+              rel={item.external ? 'noopener noreferrer' : undefined}
+              onClick={() => {
+                if (!item.external) {
+                  onDismiss();
+                }
+              }}
               className="inline-flex items-center gap-1.5 rounded-xl bg-white/20 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/30"
             >
               <span>{isRu ? item.ctaRu : item.ctaEn}</span>
-              <ExternalLink className="size-3.5" aria-hidden="true" />
+              {item.external ? <ExternalLink className="size-3.5" aria-hidden="true" /> : null}
             </a>
           </div>
         </div>

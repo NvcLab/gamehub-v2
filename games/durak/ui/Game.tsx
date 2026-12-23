@@ -363,6 +363,25 @@ function applyTransfer(state: SoloDurakState, seat: number, cardId: string): Sol
     finishedOrder.push(seat);
   }
 
+  const remaining = Array.from({ length: state.playerCount }, (_, idx) => idx).filter(
+    (idx) => !finishedOrder.includes(idx) && (nextHands[idx]?.length ?? 0) > 0,
+  );
+  if (state.deck.length === 0 && remaining.length <= 1) {
+    const loser = remaining.length === 1 ? (remaining[0] ?? null) : null;
+    return {
+      ...state,
+      status: 'finished',
+      hands: nextHands,
+      table: [],
+      attacker: seat,
+      defender: nextDef,
+      passedAttackers: [],
+      finishedOrder,
+      winner: finishedOrder[0] ?? null,
+      loser,
+    };
+  }
+
   return {
     ...state,
     hands: nextHands,
@@ -401,7 +420,7 @@ function applyPass(state: SoloDurakState, seat: number): SoloDurakState {
     .filter((s) => isSeatActive(state, s) && s !== state.defender)
     .every((s) => passed.includes(s));
 
-  if (seat === state.attacker || allPassed) {
+  if (allPassed) {
     const nextHands = state.hands.map((h) => [...h]);
     return refillAndAdvance(state, nextHands, [...state.deck], state.table.length * 2, false);
   }

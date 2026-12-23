@@ -454,11 +454,22 @@ export default function SuikaMergeGame({ sdk }: GameComponentProps) {
   // Keyboard controls strictly via KeyboardEvent.code
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
       if (e.code === 'Escape' && showRules) {
         setShowRules(false);
         return;
       }
-      if (showRules) return;
+      if (showRules || pausedRef.current) return;
 
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
         e.preventDefault();
@@ -479,7 +490,7 @@ export default function SuikaMergeGame({ sdk }: GameComponentProps) {
         if (hintBudget.canRequestHint) {
           void hintBudget.requestHint(applySmartHint);
         }
-      } else if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      } else if (e.code === 'KeyR') {
         e.preventDefault();
         void startNewRun();
       }

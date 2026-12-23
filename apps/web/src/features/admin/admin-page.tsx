@@ -111,6 +111,7 @@ export function AdminPage() {
   const queryClient = useQueryClient();
   const authUser = useAuthStore((state) => state.user);
   const authMode = useAuthStore((state) => state.mode);
+  const authStatus = useAuthStore((state) => state.status);
   const login = useAuthStore((state) => state.login);
   const serverProfile = useAuthStore((state) => state.serverProfile);
   const effectiveRole = serverProfile?.role ?? authUser?.role ?? 'user';
@@ -333,6 +334,16 @@ export function AdminPage() {
       freezes: String(u.streak_freezes_left ?? 0),
     });
   };
+
+  if (authStatus === 'initializing' || authStatus === 'authenticating') {
+    return (
+      <Card className="mx-auto max-w-lg border-border bg-surface">
+        <CardContent className="p-8 text-center text-sm text-muted-foreground">
+          {locale === 'ru' ? 'Загрузка панели управления...' : 'Loading admin panel...'}
+        </CardContent>
+      </Card>
+    );
+  }
 
   if (!isStaff) {
     return (
