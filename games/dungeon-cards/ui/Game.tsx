@@ -5,21 +5,14 @@ import {
   BookOpen,
   Coins,
   Crown,
-  Droplets,
-  Flame,
-  FlaskConical,
-  Gem,
   Ghost,
-  Gift,
   Heart,
   RotateCcw,
-  ScrollText,
   Shield,
   Skull,
   Sparkles,
   Sword,
   Swords,
-  TriangleAlert,
   Wand2,
   X,
   Zap,
@@ -63,47 +56,250 @@ function renderWeaponIcon(kind: WeaponKind | null, className: string) {
 }
 
 function renderCardIcon(card: DungeonCard, mode: DungeonMode) {
-  const iconClass = 'size-7 sm:size-8 shrink-0';
+  const artClass = 'size-10 sm:size-12 shrink-0 drop-shadow-sm';
   switch (card.kind) {
     case 'hero':
       return mode === 'rogue' ? (
-        <Ghost className={`${iconClass} text-violet-400`} aria-hidden="true" />
+        <svg viewBox="0 0 48 48" aria-hidden="true" className={artClass}>
+          <path
+            d="M24 6 C14 6 9 15 9 25 L11 40 L24 35 L37 40 L39 25 C39 15 34 6 24 6 Z"
+            fill="#4c1d95"
+            stroke="#c4b5fd"
+            strokeWidth="2"
+          />
+          <path
+            d="M15 22 Q24 27 33 22"
+            fill="none"
+            stroke="#1e1b4b"
+            strokeWidth="5"
+            strokeLinecap="round"
+          />
+          <circle cx="19" cy="21" r="2.2" fill="#e9d5ff" />
+          <circle cx="29" cy="21" r="2.2" fill="#e9d5ff" />
+        </svg>
       ) : (
-        <Swords className={`${iconClass} text-orange-400`} aria-hidden="true" />
+        <svg viewBox="0 0 48 48" aria-hidden="true" className={artClass}>
+          <path
+            d="M12 20 C12 11 17 7 24 7 C31 7 36 11 36 20 V34 L24 41 L12 34 Z"
+            fill="#9a3412"
+            stroke="#fdba74"
+            strokeWidth="2"
+          />
+          <rect x="16" y="19" width="16" height="5" rx="2.5" fill="#1c1917" />
+          <path d="M24 10 V36" stroke="#fbbf24" strokeWidth="2.5" strokeLinecap="round" />
+          <path
+            d="M19 6 Q24 2 29 6"
+            fill="none"
+            stroke="#f97316"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+        </svg>
       );
     case 'monster':
       switch (card.monsterKind) {
         case 'dragon':
-          return <Crown className={`${iconClass} text-amber-300`} aria-hidden="true" />;
+          return (
+            <svg viewBox="0 0 48 48" aria-hidden="true" className={artClass}>
+              <path
+                d="M10 10 L17 18 L24 12 L31 18 L38 10 L36 28 L24 42 L12 28 Z"
+                fill="#7f1d1d"
+                stroke="#fbbf24"
+                strokeWidth="2"
+              />
+              <polygon points="16,24 22,27 18,29" fill="#fde047" />
+              <polygon points="32,24 26,27 30,29" fill="#fde047" />
+              <path
+                d="M18 34 L24 38 L30 34"
+                fill="none"
+                stroke="#f97316"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+              />
+            </svg>
+          );
         case 'skeleton':
-          return <Skull className={`${iconClass} text-slate-300`} aria-hidden="true" />;
+          return (
+            <svg viewBox="0 0 48 48" aria-hidden="true" className={artClass}>
+              <circle cx="24" cy="21" r="13" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="2" />
+              <rect
+                x="17"
+                y="31"
+                width="14"
+                height="9"
+                rx="3"
+                fill="#e2e8f0"
+                stroke="#94a3b8"
+                strokeWidth="2"
+              />
+              <circle cx="19" cy="20" r="3.2" fill="#0f172a" />
+              <circle cx="29" cy="20" r="3.2" fill="#0f172a" />
+              <path d="M22 26 L24 23 L26 26 Z" fill="#0f172a" />
+              <line x1="21" y1="34" x2="21" y2="39" stroke="#475569" strokeWidth="1.8" />
+              <line x1="27" y1="34" x2="27" y2="39" stroke="#475569" strokeWidth="1.8" />
+            </svg>
+          );
         case 'orc':
-          return <Axe className={`${iconClass} text-red-400`} aria-hidden="true" />;
+          return (
+            <svg viewBox="0 0 48 48" aria-hidden="true" className={artClass}>
+              <rect
+                x="10"
+                y="10"
+                width="28"
+                height="28"
+                rx="9"
+                fill="#365314"
+                stroke="#84cc16"
+                strokeWidth="2"
+              />
+              <circle cx="18" cy="21" r="2.6" fill="#fef08a" />
+              <circle cx="30" cy="21" r="2.6" fill="#fef08a" />
+              <path d="M15 31 H33" stroke="#1a2e05" strokeWidth="3" strokeLinecap="round" />
+              <polygon points="17,31 19,25 21,31" fill="#f8fafc" />
+              <polygon points="27,31 29,25 31,31" fill="#f8fafc" />
+            </svg>
+          );
         case 'vampire':
-          return <Flame className={`${iconClass} text-rose-400`} aria-hidden="true" />;
+          return (
+            <svg viewBox="0 0 48 48" aria-hidden="true" className={artClass}>
+              <path
+                d="M8 14 L24 22 L40 14 L36 38 L24 43 L12 38 Z"
+                fill="#4c0519"
+                stroke="#fb7185"
+                strokeWidth="2"
+              />
+              <circle cx="24" cy="22" r="10" fill="#fce7f3" />
+              <circle cx="20" cy="21" r="2" fill="#e11d48" />
+              <circle cx="28" cy="21" r="2" fill="#e11d48" />
+              <polygon
+                points="20,27 21.5,31 23,27"
+                fill="#ffffff"
+                stroke="#e11d48"
+                strokeWidth="0.8"
+              />
+              <polygon
+                points="25,27 26.5,31 28,27"
+                fill="#ffffff"
+                stroke="#e11d48"
+                strokeWidth="0.8"
+              />
+            </svg>
+          );
         default:
-          return <Droplets className={`${iconClass} text-lime-400`} aria-hidden="true" />;
+          return (
+            <svg viewBox="0 0 48 48" aria-hidden="true" className={artClass}>
+              <path
+                d="M10 34 C10 18 16 11 24 11 C32 11 38 18 38 34 C38 39 33 41 24 41 C15 41 10 39 10 34 Z"
+                fill="#65a30d"
+                stroke="#bef264"
+                strokeWidth="2"
+              />
+              <circle cx="19" cy="25" r="2.6" fill="#1a2e05" />
+              <circle cx="29" cy="25" r="2.6" fill="#1a2e05" />
+              <ellipse cx="17" cy="17" rx="4" ry="2" fill="#ecfccb" opacity="0.7" />
+            </svg>
+          );
       }
     case 'weapon':
-      return renderWeaponIcon(card.weaponKind ?? 'sword', `${iconClass} text-amber-400`);
+      return renderWeaponIcon(
+        card.weaponKind ?? 'sword',
+        'size-8 sm:size-9 shrink-0 text-amber-400',
+      );
     case 'shield':
-      return <Shield className={`${iconClass} text-sky-400`} aria-hidden="true" />;
+      return (
+        <svg viewBox="0 0 48 48" aria-hidden="true" className={artClass}>
+          <path
+            d="M24 6 L39 12 V24 C39 34 31 40 24 43 C17 40 9 34 9 24 V12 Z"
+            fill="#0369a1"
+            stroke="#7dd3fc"
+            strokeWidth="2.2"
+          />
+          <path d="M24 12 V37 M15 22 H33" stroke="#e0f2fe" strokeWidth="3" strokeLinecap="round" />
+        </svg>
+      );
     case 'potion':
-      return <FlaskConical className={`${iconClass} text-emerald-400`} aria-hidden="true" />;
+      return (
+        <svg viewBox="0 0 48 48" aria-hidden="true" className={artClass}>
+          <rect x="20" y="7" width="8" height="6" rx="2" fill="#d97706" />
+          <path
+            d="M19 13 H29 V19 L37 31 C39 35 36 41 31 41 H17 C12 41 9 35 11 31 L19 19 Z"
+            fill="#10b981"
+            stroke="#a7f3d0"
+            strokeWidth="2"
+          />
+          <circle cx="21" cy="31" r="2.5" fill="#d1fae5" opacity="0.8" />
+          <circle cx="28" cy="34" r="1.8" fill="#d1fae5" opacity="0.8" />
+        </svg>
+      );
     case 'gold':
-      return <Coins className={`${iconClass} text-yellow-400`} aria-hidden="true" />;
+      return (
+        <svg viewBox="0 0 48 48" aria-hidden="true" className={artClass}>
+          <circle cx="20" cy="28" r="11" fill="#eab308" stroke="#fef08a" strokeWidth="2" />
+          <circle cx="29" cy="22" r="11" fill="#f59e0b" stroke="#fef08a" strokeWidth="2" />
+          <text x="29" y="27" textAnchor="middle" fill="#78350f" fontSize="14" fontWeight="900">
+            $
+          </text>
+        </svg>
+      );
     case 'ruby':
-      return <Gem className={`${iconClass} text-pink-400`} aria-hidden="true" />;
+      return (
+        <svg viewBox="0 0 48 48" aria-hidden="true" className={artClass}>
+          <polygon
+            points="24,6 39,18 32,40 16,40 9,18"
+            fill="#ec4899"
+            stroke="#fbcfe8"
+            strokeWidth="2"
+          />
+          <polygon points="24,11 33,19 24,35 15,19" fill="#f472b6" opacity="0.7" />
+        </svg>
+      );
     case 'chest':
-      return <Gift className={`${iconClass} text-purple-400`} aria-hidden="true" />;
+      return (
+        <svg viewBox="0 0 48 48" aria-hidden="true" className={artClass}>
+          <rect
+            x="8"
+            y="14"
+            width="32"
+            height="24"
+            rx="5"
+            fill="#7c2d12"
+            stroke="#fbbf24"
+            strokeWidth="2.2"
+          />
+          <line x1="8" y1="24" x2="40" y2="24" stroke="#fbbf24" strokeWidth="2.5" />
+          <rect x="20" y="21" width="8" height="8" rx="2" fill="#fde047" />
+        </svg>
+      );
     case 'trap':
       return card.armed ? (
-        <TriangleAlert className={`${iconClass} text-red-400`} aria-hidden="true" />
+        <svg viewBox="0 0 48 48" aria-hidden="true" className={artClass}>
+          <polygon points="10,38 16,14 22,38" fill="#ef4444" stroke="#fecaca" strokeWidth="1.5" />
+          <polygon points="18,38 24,10 30,38" fill="#dc2626" stroke="#fecaca" strokeWidth="1.5" />
+          <polygon points="26,38 32,14 38,38" fill="#ef4444" stroke="#fecaca" strokeWidth="1.5" />
+          <rect x="8" y="36" width="32" height="5" rx="2" fill="#7f1d1d" />
+        </svg>
       ) : (
-        <Zap className={`${iconClass} text-emerald-400/80`} aria-hidden="true" />
+        <Zap className="size-8 shrink-0 text-emerald-400/80" aria-hidden="true" />
       );
     case 'scroll':
-      return <ScrollText className={`${iconClass} text-orange-400`} aria-hidden="true" />;
+      return (
+        <svg viewBox="0 0 48 48" aria-hidden="true" className={artClass}>
+          <rect
+            x="11"
+            y="10"
+            width="26"
+            height="28"
+            rx="4"
+            fill="#fef3c7"
+            stroke="#f59e0b"
+            strokeWidth="2"
+          />
+          <path
+            d="M24 16 C28 21 30 24 27 29 C25 32 21 32 20 28 C19 25 22 22 24 16 Z"
+            fill="#f97316"
+          />
+        </svg>
+      );
   }
 }
 

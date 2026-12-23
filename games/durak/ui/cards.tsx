@@ -82,6 +82,123 @@ export function SuitSvg({
   }
 }
 
+function CourtOrPipCenter({
+  rank,
+  suit,
+  red,
+  compact,
+}: {
+  readonly rank: number;
+  readonly suit: DurakSuit;
+  readonly red: boolean;
+  readonly compact: boolean;
+}) {
+  const accent = red ? '#e11d48' : '#1e293b';
+  const gold = '#d97706';
+
+  // Ace: ornate framed medallion
+  if (rank === 14) {
+    return (
+      <div className="relative flex items-center justify-center">
+        <svg
+          viewBox="0 0 48 48"
+          aria-hidden="true"
+          className={compact ? 'size-8 sm:size-9' : 'size-11 sm:size-12'}
+        >
+          <circle
+            cx="24"
+            cy="24"
+            r="20"
+            fill="none"
+            stroke={gold}
+            strokeWidth="1.5"
+            strokeDasharray="3 2"
+            opacity="0.7"
+          />
+          <circle
+            cx="24"
+            cy="24"
+            r="16"
+            fill={red ? '#fff1f2' : '#f1f5f9'}
+            stroke={accent}
+            strokeWidth="1.2"
+            opacity="0.8"
+          />
+        </svg>
+        <SuitSvg
+          suit={suit}
+          className={`absolute ${compact ? 'size-4 sm:size-5' : 'size-6 sm:size-7'}`}
+        />
+      </div>
+    );
+  }
+
+  // Court cards: Jack (11), Queen (12), King (13)
+  if (rank >= 11 && rank <= 13) {
+    return (
+      <div
+        className={`relative flex flex-col items-center justify-center rounded-md border ${
+          red
+            ? 'border-rose-300/70 bg-gradient-to-b from-rose-50 via-amber-50/60 to-rose-50'
+            : 'border-slate-300/80 bg-gradient-to-b from-slate-100 via-amber-50/50 to-slate-100'
+        } ${compact ? 'h-9 w-9' : 'h-12 w-11 sm:h-14 sm:w-13'}`}
+      >
+        <svg viewBox="0 0 40 40" aria-hidden="true" className="h-full w-full p-0.5">
+          {rank === 13 ? (
+            <>
+              <path
+                d="M8 22 L11 11 L17 17 L20 9 L23 17 L29 11 L32 22 Z"
+                fill={gold}
+                stroke="#92400e"
+                strokeWidth="1.2"
+              />
+              <rect x="8" y="23" width="24" height="4" rx="1.5" fill={accent} />
+              <circle cx="20" cy="32" r="2.5" fill={accent} />
+            </>
+          ) : rank === 12 ? (
+            <>
+              <path
+                d="M10 21 L13 12 L20 17 L27 12 L30 21 Z"
+                fill={gold}
+                stroke="#92400e"
+                strokeWidth="1.2"
+              />
+              <circle cx="13" cy="11" r="2" fill={accent} />
+              <circle cx="20" cy="9" r="2.3" fill={accent} />
+              <circle cx="27" cy="11" r="2" fill={accent} />
+              <path
+                d="M13 26 Q20 33 27 26"
+                fill="none"
+                stroke={accent}
+                strokeWidth="2.2"
+                strokeLinecap="round"
+              />
+            </>
+          ) : (
+            <>
+              <path
+                d="M12 11 H28 V21 C28 27 20 32 20 32 C20 32 12 27 12 21 Z"
+                fill={accent}
+                fillOpacity="0.14"
+                stroke={accent}
+                strokeWidth="1.8"
+              />
+              <path
+                d="M20 14 V27 M15 19 H25"
+                stroke={gold}
+                strokeWidth="2.2"
+                strokeLinecap="round"
+              />
+            </>
+          )}
+        </svg>
+      </div>
+    );
+  }
+
+  return <SuitSvg suit={suit} className={compact ? 'size-5 sm:size-6' : 'size-7 sm:size-8'} />;
+}
+
 export function PlayingCard({
   card,
   trumpSuit,
@@ -147,7 +264,7 @@ export function PlayingCard({
           red ? 'text-rose-600' : 'text-slate-900'
         }`}
       >
-        <SuitSvg suit={card.suit} className={compact ? 'size-5 sm:size-6' : 'size-7 sm:size-8'} />
+        <CourtOrPipCenter rank={card.rank} suit={card.suit} red={red} compact={compact} />
       </div>
 
       <div
@@ -200,11 +317,19 @@ export function CardBack({ compact = false }: { readonly compact?: boolean }) {
   return (
     <div
       aria-hidden="true"
-      className={`shrink-0 select-none rounded-lg border border-rose-200/70 bg-gradient-to-br from-rose-700 via-rose-800 to-rose-950 p-1 shadow-md ${
+      className={`shrink-0 select-none overflow-hidden rounded-lg border-2 border-amber-200/80 bg-gradient-to-br from-rose-800 via-rose-900 to-rose-950 p-1 shadow-md ${
         compact ? 'h-10 w-7 sm:h-12 sm:w-8' : 'h-[82px] w-[58px] sm:h-[96px] sm:w-[68px]'
       }`}
     >
-      <div className="h-full w-full rounded border border-rose-300/35 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.22)_1px,transparent_1px)] [background-size:6px_6px]" />
+      <div className="flex h-full w-full items-center justify-center rounded-[4px] border border-amber-300/50 bg-[repeating-linear-gradient(45deg,rgba(251,191,36,0.14)_0px,rgba(251,191,36,0.14)_2px,transparent_2px,transparent_7px),repeating-linear-gradient(-45deg,rgba(251,191,36,0.14)_0px,rgba(251,191,36,0.14)_2px,transparent_2px,transparent_7px)]">
+        <div
+          className={
+            compact
+              ? 'size-2.5 rotate-45 border border-amber-300/75 bg-rose-700/80'
+              : 'size-5 rotate-45 border border-amber-300/80 bg-rose-700/80 shadow-inner'
+          }
+        />
+      </div>
     </div>
   );
 }

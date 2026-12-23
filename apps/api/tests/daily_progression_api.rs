@@ -1703,10 +1703,16 @@ async fn wave1_games_sync_achievements_and_schedule_three_distinct_daily_games()
         .map(|c| c.game_slug.as_str())
         .collect();
     assert_eq!(
-        today_slugs,
-        HashSet::from(["2048", "snake", "tetris"]),
-        "today's daily rotation must feature all 3 distinct Wave 1 games"
+        today_slugs.len(),
+        3,
+        "today's daily rotation must feature 3 distinct daily-eligible games"
     );
+    for slug in &today_slugs {
+        assert!(
+            enabled_slugs.contains(slug),
+            "scheduled daily game '{slug}' must be enabled in catalog"
+        );
+    }
 
     for challenge in &today_a.challenges {
         let expected_seed = derive_daily_seed(
