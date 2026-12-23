@@ -11,13 +11,16 @@ import {
   Shuffle,
   Trash2,
   Trophy,
+  Undo2,
   Waves,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import enLocale from '../locales/en.json';
 import ruLocale from '../locales/ru.json';
+import { ShipSprite } from './ShipSprite';
 
 const BOARD_SIZE = 10;
+const BOARD_INDICES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 const COL_LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'] as const;
 const FLEET_SPEC = [4, 3, 3, 2, 2, 2, 1, 1, 1, 1] as const;
 const SHIP_GROUPS = [
@@ -303,108 +306,172 @@ export function BattleshipRoomGame({
       readonly shipsLeft: number;
       readonly interactive: boolean;
       readonly isEnemyRadar: boolean;
+      readonly ships?: readonly ShipPayload[];
       readonly showPlacementPreview?: boolean;
       readonly highlightLastShot?: boolean;
       readonly onCellClick?: (x: number, y: number) => void;
     },
-  ) => (
-    <div className="w-full max-w-[400px] select-none rounded-2xl border border-sky-500/25 bg-card/90 p-2 shadow-sm sm:p-3">
-      <div className="mb-2 flex items-center justify-between gap-2 px-1">
-        <div className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-foreground sm:text-sm">
-          {opts.isEnemyRadar ? (
-            <Crosshair className="size-4 shrink-0 text-sky-500" aria-hidden="true" />
-          ) : (
-            <Shield className="size-4 shrink-0 text-emerald-500" aria-hidden="true" />
-          )}
-          <span className="truncate">{opts.title}</span>
+  ) => {
+    const showGhostSprite =
+      Boolean(opts.showPlacementPreview) &&
+      hoverCell !== null &&
+      (remainingByLength.get(selectedLength) ?? 0) > 0;
+
+    return (
+      <div className="w-full max-w-[420px] select-none rounded-2xl border border-sky-500/25 bg-card/90 p-2 shadow-sm sm:p-3">
+        <div className="mb-2 flex items-center justify-between gap-2 px-1">
+          <div className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-foreground sm:text-sm">
+            {opts.isEnemyRadar ? (
+              <Crosshair className="size-4 shrink-0 text-sky-500" aria-hidden="true" />
+            ) : (
+              <Shield className="size-4 shrink-0 text-emerald-500" aria-hidden="true" />
+            )}
+            <span className="truncate">{opts.title}</span>
+          </div>
+          <span className="shrink-0 rounded-full bg-sky-500/12 px-2 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+            {formatTemplate(copy.boards.shipsLeft, { count: opts.shipsLeft })}
+          </span>
         </div>
-        <span className="shrink-0 rounded-full bg-sky-500/12 px-2 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
-          {formatTemplate(copy.boards.shipsLeft, { count: opts.shipsLeft })}
-        </span>
-      </div>
 
-      <div className="grid grid-cols-11 gap-[2px] text-center text-[10px] font-semibold text-muted-foreground">
-        <div />
-        {COL_LABELS.map((label) => (
-          <div key={`${opts.title}-col-${label}`} className="pb-0.5">
-            {label}
+        <div className="grid grid-cols-[20px_1fr] gap-1">
+          <div />
+          <div className="grid grid-cols-10 text-center text-[10px] font-semibold text-muted-foreground">
+            {COL_LABELS.map((label) => (
+              <div key={`${opts.title}-col-${label}`} className="pb-0.5">
+                {label}
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
+        </div>
 
-      <div
-        role="application"
-        aria-label={opts.title}
-        className="grid grid-cols-11 gap-[2px]"
-        onMouseLeave={() => {
-          if (opts.showPlacementPreview) setHoverCell(null);
-        }}
-      >
-        {Array.from({ length: BOARD_SIZE }, (_, i) => i).map((y) => (
-          <div key={`${opts.title}-row-${y}`} className="contents">
-            <div className="flex items-center justify-center text-[10px] font-semibold text-muted-foreground">
-              {y + 1}
+        <div className="grid grid-cols-[20px_1fr] gap-1">
+          <div className="grid grid-rows-10 text-center text-[10px] font-semibold text-muted-foreground">
+            {BOARD_INDICES.map((y) => (
+              <div key={`${opts.title}-row-${y}`} className="flex items-center justify-center">
+                {y + 1}
+              </div>
+            ))}
+          </div>
+
+          <div
+            role="application"
+            aria-label={opts.title}
+            className="relative aspect-square w-full overflow-hidden rounded-xl border border-sky-500/25 bg-sky-950/10 dark:bg-sky-950/40"
+            onMouseLeave={() => {
+              if (opts.showPlacementPreview) setHoverCell(null);
+            }}
+            onContextMenu={(e) => {
+              if (opts.showPlacementPreview) {
+                e.preventDefault();
+                setHorizontal((h) => !h);
+              }
+            }}
+          >
+            <div className="grid h-full w-full grid-cols-10 grid-rows-10">
+              {BOARD_INDICES.map((y) =>
+                BOARD_INDICES.map((x) => {
+                  const cell = cells[y]?.[x] ?? 'unknown';
+                  const isPreview = opts.showPlacementPreview && previewInfo.cells.has(`${x},${y}`);
+                  const isLast =
+                    Boolean(opts.highlightLastShot) &&
+                    bs.last_shot !== null &&
+                    bs.last_shot.x === x &&
+                    bs.last_shot.y === y;
+
+                  let cellStyle = 'border-sky-500/15 bg-transparent';
+                  if (cell === 'sunk') {
+                    cellStyle = 'border-rose-500/50 bg-rose-600/25 text-rose-400';
+                  } else if (cell === 'hit') {
+                    cellStyle = 'border-amber-400/50 bg-amber-500/20 text-amber-400';
+                  } else if (cell === 'miss') {
+                    cellStyle = 'border-sky-500/15 bg-slate-500/15 text-muted-foreground';
+                  }
+
+                  if (isPreview) {
+                    cellStyle = previewInfo.valid
+                      ? 'border-emerald-400/70 bg-emerald-500/20'
+                      : 'border-rose-400/70 bg-rose-500/25';
+                  }
+
+                  const canClick =
+                    opts.interactive && (opts.showPlacementPreview || cell === 'unknown');
+
+                  return (
+                    <button
+                      key={`${opts.title}-${x}-${y}`}
+                      type="button"
+                      disabled={!canClick}
+                      aria-label={`${COL_LABELS[x]}${y + 1}`}
+                      onMouseEnter={() => {
+                        if (opts.showPlacementPreview) setHoverCell({ x, y });
+                      }}
+                      onClick={() => {
+                        if (canClick) opts.onCellClick?.(x, y);
+                      }}
+                      className={`relative z-20 flex items-center justify-center border-[0.5px] transition-colors ${cellStyle} ${
+                        isLast ? 'ring-2 ring-inset ring-sky-400' : ''
+                      } ${canClick ? 'cursor-pointer hover:bg-sky-400/15 active:scale-95' : 'cursor-default'}`}
+                    >
+                      {cell === 'sunk' ? (
+                        <Flame className="size-3.5 text-rose-400 sm:size-4" aria-hidden="true" />
+                      ) : cell === 'hit' ? (
+                        <Crosshair
+                          className="size-3.5 text-amber-400 sm:size-4"
+                          aria-hidden="true"
+                        />
+                      ) : cell === 'miss' ? (
+                        <span className="size-1.5 rounded-full bg-sky-300/70 dark:bg-sky-400/60" />
+                      ) : null}
+                    </button>
+                  );
+                }),
+              )}
             </div>
-            {Array.from({ length: BOARD_SIZE }, (_, i) => i).map((x) => {
-              const cell = cells[y]?.[x] ?? 'unknown';
-              const isPreview = opts.showPlacementPreview && previewInfo.cells.has(`${x},${y}`);
-              const isLast =
-                Boolean(opts.highlightLastShot) &&
-                bs.last_shot !== null &&
-                bs.last_shot.x === x &&
-                bs.last_shot.y === y;
 
-              let cellStyle = 'bg-sky-950/5 dark:bg-sky-950/35 border-border/60';
-              if (cell === 'sunk') {
-                cellStyle = 'bg-rose-600/85 border-rose-500 text-white';
-              } else if (cell === 'hit') {
-                cellStyle = 'bg-amber-500/85 border-amber-400 text-white';
-              } else if (cell === 'miss') {
-                cellStyle = 'bg-muted/70 border-border/50 text-muted-foreground';
-              } else if (cell === 'ship') {
-                cellStyle = 'bg-sky-600/85 border-sky-500 text-white';
-              }
-
-              if (isPreview) {
-                cellStyle = previewInfo.valid
-                  ? 'bg-emerald-500/40 border-emerald-500 ring-1 ring-emerald-400'
-                  : 'bg-rose-500/40 border-rose-500 ring-1 ring-rose-400';
-              }
-
-              const canClick =
-                opts.interactive && (opts.showPlacementPreview || cell === 'unknown');
-
-              return (
-                <button
-                  key={`${opts.title}-${x}-${y}`}
-                  type="button"
-                  disabled={!canClick}
-                  aria-label={`${COL_LABELS[x]}${y + 1}`}
-                  onMouseEnter={() => {
-                    if (opts.showPlacementPreview) setHoverCell({ x, y });
+            {/* ShipSprite overlay */}
+            <div className="pointer-events-none absolute inset-0 z-10">
+              {(opts.ships ?? []).map((ship) => (
+                <div
+                  key={`${opts.title}-ship-${ship.x}-${ship.y}-${ship.length}-${ship.horizontal ? 'H' : 'V'}`}
+                  style={{
+                    left: `${ship.x * 10}%`,
+                    top: `${ship.y * 10}%`,
+                    width: `${(ship.horizontal ? ship.length : 1) * 10}%`,
+                    height: `${(ship.horizontal ? 1 : ship.length) * 10}%`,
                   }}
-                  onClick={() => {
-                    if (canClick) opts.onCellClick?.(x, y);
-                  }}
-                  className={`relative flex aspect-square items-center justify-center rounded-[5px] border transition-all ${cellStyle} ${
-                    isLast ? 'ring-2 ring-sky-400 ring-offset-1 ring-offset-background' : ''
-                  } ${canClick ? 'cursor-pointer hover:brightness-110 active:scale-95' : 'cursor-default'}`}
+                  className="absolute p-[2px]"
                 >
-                  {cell === 'sunk' ? (
-                    <Flame className="size-3.5 sm:size-4" aria-hidden="true" />
-                  ) : cell === 'hit' ? (
-                    <Crosshair className="size-3.5 sm:size-4" aria-hidden="true" />
-                  ) : cell === 'miss' ? (
-                    <span className="size-1.5 rounded-full bg-current opacity-70" />
-                  ) : null}
-                </button>
-              );
-            })}
+                  <ShipSprite
+                    size={ship.length}
+                    orientation={ship.horizontal ? 'H' : 'V'}
+                    variant={ship.sunk ? 'sunk' : opts.isEnemyRadar ? 'enemy' : 'ally'}
+                  />
+                </div>
+              ))}
+
+              {showGhostSprite && hoverCell ? (
+                <div
+                  style={{
+                    left: `${hoverCell.x * 10}%`,
+                    top: `${hoverCell.y * 10}%`,
+                    width: `${(horizontal ? selectedLength : 1) * 10}%`,
+                    height: `${(horizontal ? 1 : selectedLength) * 10}%`,
+                  }}
+                  className="absolute p-[2px] transition-all duration-75"
+                >
+                  <ShipSprite
+                    size={selectedLength}
+                    orientation={horizontal ? 'H' : 'V'}
+                    variant={previewInfo.valid ? 'preview-valid' : 'preview-invalid'}
+                  />
+                </div>
+              ) : null}
+            </div>
           </div>
-        ))}
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   const statusHeadline = (() => {
     if (room.phase === 'waiting') return copy.room.waiting;
@@ -494,6 +561,7 @@ export function BattleshipRoomGame({
                 shipsLeft: draftShips.length,
                 interactive: !yourReady,
                 isEnemyRadar: false,
+                ships: draftShips,
                 showPlacementPreview: !yourReady,
                 onCellClick: handlePlacementClick,
               })}
@@ -546,13 +614,15 @@ export function BattleshipRoomGame({
                           ×{rem}
                         </span>
                       </div>
-                      <div className="flex gap-1">
-                        {Array.from({ length: group.length }, (_, i) => i).map((seg) => (
-                          <span
-                            key={`room-seg-${group.key}-${seg}`}
-                            className="h-2.5 w-4 rounded-[3px] bg-sky-500/80"
-                          />
-                        ))}
+                      <div
+                        style={{ width: `${Math.min(115, group.length * 22)}px`, height: '20px' }}
+                      >
+                        <ShipSprite
+                          size={group.length}
+                          orientation="H"
+                          variant={active ? 'preview-valid' : 'ally'}
+                          compact
+                        />
                       </div>
                     </button>
                   );
@@ -571,6 +641,19 @@ export function BattleshipRoomGame({
                     {copy.placement.rotate} ·{' '}
                     {horizontal ? copy.placement.horizontal : copy.placement.vertical}
                   </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={yourReady || draftShips.length === 0}
+                  onClick={() => {
+                    const removed = draftShips[draftShips.length - 1];
+                    setDraftShips((prev) => prev.slice(0, -1));
+                    if (removed) setSelectedLength(removed.length);
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border/70 bg-background px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+                >
+                  <Undo2 className="size-3.5" aria-hidden="true" />
+                  <span>{copy.placement.undo}</span>
                 </button>
               </div>
 
@@ -683,6 +766,7 @@ export function BattleshipRoomGame({
                   shipsLeft: bs.ships_remaining[enemySeat] ?? 0,
                   interactive: isMyTurn,
                   isEnemyRadar: true,
+                  ships: (bs.enemy_sunk_ships ?? []).map((s) => ({ ...s, sunk: true })),
                   highlightLastShot: bs.last_shot?.shooter === yourSeat,
                   onCellClick: (x, y) => onAction({ type: 'shoot', x, y }),
                 })}
@@ -695,6 +779,7 @@ export function BattleshipRoomGame({
                   shipsLeft: yourSeat !== null ? (bs.ships_remaining[yourSeat] ?? 0) : 0,
                   interactive: false,
                   isEnemyRadar: false,
+                  ships: bs.own_ships ?? [],
                   highlightLastShot: bs.last_shot?.shooter === enemySeat,
                 })}
               </div>

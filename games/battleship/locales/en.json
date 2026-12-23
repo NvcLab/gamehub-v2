@@ -11,10 +11,27 @@
     "finished": "Battle finished"
   },
   "ships": {
+    "carrier": "Aircraft carrier (5)",
     "battleship": "Battleship (4)",
     "cruiser": "Cruiser (3)",
     "destroyer": "Destroyer (2)",
     "patrol": "Patrol boat (1)"
+  },
+  "presets": {
+    "label": "Fleet preset",
+    "classic": "Classic",
+    "classicDesc": "10 ships: 1×4, 2×3, 3×2, 4×1",
+    "blitz": "Blitz",
+    "blitzDesc": "6 ships: 1×4, 1×3, 2×2, 2×1",
+    "frigates": "Frigates",
+    "frigatesDesc": "7 ships: 2×3, 3×2, 2×1",
+    "armada": "Armada",
+    "armadaDesc": "12 ships: 1×5, 1×4, 2×3, 3×2, 5×1"
+  },
+  "timer": {
+    "label": "Turn timer",
+    "noLimit": "No limit",
+    "seconds": "{{sec}}s"
   },
   "placement": {
     "hint": "Select a ship below, tap a cell to place it, or use Auto-place. Ships cannot touch, even at corners.",
@@ -22,6 +39,7 @@
     "horizontal": "Horizontal",
     "vertical": "Vertical",
     "rotate": "Rotate (R)",
+    "undo": "Undo",
     "autoPlace": "Auto-place",
     "clear": "Clear",
     "startBattle": "Start battle",
@@ -60,7 +78,16 @@
     "playAgain": "Play again",
     "rematch": "Rematch",
     "rematchVoted": "Waiting for opponent...",
-    "saving": "Saving result..."
+    "saving": "Saving result...",
+    "surrender": "Surrender",
+    "confirmSurrenderTitle": "Surrender this battle?",
+    "confirmSurrenderDesc": "The opponent will be awarded the victory and the match will end immediately.",
+    "cancel": "Cancel",
+    "enemyFleetRevealed": "Surviving enemy ships are now revealed on the radar.",
+    "shipsAfloat": "{{left}} / {{total}} afloat",
+    "legendSunk": "Sunk",
+    "legendHit": "Hit",
+    "legendMiss": "Miss"
   },
   "rules": {
     "button": "Rules",

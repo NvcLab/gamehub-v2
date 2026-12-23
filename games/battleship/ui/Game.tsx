@@ -2,7 +2,9 @@ import type { GameComponentProps } from '@gamehub/game-sdk';
 import {
   Anchor,
   BookOpen,
+  Clock,
   Crosshair,
+  Flag,
   Flame,
   Play,
   RotateCw,
@@ -10,22 +12,61 @@ import {
   Shuffle,
   Trash2,
   Trophy,
+  Undo2,
   Waves,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import enLocale from '../locales/en.json';
 import ruLocale from '../locales/ru.json';
+import { ShipSprite } from './ShipSprite';
 
 const BOARD_SIZE = 10;
+const BOARD_INDICES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 const COL_LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'] as const;
-const FLEET_SPEC = [4, 3, 3, 2, 2, 2, 1, 1, 1, 1] as const;
-const SHIP_GROUPS = [
-  { length: 4, count: 1, key: 'battleship' },
-  { length: 3, count: 2, key: 'cruiser' },
-  { length: 2, count: 3, key: 'destroyer' },
-  { length: 1, count: 4, key: 'patrol' },
-] as const;
+
+type FleetPreset = 'classic' | 'blitz' | 'frigates' | 'armada';
+
+const FLEET_PRESETS: Readonly<Record<FleetPreset, readonly number[]>> = {
+  classic: [4, 3, 3, 2, 2, 2, 1, 1, 1, 1],
+  blitz: [4, 3, 2, 2, 1, 1],
+  frigates: [3, 3, 2, 2, 2, 1, 1],
+  armada: [5, 4, 3, 3, 2, 2, 2, 1, 1, 1, 1, 1],
+};
+
+const PRESET_LIST: readonly FleetPreset[] = ['classic', 'blitz', 'frigates', 'armada'];
+const TURN_TIMER_OPTIONS: readonly number[] = [0, 15, 30, 60];
+
+type ShipGroupKey = 'carrier' | 'battleship' | 'cruiser' | 'destroyer' | 'patrol';
+
+function getShipKeyForLength(length: number): ShipGroupKey {
+  switch (length) {
+    case 5:
+      return 'carrier';
+    case 4:
+      return 'battleship';
+    case 3:
+      return 'cruiser';
+    case 2:
+      return 'destroyer';
+    default:
+      return 'patrol';
+  }
+}
+
+function buildShipGroups(spec: readonly number[]) {
+  const counts = new Map<number, number>();
+  for (const len of spec) {
+    counts.set(len, (counts.get(len) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[0] - a[0])
+    .map(([length, count]) => ({
+      length,
+      count,
+      key: getShipKeyForLength(length),
+    }));
+}
 
 type GameMode = 'classic' | 'salvo';
 type Phase = 'placement' | 'battle' | 'finished';
@@ -121,12 +162,13 @@ function canPlaceShip(
   return true;
 }
 
-function generateRandomFleet(): Ship[] {
+function generateRandomFleet(spec: readonly number[] = FLEET_PRESETS.classic): Ship[] {
+  const ordered = [...spec].sort((a, b) => b - a);
   for (let attempt = 0; attempt < 200; attempt += 1) {
     const placed: Ship[] = [];
     let ok = true;
-    for (let i = 0; i < FLEET_SPEC.length; i += 1) {
-      const length = FLEET_SPEC[i] ?? 1;
+    for (let i = 0; i < ordered.length; i += 1) {
+      const length = ordered[i] ?? 1;
       const candidates: { x: number; y: number; horizontal: boolean }[] = [];
       for (const horizontal of [true, false]) {
         const maxX = horizontal ? BOARD_SIZE - length : BOARD_SIZE - 1;
@@ -157,24 +199,12 @@ function generateRandomFleet(): Ship[] {
         sunk: false,
       });
     }
-    if (ok && placed.length === FLEET_SPEC.length) {
+    if (ok && placed.length === ordered.length) {
       return placed;
     }
   }
 
-  // Deterministic valid fallback.
-  return [
-    { id: 1, x: 0, y: 0, length: 4, horizontal: true, sunk: false },
-    { id: 2, x: 0, y: 2, length: 3, horizontal: true, sunk: false },
-    { id: 3, x: 5, y: 2, length: 3, horizontal: true, sunk: false },
-    { id: 4, x: 0, y: 4, length: 2, horizontal: true, sunk: false },
-    { id: 5, x: 4, y: 4, length: 2, horizontal: true, sunk: false },
-    { id: 6, x: 8, y: 4, length: 2, horizontal: true, sunk: false },
-    { id: 7, x: 0, y: 6, length: 1, horizontal: true, sunk: false },
-    { id: 8, x: 2, y: 6, length: 1, horizontal: true, sunk: false },
-    { id: 9, x: 4, y: 6, length: 1, horizontal: true, sunk: false },
-    { id: 10, x: 6, y: 6, length: 1, horizontal: true, sunk: false },
-  ];
+  return [];
 }
 
 function applyShot(
@@ -389,7 +419,13 @@ export function Game({ sdk }: GameComponentProps) {
 
   const [paused, setPaused] = useState(false);
   const [phase, setPhase] = useState<Phase>('placement');
-  const [playerShips, setPlayerShips] = useState<Ship[]>(() => generateRandomFleet());
+  const [fleetPreset, setFleetPreset] = useState<FleetPreset>('classic');
+  const activeSpec = FLEET_PRESETS[fleetPreset];
+  const shipGroups = useMemo(() => buildShipGroups(activeSpec), [activeSpec]);
+
+  const [playerShips, setPlayerShips] = useState<Ship[]>(() =>
+    generateRandomFleet(FLEET_PRESETS.classic),
+  );
   const [enemyShips, setEnemyShips] = useState<Ship[]>([]);
   const [playerShots, setPlayerShots] = useState<ShotCell[][]>(() => createEmptyShots());
   const [aiShots, setAiShots] = useState<ShotCell[][]>(() => createEmptyShots());
@@ -397,6 +433,9 @@ export function Game({ sdk }: GameComponentProps) {
   const [selectedLength, setSelectedLength] = useState<number>(4);
   const [horizontal, setHorizontal] = useState<boolean>(true);
   const [hoverCell, setHoverCell] = useState<Coord | null>(null);
+  const [turnTimerSec, setTurnTimerSec] = useState<number>(0);
+  const [turnSecondsLeft, setTurnSecondsLeft] = useState<number>(0);
+  const [confirmSurrender, setConfirmSurrender] = useState(false);
 
   const [turn, setTurn] = useState<'player' | 'bot'>('player');
   const [shotsRemaining, setShotsRemaining] = useState<number>(1);
@@ -426,23 +465,31 @@ export function Game({ sdk }: GameComponentProps) {
     [sdk.runs],
   );
 
-  const resetToPlacement = useCallback(() => {
-    setPhase('placement');
-    setPlayerShips(generateRandomFleet());
-    setEnemyShips([]);
-    setPlayerShots(createEmptyShots());
-    setAiShots(createEmptyShots());
-    setTurn('player');
-    setShotsRemaining(1);
-    setWinner(null);
-    setLastShot(null);
-    setShotsFired(0);
-    setHitsLanded(0);
-    setHoverCell(null);
-    submittedRef.current = false;
-    startedAtRef.current = Date.now();
-    void startRunSession(mode);
-  }, [mode, startRunSession]);
+  const resetToPlacement = useCallback(
+    (nextPreset?: FleetPreset) => {
+      const targetPreset = nextPreset ?? fleetPreset;
+      const spec = FLEET_PRESETS[targetPreset];
+      setPhase('placement');
+      setPlayerShips(generateRandomFleet(spec));
+      setEnemyShips([]);
+      setPlayerShots(createEmptyShots());
+      setAiShots(createEmptyShots());
+      setTurn('player');
+      setShotsRemaining(1);
+      setWinner(null);
+      setLastShot(null);
+      setShotsFired(0);
+      setHitsLanded(0);
+      setHoverCell(null);
+      setConfirmSurrender(false);
+      setTurnSecondsLeft(turnTimerSec);
+      setSelectedLength(spec[0] ?? 4);
+      submittedRef.current = false;
+      startedAtRef.current = Date.now();
+      void startRunSession(mode);
+    },
+    [fleetPreset, mode, startRunSession, turnTimerSec],
+  );
 
   useEffect(() => sdk.hud.onPauseChange(setPaused), [sdk.hud]);
   useEffect(() => sdk.hud.onRestart(() => resetToPlacement()), [resetToPlacement, sdk.hud]);
@@ -497,20 +544,23 @@ export function Game({ sdk }: GameComponentProps) {
 
   const remainingByLength = useMemo(() => {
     const counts = new Map<number, number>();
-    for (const group of SHIP_GROUPS) {
+    for (const group of shipGroups) {
       const placed = playerShips.filter((s) => s.length === group.length).length;
       counts.set(group.length, Math.max(0, group.count - placed));
     }
     return counts;
-  }, [playerShips]);
+  }, [playerShips, shipGroups]);
 
-  const nextAvailableLength = useCallback((ships: readonly Ship[]): number => {
-    for (const group of SHIP_GROUPS) {
-      const placed = ships.filter((s) => s.length === group.length).length;
-      if (placed < group.count) return group.length;
-    }
-    return 1;
-  }, []);
+  const nextAvailableLength = useCallback(
+    (ships: readonly Ship[]): number => {
+      for (const group of shipGroups) {
+        const placed = ships.filter((s) => s.length === group.length).length;
+        if (placed < group.count) return group.length;
+      }
+      return 1;
+    },
+    [shipGroups],
+  );
 
   const playerShipGrid = useMemo(() => buildShipGrid(playerShips), [playerShips]);
 
@@ -566,14 +616,16 @@ export function Game({ sdk }: GameComponentProps) {
   };
 
   const handleStartBattle = () => {
-    if (playerShips.length !== FLEET_SPEC.length) return;
-    const botFleet = generateRandomFleet();
+    if (playerShips.length !== activeSpec.length) return;
+    const botFleet = generateRandomFleet(activeSpec);
     setEnemyShips(botFleet);
     setPlayerShots(createEmptyShots());
     setAiShots(createEmptyShots());
     setPhase('battle');
     setTurn('player');
-    setShotsRemaining(mode === 'salvo' ? FLEET_SPEC.length : 1);
+    setShotsRemaining(mode === 'salvo' ? activeSpec.length : 1);
+    setTurnSecondsLeft(turnTimerSec);
+    setConfirmSurrender(false);
     setLastShot(null);
     setShotsFired(0);
     setHitsLanded(0);
@@ -581,6 +633,23 @@ export function Game({ sdk }: GameComponentProps) {
     startedAtRef.current = Date.now();
     submittedRef.current = false;
     sdk.audio.playCue?.('level_up');
+  };
+
+  const handleSelectPreset = (preset: FleetPreset) => {
+    setFleetPreset(preset);
+    const spec = FLEET_PRESETS[preset];
+    setPlayerShips(generateRandomFleet(spec));
+    setSelectedLength(spec[0] ?? 4);
+    setHoverCell(null);
+    sdk.audio.playCue?.('click');
+  };
+
+  const handleUndoPlacement = () => {
+    if (phase !== 'placement' || playerShips.length === 0) return;
+    const removed = playerShips[playerShips.length - 1];
+    setPlayerShips((prev) => prev.slice(0, -1));
+    if (removed) setSelectedLength(removed.length);
+    sdk.audio.playCue?.('click');
   };
 
   const finishMatch = useCallback(
@@ -650,6 +719,9 @@ export function Game({ sdk }: GameComponentProps) {
     setPlayerShots(nextShots);
     setShotsFired(nextTotalShots);
     setHitsLanded(nextTotalHits);
+    if (turnTimerSec > 0) {
+      setTurnSecondsLeft(turnTimerSec);
+    }
     setLastShot({ by: 'player', x, y, result });
 
     if (result === 'sunk') {
@@ -773,15 +845,55 @@ export function Game({ sdk }: GameComponentProps) {
     return copy.hud.yourTurn;
   }, [copy.hud, copy.phases.placement, copy.status, mode, phase, shotsRemaining, turn, winner]);
 
+  // Player turn timer countdown (when enabled).
+  useEffect(() => {
+    if (phase !== 'battle' || turn !== 'player' || paused || turnTimerSec <= 0) {
+      return;
+    }
+    setTurnSecondsLeft(turnTimerSec);
+  }, [paused, phase, turn, turnTimerSec]);
+
+  useEffect(() => {
+    if (phase !== 'battle' || turn !== 'player' || paused || turnTimerSec <= 0) {
+      return;
+    }
+    if (turnSecondsLeft <= 0) {
+      // Auto-fire a random unknown cell on timeout so match continues smoothly.
+      const candidates: Coord[] = [];
+      for (let y = 0; y < BOARD_SIZE; y += 1) {
+        for (let x = 0; x < BOARD_SIZE; x += 1) {
+          if (playerShots[y]?.[x] === 'unknown') candidates.push({ x, y });
+        }
+      }
+      const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+      if (chosen) {
+        handlePlayerShoot(chosen.x, chosen.y);
+      }
+      return;
+    }
+    const id = window.setTimeout(() => {
+      setTurnSecondsLeft((s) => Math.max(0, s - 1));
+    }, 1000);
+    return () => window.clearTimeout(id);
+  });
+
   const renderGrid = (kind: 'own' | 'enemy') => {
     const isEnemy = kind === 'enemy';
     const shots = isEnemy ? playerShots : aiShots;
+    const fleet = isEnemy ? enemyShips : playerShips;
+    const visibleShips = isEnemy ? fleet.filter((s) => s.sunk || phase === 'finished') : fleet;
     const isInteractive =
       (phase === 'placement' && !isEnemy && !paused) ||
       (phase === 'battle' && isEnemy && turn === 'player' && !paused);
 
+    const showGhostSprite =
+      !isEnemy &&
+      phase === 'placement' &&
+      hoverCell !== null &&
+      (remainingByLength.get(selectedLength) ?? 0) > 0;
+
     return (
-      <div className="w-full max-w-[420px] select-none rounded-2xl border border-sky-500/25 bg-card/90 p-2 shadow-sm sm:p-3">
+      <div className="w-full max-w-[440px] select-none rounded-2xl border border-sky-500/25 bg-card/90 p-2 shadow-sm sm:p-3">
         <div className="mb-2 flex items-center justify-between gap-2 px-1">
           <div className="flex items-center gap-1.5 text-xs font-bold text-foreground sm:text-sm">
             {isEnemy ? (
@@ -793,120 +905,202 @@ export function Game({ sdk }: GameComponentProps) {
           </div>
           {phase !== 'placement' ? (
             <span className="rounded-full bg-sky-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
-              {formatTemplate(copy.boards.shipsLeft, {
-                count: isEnemy ? enemyShipsLeft : playerShipsLeft,
+              {formatTemplate(copy.status.shipsAfloat, {
+                left: isEnemy ? enemyShipsLeft : playerShipsLeft,
+                total: fleet.length || activeSpec.length,
               })}
             </span>
           ) : (
             <span className="rounded-full bg-sky-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
               {formatTemplate(copy.placement.placedCount, {
                 placed: playerShips.length,
-                total: FLEET_SPEC.length,
+                total: activeSpec.length,
               })}
             </span>
           )}
         </div>
 
         {/* Column headers A-J */}
-        <div className="grid grid-cols-11 gap-[2px] text-center text-[10px] font-semibold text-muted-foreground">
+        <div className="grid grid-cols-[20px_1fr] gap-1">
           <div />
-          {COL_LABELS.map((label) => (
-            <div key={`${kind}-col-${label}`} className="pb-0.5">
-              {label}
-            </div>
-          ))}
+          <div className="grid grid-cols-10 text-center text-[10px] font-semibold text-muted-foreground">
+            {COL_LABELS.map((label) => (
+              <div key={`${kind}-col-${label}`} className="pb-0.5">
+                {label}
+              </div>
+            ))}
+          </div>
         </div>
 
-        {/* 10x10 cells with row numbers 1-10 */}
-        <div
-          role="application"
-          aria-label={isEnemy ? copy.boards.enemyRadar : copy.boards.yourFleet}
-          className="grid grid-cols-11 gap-[2px]"
-          onMouseLeave={() => {
-            if (!isEnemy) setHoverCell(null);
-          }}
-        >
-          {Array.from({ length: BOARD_SIZE }, (_, i) => i).map((y) => (
-            <div key={`${kind}-row-wrap-${y}`} className="contents">
-              <div className="flex items-center justify-center text-[10px] font-semibold text-muted-foreground">
+        {/* Row numbers 1-10 + 10x10 board with aligned SVG ShipSprite overlay */}
+        <div className="grid grid-cols-[20px_1fr] gap-1">
+          <div className="grid grid-rows-10 text-center text-[10px] font-semibold text-muted-foreground">
+            {BOARD_INDICES.map((y) => (
+              <div key={`${kind}-row-${y}`} className="flex items-center justify-center">
                 {y + 1}
               </div>
-              {Array.from({ length: BOARD_SIZE }, (_, i) => i).map((x) => {
-                const shot = shots[y]?.[x] ?? 'unknown';
-                const hasOwnShip = !isEnemy && playerShipGrid[y]?.[x] !== null;
-                const isPreview = !isEnemy && previewInfo.cells.has(`${x},${y}`);
-                const isLast =
-                  lastShot !== null &&
-                  lastShot.x === x &&
-                  lastShot.y === y &&
-                  ((isEnemy && lastShot.by === 'player') || (!isEnemy && lastShot.by === 'bot'));
+            ))}
+          </div>
 
-                let cellStyle = 'bg-sky-950/5 dark:bg-sky-950/35 border-border/60';
-                if (shot === 'sunk') {
-                  cellStyle = 'bg-rose-600/85 border-rose-500 text-white';
-                } else if (shot === 'hit') {
-                  cellStyle = 'bg-amber-500/85 border-amber-400 text-white';
-                } else if (shot === 'miss') {
-                  cellStyle = 'bg-muted/70 border-border/50 text-muted-foreground';
-                } else if (hasOwnShip) {
-                  cellStyle = 'bg-sky-600/85 border-sky-500 text-white';
-                }
+          <div
+            role="application"
+            aria-label={isEnemy ? copy.boards.enemyRadar : copy.boards.yourFleet}
+            className="relative aspect-square w-full overflow-hidden rounded-xl border border-sky-500/25 bg-sky-950/10 dark:bg-sky-950/40"
+            onMouseLeave={() => {
+              if (!isEnemy) setHoverCell(null);
+            }}
+            onContextMenu={(e) => {
+              if (phase === 'placement' && !isEnemy) {
+                e.preventDefault();
+                setHorizontal((h) => !h);
+              }
+            }}
+          >
+            {/* Base 10x10 cells */}
+            <div className="grid h-full w-full grid-cols-10 grid-rows-10">
+              {BOARD_INDICES.map((y) =>
+                BOARD_INDICES.map((x) => {
+                  const shot = shots[y]?.[x] ?? 'unknown';
+                  const isPreview = !isEnemy && previewInfo.cells.has(`${x},${y}`);
+                  const isLast =
+                    lastShot !== null &&
+                    lastShot.x === x &&
+                    lastShot.y === y &&
+                    ((isEnemy && lastShot.by === 'player') || (!isEnemy && lastShot.by === 'bot'));
 
-                if (isPreview) {
-                  cellStyle = previewInfo.valid
-                    ? 'bg-emerald-500/40 border-emerald-500 ring-1 ring-emerald-400'
-                    : 'bg-rose-500/40 border-rose-500 ring-1 ring-rose-400';
-                }
+                  let cellStyle = 'border-sky-500/15 bg-transparent';
+                  if (shot === 'miss') {
+                    cellStyle = 'border-sky-500/15 bg-slate-500/15 text-muted-foreground';
+                  } else if (shot === 'hit') {
+                    cellStyle = 'border-amber-400/50 bg-amber-500/20 text-amber-400';
+                  } else if (shot === 'sunk') {
+                    cellStyle = 'border-rose-500/50 bg-rose-600/25 text-rose-400';
+                  }
 
-                const canClick =
-                  (phase === 'placement' && !isEnemy && !paused) ||
-                  (phase === 'battle' &&
-                    isEnemy &&
-                    turn === 'player' &&
-                    !paused &&
-                    shot === 'unknown');
+                  if (isPreview) {
+                    cellStyle = previewInfo.valid
+                      ? 'border-emerald-400/70 bg-emerald-500/20'
+                      : 'border-rose-400/70 bg-rose-500/25';
+                  }
 
-                return (
-                  <button
-                    key={`${kind}-${x}-${y}`}
-                    type="button"
-                    disabled={!canClick}
-                    aria-label={`${COL_LABELS[x]}${y + 1}`}
-                    onMouseEnter={() => {
-                      if (phase === 'placement' && !isEnemy) {
-                        setHoverCell({ x, y });
-                      }
-                    }}
-                    onClick={() => {
-                      if (phase === 'placement' && !isEnemy) {
-                        handlePlacementCellClick(x, y);
-                      } else if (phase === 'battle' && isEnemy) {
-                        handlePlayerShoot(x, y);
-                      }
-                    }}
-                    className={`relative flex aspect-square items-center justify-center rounded-[5px] border transition-all ${cellStyle} ${
-                      isLast ? 'ring-2 ring-sky-400 ring-offset-1 ring-offset-background' : ''
-                    } ${
-                      canClick
-                        ? 'cursor-pointer hover:brightness-110 active:scale-95'
-                        : isInteractive
-                          ? 'cursor-default'
-                          : 'cursor-default'
-                    }`}
-                  >
-                    {shot === 'sunk' ? (
-                      <Flame className="size-3.5 sm:size-4" aria-hidden="true" />
-                    ) : shot === 'hit' ? (
-                      <Crosshair className="size-3.5 sm:size-4" aria-hidden="true" />
-                    ) : shot === 'miss' ? (
-                      <span className="size-1.5 rounded-full bg-current opacity-70" />
-                    ) : null}
-                  </button>
-                );
-              })}
+                  const canClick =
+                    (phase === 'placement' && !isEnemy && !paused) ||
+                    (phase === 'battle' &&
+                      isEnemy &&
+                      turn === 'player' &&
+                      !paused &&
+                      shot === 'unknown');
+
+                  return (
+                    <button
+                      key={`${kind}-${x}-${y}`}
+                      type="button"
+                      disabled={!canClick}
+                      aria-label={`${COL_LABELS[x]}${y + 1}`}
+                      onMouseEnter={() => {
+                        if (phase === 'placement' && !isEnemy) {
+                          setHoverCell({ x, y });
+                        }
+                      }}
+                      onClick={() => {
+                        if (phase === 'placement' && !isEnemy) {
+                          handlePlacementCellClick(x, y);
+                        } else if (phase === 'battle' && isEnemy) {
+                          handlePlayerShoot(x, y);
+                        }
+                      }}
+                      className={`relative z-20 flex items-center justify-center border-[0.5px] transition-colors ${cellStyle} ${
+                        isLast ? 'ring-2 ring-inset ring-sky-400' : ''
+                      } ${
+                        canClick
+                          ? 'cursor-pointer hover:bg-sky-400/15 active:scale-95'
+                          : isInteractive
+                            ? 'cursor-default'
+                            : 'cursor-default'
+                      }`}
+                    >
+                      {shot === 'sunk' ? (
+                        <Flame
+                          className="size-3.5 text-rose-400 drop-shadow-sm sm:size-4"
+                          aria-hidden="true"
+                        />
+                      ) : shot === 'hit' ? (
+                        <Crosshair
+                          className="size-3.5 text-amber-400 drop-shadow-sm sm:size-4"
+                          aria-hidden="true"
+                        />
+                      ) : shot === 'miss' ? (
+                        <span className="size-1.5 rounded-full bg-sky-300/70 dark:bg-sky-400/60" />
+                      ) : null}
+                    </button>
+                  );
+                }),
+              )}
             </div>
-          ))}
+
+            {/* ShipSprite vector overlay layer */}
+            <div className="pointer-events-none absolute inset-0 z-10">
+              {visibleShips.map((ship) => (
+                <div
+                  key={`${kind}-ship-${ship.id}`}
+                  style={{
+                    left: `${ship.x * 10}%`,
+                    top: `${ship.y * 10}%`,
+                    width: `${(ship.horizontal ? ship.length : 1) * 10}%`,
+                    height: `${(ship.horizontal ? 1 : ship.length) * 10}%`,
+                  }}
+                  className="absolute p-[2px]"
+                >
+                  <ShipSprite
+                    size={ship.length}
+                    orientation={ship.horizontal ? 'H' : 'V'}
+                    variant={ship.sunk ? 'sunk' : isEnemy ? 'enemy' : 'ally'}
+                  />
+                </div>
+              ))}
+
+              {/* Hover Ghost ShipSprite Preview */}
+              {showGhostSprite && hoverCell ? (
+                <div
+                  style={{
+                    left: `${hoverCell.x * 10}%`,
+                    top: `${hoverCell.y * 10}%`,
+                    width: `${(horizontal ? selectedLength : 1) * 10}%`,
+                    height: `${(horizontal ? 1 : selectedLength) * 10}%`,
+                  }}
+                  className="absolute p-[2px] transition-all duration-75"
+                >
+                  <ShipSprite
+                    size={selectedLength}
+                    orientation={horizontal ? 'H' : 'V'}
+                    variant={previewInfo.valid ? 'preview-valid' : 'preview-invalid'}
+                  />
+                </div>
+              ) : null}
+            </div>
+          </div>
         </div>
+
+        {/* Fleet status silhouettes strip during battle & finished */}
+        {phase !== 'placement' && fleet.length > 0 ? (
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 px-1">
+            {fleet.map((ship) => (
+              <div
+                key={`${kind}-status-${ship.id}`}
+                style={{ width: `${Math.max(20, ship.length * 14)}px`, height: '14px' }}
+                className={ship.sunk ? 'opacity-55' : ''}
+                title={copy.ships[getShipKeyForLength(ship.length)]}
+              >
+                <ShipSprite
+                  size={ship.length}
+                  orientation="H"
+                  variant={ship.sunk ? 'sunk' : isEnemy ? 'enemy' : 'ally'}
+                  compact
+                />
+              </div>
+            ))}
+          </div>
+        ) : null}
       </div>
     );
   };
@@ -934,10 +1128,32 @@ export function Game({ sdk }: GameComponentProps) {
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {phase === 'battle' && turn === 'player' && turnTimerSec > 0 ? (
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[11px] font-bold tabular-nums ${
+                turnSecondsLeft <= 5
+                  ? 'bg-rose-500/20 text-rose-500'
+                  : 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
+              }`}
+            >
+              <Clock className="size-3" aria-hidden="true" />
+              {formatTemplate(copy.timer.seconds, { sec: turnSecondsLeft })}
+            </span>
+          ) : null}
           <span className="rounded-full bg-sky-500/12 px-2.5 py-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
             {mode === 'salvo' ? copy.modes.salvo : copy.modes.classic}
           </span>
+          {phase === 'battle' ? (
+            <button
+              type="button"
+              onClick={() => setConfirmSurrender(true)}
+              className="inline-flex items-center gap-1 rounded-xl border border-rose-500/35 bg-rose-500/10 px-2.5 py-1 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-500/20 dark:text-rose-300"
+            >
+              <Flag className="size-3.5" aria-hidden="true" />
+              <span>{copy.status.surrender}</span>
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => setShowRules(true)}
@@ -951,18 +1167,77 @@ export function Game({ sdk }: GameComponentProps) {
 
       {/* Placement phase */}
       {phase === 'placement' ? (
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,420px)_1fr] lg:justify-items-center">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,440px)_1fr] lg:justify-items-center">
           <div className="flex w-full justify-center">{renderGrid('own')}</div>
 
           <div className="flex w-full max-w-md flex-col gap-3 rounded-2xl border border-border/70 bg-card/90 p-3.5 shadow-sm">
-            <div className="space-y-1">
+            {/* Fleet Preset Selector */}
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                {copy.presets.label}
+              </p>
+              <div className="grid grid-cols-2 gap-1.5">
+                {PRESET_LIST.map((preset) => {
+                  const active = fleetPreset === preset;
+                  const titleKey = preset as 'classic' | 'blitz' | 'frigates' | 'armada';
+                  const descKey = `${preset}Desc` as
+                    | 'classicDesc'
+                    | 'blitzDesc'
+                    | 'frigatesDesc'
+                    | 'armadaDesc';
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => handleSelectPreset(preset)}
+                      className={`rounded-xl border px-2.5 py-1.5 text-left transition-colors ${
+                        active
+                          ? 'border-sky-500 bg-sky-500/15 text-foreground'
+                          : 'border-border/70 bg-background/70 text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                      }`}
+                    >
+                      <p className="text-xs font-bold text-foreground">{copy.presets[titleKey]}</p>
+                      <p className="truncate text-[10px] text-muted-foreground">
+                        {copy.presets[descKey]}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Turn Timer Selector */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-background/60 px-2.5 py-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                <Clock className="size-3.5 text-sky-500" aria-hidden="true" />
+                {copy.timer.label}
+              </span>
+              <div className="flex items-center gap-1">
+                {TURN_TIMER_OPTIONS.map((sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => setTurnTimerSec(sec)}
+                    className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
+                      turnTimerSec === sec
+                        ? 'bg-sky-600 text-white'
+                        : 'bg-muted/70 text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {sec === 0 ? copy.timer.noLimit : formatTemplate(copy.timer.seconds, { sec })}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-0.5">
               <p className="text-xs font-medium text-foreground">{copy.placement.hint}</p>
               <p className="text-[11px] text-muted-foreground">{copy.placement.clickRemoveHint}</p>
             </div>
 
-            {/* Ship dock */}
+            {/* Ship dock with ShipSprite silhouettes */}
             <div className="grid grid-cols-2 gap-2">
-              {SHIP_GROUPS.map((group) => {
+              {shipGroups.map((group) => {
                 const rem = remainingByLength.get(group.length) ?? 0;
                 const active = selectedLength === group.length && rem > 0;
                 return (
@@ -975,21 +1250,21 @@ export function Game({ sdk }: GameComponentProps) {
                       active
                         ? 'border-sky-500 bg-sky-500/15 text-foreground'
                         : rem === 0
-                          ? 'border-border/40 bg-muted/30 text-muted-foreground opacity-60'
+                          ? 'border-border/40 bg-muted/30 text-muted-foreground opacity-55'
                           : 'border-border/70 bg-background/70 text-foreground hover:bg-muted/60'
                     }`}
                   >
                     <div className="flex items-center justify-between text-xs font-semibold">
-                      <span>{copy.ships[group.key]}</span>
+                      <span className="truncate">{copy.ships[group.key]}</span>
                       <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px]">×{rem}</span>
                     </div>
-                    <div className="flex gap-1">
-                      {Array.from({ length: group.length }, (_, i) => i).map((seg) => (
-                        <span
-                          key={`${group.key}-seg-${seg}`}
-                          className="h-2.5 w-4 rounded-[3px] bg-sky-500/80"
-                        />
-                      ))}
+                    <div style={{ width: `${Math.min(115, group.length * 22)}px`, height: '20px' }}>
+                      <ShipSprite
+                        size={group.length}
+                        orientation="H"
+                        variant={active ? 'preview-valid' : 'ally'}
+                        compact
+                      />
                     </div>
                   </button>
                 );
@@ -1009,13 +1284,23 @@ export function Game({ sdk }: GameComponentProps) {
                   {horizontal ? copy.placement.horizontal : copy.placement.vertical}
                 </span>
               </button>
+
+              <button
+                type="button"
+                disabled={playerShips.length === 0}
+                onClick={handleUndoPlacement}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border/70 bg-background px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-muted disabled:opacity-45"
+              >
+                <Undo2 className="size-3.5" aria-hidden="true" />
+                <span>{copy.placement.undo}</span>
+              </button>
             </div>
 
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => {
-                  setPlayerShips(generateRandomFleet());
+                  setPlayerShips(generateRandomFleet(activeSpec));
                   sdk.audio.playCue?.('click');
                 }}
                 className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-500/20 dark:text-sky-300"
@@ -1028,7 +1313,7 @@ export function Game({ sdk }: GameComponentProps) {
                 type="button"
                 onClick={() => {
                   setPlayerShips([]);
-                  setSelectedLength(4);
+                  setSelectedLength(activeSpec[0] ?? 4);
                   sdk.audio.playCue?.('click');
                 }}
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border/70 bg-background px-3 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
@@ -1040,7 +1325,7 @@ export function Game({ sdk }: GameComponentProps) {
 
             <button
               type="button"
-              disabled={playerShips.length !== FLEET_SPEC.length}
+              disabled={playerShips.length !== activeSpec.length}
               onClick={handleStartBattle}
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -1099,6 +1384,22 @@ export function Game({ sdk }: GameComponentProps) {
             </div>
           </div>
 
+          {/* Legend */}
+          <div className="flex flex-wrap items-center justify-center gap-4 text-[11px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <Flame className="size-3.5 text-rose-400" aria-hidden="true" />
+              {copy.status.legendSunk}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Crosshair className="size-3.5 text-amber-400" aria-hidden="true" />
+              {copy.status.legendHit}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-sky-400/70" />
+              {copy.status.legendMiss}
+            </span>
+          </div>
+
           {/* Finished banner */}
           {phase === 'finished' ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-500/30 bg-sky-500/10 px-4 py-3">
@@ -1114,12 +1415,13 @@ export function Game({ sdk }: GameComponentProps) {
                   <p className="text-xs text-muted-foreground">
                     {copy.hud.shots}: {shotsFired} · {copy.hud.accuracy}: {accuracyPct}%
                     {submitting ? ` · ${copy.status.saving}` : ''}
+                    {winner === 'bot' ? ` · ${copy.status.enemyFleetRevealed}` : ''}
                   </p>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={resetToPlacement}
+                onClick={() => resetToPlacement()}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-sky-500"
               >
                 <Waves className="size-3.5" aria-hidden="true" />
@@ -1129,6 +1431,52 @@ export function Game({ sdk }: GameComponentProps) {
           ) : null}
         </>
       )}
+
+      {/* Surrender Confirmation Modal */}
+      {confirmSurrender ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={copy.status.confirmSurrenderTitle}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setConfirmSurrender(false);
+          }}
+          onKeyDown={(e) => {
+            if (e.code === 'Escape') setConfirmSurrender(false);
+          }}
+        >
+          <div className="w-full max-w-sm space-y-4 rounded-2xl border border-border bg-card p-5 shadow-xl">
+            <div className="space-y-1.5">
+              <h2 className="text-base font-bold text-foreground">
+                {copy.status.confirmSurrenderTitle}
+              </h2>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {copy.status.confirmSurrenderDesc}
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmSurrender(false)}
+                className="rounded-xl border border-border px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-muted"
+              >
+                {copy.status.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmSurrender(false);
+                  finishMatch('bot', shotsFired, hitsLanded, playerShipsLeft);
+                }}
+                className="rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-rose-500"
+              >
+                {copy.status.surrender}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {/* Rules Modal */}
       {showRules ? (

@@ -199,46 +199,165 @@ export function GameCoverArt({ slug, className = 'h-full w-full' }: GameCoverArt
         <svg viewBox="0 0 320 140" className={className} aria-hidden="true">
           <defs>
             <linearGradient id="bg-bs" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#082f49" />
+              <stop offset="0%" stopColor="#051c2c" />
+              <stop offset="55%" stopColor="#082f49" />
               <stop offset="100%" stopColor="#0c4a6e" />
             </linearGradient>
+            <linearGradient id="bs-hull" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#cbd5e1" />
+              <stop offset="50%" stopColor="#64748b" />
+              <stop offset="100%" stopColor="#334155" />
+            </linearGradient>
+            <radialGradient id="bs-radar" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.28" />
+              <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
+            </radialGradient>
           </defs>
           <rect width="320" height="140" fill="url(#bg-bs)" />
+          {/* Subtle ocean tactical grid */}
+          <g stroke="#38bdf8" strokeOpacity="0.09" strokeWidth="1">
+            <line x1="0" y1="28" x2="320" y2="28" />
+            <line x1="0" y1="56" x2="320" y2="56" />
+            <line x1="0" y1="84" x2="320" y2="84" />
+            <line x1="0" y1="112" x2="320" y2="112" />
+            <line x1="40" y1="0" x2="40" y2="140" />
+            <line x1="80" y1="0" x2="80" y2="140" />
+            <line x1="120" y1="0" x2="120" y2="140" />
+            <line x1="160" y1="0" x2="160" y2="140" />
+            <line x1="200" y1="0" x2="200" y2="140" />
+            <line x1="240" y1="0" x2="240" y2="140" />
+            <line x1="280" y1="0" x2="280" y2="140" />
+          </g>
+          {/* Radar display on the right */}
+          <circle cx="242" cy="70" r="54" fill="url(#bs-radar)" />
           <circle
-            cx="225"
+            cx="242"
             cy="70"
-            r="54"
+            r="50"
             fill="none"
             stroke="#38bdf8"
-            strokeOpacity="0.25"
-            strokeWidth="1.5"
+            strokeOpacity="0.32"
+            strokeWidth="1.2"
           />
           <circle
-            cx="225"
+            cx="242"
             cy="70"
-            r="32"
+            r="31"
             fill="none"
             stroke="#38bdf8"
+            strokeOpacity="0.4"
+            strokeWidth="1.2"
+          />
+          <circle
+            cx="242"
+            cy="70"
+            r="14"
+            fill="none"
+            stroke="#38bdf8"
+            strokeOpacity="0.45"
+            strokeWidth="1"
+          />
+          <line x1="186" y1="70" x2="298" y2="70" stroke="#38bdf8" strokeOpacity="0.22" />
+          <line x1="242" y1="14" x2="242" y2="126" stroke="#38bdf8" strokeOpacity="0.22" />
+          <path d="M242 70 L278 36" stroke="#7dd3fc" strokeWidth="2.2" strokeLinecap="round" />
+          <circle cx="264" cy="50" r="7" fill="#f43f5e" fillOpacity="0.25" />
+          <circle cx="264" cy="50" r="3.8" fill="#fb7185" />
+          {/* Wake foam behind main battleship */}
+          <path
+            d="M16 58 Q30 78 16 98"
+            fill="none"
+            stroke="#bae6fd"
             strokeOpacity="0.35"
-            strokeWidth="1.5"
-          />
-          <line x1="165" y1="70" x2="285" y2="70" stroke="#38bdf8" strokeOpacity="0.25" />
-          <line x1="225" y1="10" x2="225" y2="130" stroke="#38bdf8" strokeOpacity="0.25" />
-          <path d="M225 70 L264 34" stroke="#38bdf8" strokeWidth="2.5" strokeLinecap="round" />
-          <circle cx="246" cy="52" r="5" fill="#f43f5e" />
-          <rect
-            x="38"
-            y="68"
-            width="118"
-            height="24"
-            rx="12"
-            fill="#38bdf8"
-            fillOpacity="0.25"
-            stroke="#7dd3fc"
             strokeWidth="2"
+            strokeLinecap="round"
           />
-          <rect x="64" y="54" width="44" height="14" rx="4" fill="#7dd3fc" fillOpacity="0.55" />
-          <circle cx="118" cy="80" r="7" fill="#f97316" />
+          <path
+            d="M186 64 Q198 78 186 92"
+            fill="none"
+            stroke="#e0f2fe"
+            strokeOpacity="0.55"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+          />
+          {/* Detailed Top-Down Dreadnought Battleship */}
+          <g transform="translate(22 50) scale(0.42)">
+            <path
+              d="M 18 33 C 10 43 10 57 18 67 C 34 78 66 84 110 84 L 290 84 C 334 83 368 68 389 50 C 368 32 334 17 290 16 L 110 16 C 66 16 34 22 18 33 Z"
+              fill="url(#bs-hull)"
+              stroke="#0f172a"
+              strokeWidth="4"
+            />
+            <path
+              d="M 28 37 C 44 28 74 24 112 24 L 288 24 C 324 25 352 36 372 50 C 352 64 324 75 288 76 L 112 76 C 74 76 44 72 28 63 Z"
+              fill="#475569"
+              opacity="0.9"
+            />
+            <rect
+              x="52"
+              y="37"
+              width="26"
+              height="26"
+              rx="7"
+              fill="#cbd5e1"
+              stroke="#1e293b"
+              strokeWidth="2.5"
+            />
+            <line x1="52" y1="43" x2="22" y2="43" stroke="#1e293b" strokeWidth="3.5" />
+            <line x1="52" y1="50" x2="20" y2="50" stroke="#1e293b" strokeWidth="3.5" />
+            <line x1="52" y1="57" x2="22" y2="57" stroke="#1e293b" strokeWidth="3.5" />
+            <rect
+              x="110"
+              y="28"
+              width="132"
+              height="44"
+              rx="10"
+              fill="#e2e8f0"
+              stroke="#0f172a"
+              strokeWidth="3"
+            />
+            <path d="M 218 37 L 230 41 V 59 L 218 63 Z" fill="#0ea5e9" />
+            <ellipse cx="136" cy="50" rx="13" ry="9" fill="#334155" />
+            <ellipse cx="164" cy="50" rx="11" ry="8" fill="#334155" />
+            <circle cx="198" cy="50" r="6" fill="#38bdf8" />
+            <rect
+              x="262"
+              y="38"
+              width="24"
+              height="24"
+              rx="6"
+              fill="#cbd5e1"
+              stroke="#1e293b"
+              strokeWidth="2.5"
+            />
+            <line x1="286" y1="44" x2="312" y2="44" stroke="#1e293b" strokeWidth="3.2" />
+            <line x1="286" y1="50" x2="314" y2="50" stroke="#1e293b" strokeWidth="3.2" />
+            <line x1="286" y1="56" x2="312" y2="56" stroke="#1e293b" strokeWidth="3.2" />
+            <rect
+              x="314"
+              y="37"
+              width="26"
+              height="26"
+              rx="7"
+              fill="#cbd5e1"
+              stroke="#1e293b"
+              strokeWidth="2.5"
+            />
+            <line x1="340" y1="43" x2="370" y2="43" stroke="#1e293b" strokeWidth="3.5" />
+            <line x1="340" y1="50" x2="373" y2="50" stroke="#1e293b" strokeWidth="3.5" />
+            <line x1="340" y1="57" x2="370" y2="57" stroke="#1e293b" strokeWidth="3.5" />
+          </g>
+          {/* Escort destroyer above */}
+          <g transform="translate(56 22) scale(0.32)" opacity="0.88">
+            <path
+              d="M 14 28 L 136 18 L 188 50 L 136 82 L 14 72 C 9 62 9 38 14 28 Z"
+              fill="url(#bs-hull)"
+              stroke="#0f172a"
+              strokeWidth="4"
+            />
+            <polygon points="64,31 116,33 124,42 124,58 116,67 64,69 58,58 58,42" fill="#e2e8f0" />
+            <circle cx="144" cy="50" r="10" fill="#cbd5e1" stroke="#1e293b" strokeWidth="2.5" />
+            <line x1="150" y1="50" x2="174" y2="50" stroke="#1e293b" strokeWidth="4" />
+          </g>
         </svg>
       );
 
