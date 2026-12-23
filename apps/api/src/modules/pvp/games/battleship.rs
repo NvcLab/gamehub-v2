@@ -515,6 +515,7 @@ pub struct BattleshipRoomHandler {
     mode: BattleshipMode,
     phase: MatchPhase,
     boards: [PlayerBoard; 2],
+    starting_seat: u8,
     turn: u8,
     shots_remaining: usize,
     winner: Option<u8>,
@@ -528,6 +529,7 @@ impl BattleshipRoomHandler {
             mode: BattleshipMode::from_mode_id(mode_id),
             phase: MatchPhase::Placement,
             boards: [PlayerBoard::new(), PlayerBoard::new()],
+            starting_seat: 0,
             turn: 0,
             shots_remaining: 1,
             winner: None,
@@ -572,10 +574,13 @@ impl BattleshipRoomHandler {
 
                 if self.boards[0].ready && self.boards[1].ready {
                     self.phase = MatchPhase::Battle;
-                    self.turn = 0;
+                    let starter = self.starting_seat;
+                    self.turn = starter;
                     self.shots_remaining = match self.mode {
                         BattleshipMode::Classic => 1,
-                        BattleshipMode::Salvo => self.boards[0].ships_remaining().max(1),
+                        BattleshipMode::Salvo => {
+                            self.boards[usize::from(starter)].ships_remaining().max(1)
+                        }
                     };
                 }
                 Ok(())
@@ -832,10 +837,18 @@ impl RoomHandler for BattleshipRoomHandler {
         self.winner
     }
 
+    fn set_starting_seat(&mut self, seat: u8) {
+        self.starting_seat = seat % 2;
+        if self.phase == MatchPhase::Placement {
+            self.turn = self.starting_seat;
+        }
+    }
+
     fn reset_for_rematch(&mut self) {
+        self.starting_seat = 1 - self.starting_seat;
         self.phase = MatchPhase::Placement;
         self.boards = [PlayerBoard::new(), PlayerBoard::new()];
-        self.turn = 0;
+        self.turn = self.starting_seat;
         self.shots_remaining = 1;
         self.winner = None;
         self.last_shot = None;
@@ -987,6 +1000,19 @@ mod tests {
         assert!(!handler.is_finished());
         assert_eq!(handler.winner_seat(), None);
         assert_eq!(handler.project_state(Some(0))["phase"], "placement");
+
+        // After rematch, seat 1 fires first once both players ready up.
+        handler.apply_action(0, &json!({ "type": "auto_place" }))?;
+        handler.apply_action(1, &sample_fleet_json())?;
+        handler.apply_action(0, &json!({ "type": "ready" }))?;
+        handler.apply_action(1, &json!({ "type": "ready" }))?;
+        assert_eq!(handler.project_state(Some(1))["turn"], 1);
+        assert!(
+            handler
+                .apply_action(0, &json!({ "type": "shoot", "x": 0, "y": 0 }))
+                .is_err()
+        );
+        handler.apply_action(1, &json!({ "type": "shoot", "x": 0, "y": 0 }))?;
         Ok(())
     }
 }

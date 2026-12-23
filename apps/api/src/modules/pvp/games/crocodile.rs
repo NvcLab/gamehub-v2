@@ -421,7 +421,9 @@ pub struct CrocodileRoomHandler {
     phase: CrocodilePhase,
     player_count: usize,
     current_round: u8,
+    starting_drawer_seat: u8,
     drawer_seat: u8,
+    turns_in_round: usize,
     turn_number: u32,
     scores: Vec<u32>,
     word_choices: Vec<String>,
@@ -445,7 +447,9 @@ impl CrocodileRoomHandler {
             phase: CrocodilePhase::Waiting,
             player_count: 2,
             current_round: 1,
+            starting_drawer_seat: 0,
             drawer_seat: 0,
+            turns_in_round: 0,
             turn_number: 0,
             scores: Vec::new(),
             word_choices: Vec::new(),
@@ -515,7 +519,9 @@ impl CrocodileRoomHandler {
         self.player_count = clamped_players;
         self.scores = vec![0; clamped_players];
         self.current_round = 1;
-        self.drawer_seat = 0;
+        let start_seat = usize::from(self.starting_drawer_seat) % clamped_players;
+        self.drawer_seat = u8::try_from(start_seat).unwrap_or(0);
+        self.turns_in_round = 1;
         self.turn_number = 1;
         self.last_turn_word = None;
         self.used_words.clear();
@@ -543,14 +549,17 @@ impl CrocodileRoomHandler {
         self.recent_guesses.clear();
         self.turn_started_at_ms = None;
 
-        let next_seat_usize = usize::from(self.drawer_seat) + 1;
-        if next_seat_usize < self.player_count {
+        if self.turns_in_round < self.player_count {
+            let next_seat_usize = (usize::from(self.drawer_seat) + 1) % self.player_count;
             self.drawer_seat = u8::try_from(next_seat_usize).unwrap_or(0);
+            self.turns_in_round = self.turns_in_round.saturating_add(1);
             self.turn_number = self.turn_number.saturating_add(1);
             self.begin_choosing_turn();
         } else if self.current_round < self.total_rounds {
             self.current_round = self.current_round.saturating_add(1);
-            self.drawer_seat = 0;
+            let start_seat = usize::from(self.starting_drawer_seat) % self.player_count;
+            self.drawer_seat = u8::try_from(start_seat).unwrap_or(0);
+            self.turns_in_round = 1;
             self.turn_number = self.turn_number.saturating_add(1);
             self.begin_choosing_turn();
         } else {
@@ -923,7 +932,14 @@ impl RoomHandler for CrocodileRoomHandler {
         }
     }
 
+    fn set_starting_seat(&mut self, seat: u8) {
+        self.starting_drawer_seat = seat;
+    }
+
     fn reset_for_rematch(&mut self) {
+        let count = self.player_count.max(1);
+        let next_start = (usize::from(self.starting_drawer_seat) + 1) % count;
+        self.starting_drawer_seat = u8::try_from(next_start).unwrap_or(0);
         self.start_fresh_match(self.player_count);
     }
 }
@@ -1070,5 +1086,24 @@ mod tests {
         assert!(handler.apply_action(0, &json!({"type": "clear"})).is_ok());
         assert!(handler.strokes.is_empty());
         assert_eq!(handler.total_points, 0);
+    }
+
+    #[test]
+    fn crocodile_rotates_first_drawer_on_rematch() {
+        let mut handler = CrocodileRoomHandler::new("mixed");
+        handler.on_match_start(3, &["A".into(), "B".into(), "C".into()]);
+        assert_eq!(handler.drawer_seat, 0);
+
+        handler.reset_for_rematch();
+        assert_eq!(handler.drawer_seat, 1);
+
+        handler.advance_turn();
+        assert_eq!(handler.drawer_seat, 2);
+        handler.advance_turn();
+        assert_eq!(handler.drawer_seat, 0);
+        // After 3 turns, round 2 starts with seat 1 again.
+        handler.advance_turn();
+        assert_eq!(handler.current_round, 2);
+        assert_eq!(handler.drawer_seat, 1);
     }
 }
