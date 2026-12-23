@@ -1,0 +1,158 @@
+{
+  "slug": "solitaire",
+  "version": "1.0.0",
+  "engineVersion": 1,
+  "category": "card",
+  "icon": "Dices",
+  "accent": "emerald",
+  "displayMode": "immersive",
+  "defaultEnabled": true,
+  "sortOrder": 200,
+  "supportedDevices": ["desktop", "mobile"],
+  "tags": ["card", "solitaire", "klondike", "solo", "daily", "classic", "patience"],
+  "anticheat": {
+    "strategy": "invariants",
+    "minDurationMs": 2000,
+    "minScoreForXp": 100,
+    "maxScore": 50000
+  },
+  "saves": {
+    "enabled": false,
+    "schemaVersion": 1
+  },
+  "multiplayer": {
+    "enabled": false,
+    "minPlayers": 1,
+    "maxPlayers": 1,
+    "supportsSpectators": false,
+    "supportsAi": false
+  },
+  "capabilities": {
+    "replay": false,
+    "saves": false,
+    "daily": true,
+    "challenge": true,
+    "multiplayer": false,
+    "offline": true,
+    "touchControls": true
+  },
+  "daily": {
+    "enabled": true,
+    "defaultModeId": "draw1"
+  },
+  "modes": [
+    {
+      "id": "draw1",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": true,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Draw 1",
+          "description": "Classic Klondike Solitaire drawing one card at a time from the stock."
+        },
+        "ru": {
+          "title": "По 1 карте",
+          "description": "Классическая «Косынка»: из колоды открывается по одной карте за раз."
+        }
+      }
+    },
+    {
+      "id": "draw3",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Draw 3",
+          "description": "Challenging Klondike variant drawing three cards from the stock at once."
+        },
+        "ru": {
+          "title": "По 3 карты",
+          "description": "Усложнённая «Косынка»: из колоды сдаётся сразу по три карты."
+        }
+      }
+    }
+  ],
+  "defaultSettings": {
+    "autoMoveOnDoubleTap": true
+  },
+  "achievements": [
+    {
+      "id": "solitaire_first_win",
+      "kind": "one_shot",
+      "xpReward": 100,
+      "icon": "Trophy",
+      "rule": {
+        "metric": "metadata.won",
+        "op": ">=",
+        "target": 1
+      },
+      "locales": {
+        "en": {
+          "title": "Clean Sweep",
+          "description": "Complete all four foundations in Klondike Solitaire."
+        },
+        "ru": {
+          "title": "Чистый расклад",
+          "description": "Соберите все четыре масти в «Косынке»."
+        }
+      }
+    },
+    {
+      "id": "solitaire_royal_klondike",
+      "kind": "one_shot",
+      "xpReward": 200,
+      "icon": "Crown",
+      "rule": {
+        "metric": "score",
+        "op": ">=",
+        "target": 2500,
+        "unlock": {
+          "kind": "badge",
+          "item_id": "badge:royal_klondike"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Royal Klondike",
+          "description": "Win a game of Klondike Solitaire with 2,500+ points."
+        },
+        "ru": {
+          "title": "Королевская косынка",
+          "description": "Выиграйте партию в «Косынку», набрав не менее 2 500 очков."
+        }
+      }
+    },
+    {
+      "id": "solitaire_velvet_ace",
+      "kind": "one_shot",
+      "xpReward": 300,
+      "icon": "Spade",
+      "rule": {
+        "metric": "metadata.won",
+        "op": ">=",
+        "target": 1,
+        "modeId": "draw3",
+        "unlock": {
+          "kind": "frame",
+          "item_id": "frame:velvet_ace"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Velvet Ace",
+          "description": "Conquer the Draw 3 Klondike challenge."
+        },
+        "ru": {
+          "title": "Бархатный туз",
+          "description": "Одержите победу в режиме «По 3 карты»."
+        }
+      }
+    }
+  ]
+}

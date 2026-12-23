@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Check, Save, SlidersHorizontal } from 'lucide-react';
+import { AlertTriangle, Check, Lightbulb, Save, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -9,11 +9,39 @@ import { Switch } from '@/components/ui/switch';
 import { type LocaleKey, useI18n } from '@/stores/locale-store';
 import {
   fetchAdminSettings,
+  type GameHintLimits,
   type PlatformFeatureFlags,
+  type PlatformHintsConfig,
   type PlatformLimits,
   type PlatformSettingsConfig,
   patchAdminSettings,
 } from './admin-api';
+
+const HINT_GAME_DEFAULTS: ReadonlyArray<{
+  readonly slug: string;
+  readonly nameRu: string;
+  readonly nameEn: string;
+  readonly free: number;
+  readonly rewarded: number;
+}> = [
+  { slug: 'minesweeper', nameRu: 'Сапёр', nameEn: 'Minesweeper', free: 2, rewarded: 3 },
+  { slug: 'wordle', nameRu: '5 букв (Wordle)', nameEn: '5 Letters (Wordle)', free: 1, rewarded: 2 },
+  { slug: 'sudoku', nameRu: 'Судоку', nameEn: 'Sudoku', free: 2, rewarded: 3 },
+  { slug: 'nonogram', nameRu: 'Нонограммы', nameEn: 'Nonogram', free: 2, rewarded: 3 },
+  { slug: 'pipes', nameRu: 'Трубы', nameEn: 'Pipes', free: 2, rewarded: 3 },
+  { slug: 'mahjong', nameRu: 'Маджонг', nameEn: 'Mahjong', free: 2, rewarded: 3 },
+  { slug: 'dungeon-cards', nameRu: 'Подземелье 3×3', nameEn: 'Dungeon 3×3', free: 2, rewarded: 2 },
+  { slug: 'suika-merge', nameRu: 'Слияние фруктов', nameEn: 'Fruit Merge', free: 1, rewarded: 2 },
+  { slug: 'solitaire', nameRu: 'Косынка', nameEn: 'Solitaire', free: 2, rewarded: 3 },
+];
+
+function buildDefaultHintsConfig(): PlatformHintsConfig {
+  const perGame: Record<string, GameHintLimits> = {};
+  for (const item of HINT_GAME_DEFAULTS) {
+    perGame[item.slug] = { enabled: true, free: item.free, rewarded: item.rewarded };
+  }
+  return { enabled: true, per_game: perGame };
+}
 
 const DEFAULT_SETTINGS: PlatformSettingsConfig = {
   maintenance_mode: false,
@@ -32,6 +60,7 @@ const DEFAULT_SETTINGS: PlatformSettingsConfig = {
     max_chat_length: 240,
   },
   chat_banned_words: [],
+  hints: buildDefaultHintsConfig(),
 };
 
 const FEATURE_FLAG_ITEMS: ReadonlyArray<{
@@ -47,7 +76,8 @@ const FEATURE_FLAG_ITEMS: ReadonlyArray<{
 ];
 
 export function AdminSettingsTab({ isAdmin }: { readonly isAdmin: boolean }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const isRu = locale === 'ru';
   const queryClient = useQueryClient();
 
   const settingsQuery = useQuery({
@@ -64,12 +94,24 @@ export function AdminSettingsTab({ isAdmin }: { readonly isAdmin: boolean }) {
   useEffect(() => {
     if (settingsQuery.data) {
       const words = settingsQuery.data.chat_banned_words ?? [];
+      const baseHints = buildDefaultHintsConfig();
+      const incomingHints = settingsQuery.data.hints;
+      const mergedPerGame: Record<string, GameHintLimits> = { ...baseHints.per_game };
+      if (incomingHints?.per_game) {
+        for (const [slug, cfg] of Object.entries(incomingHints.per_game)) {
+          mergedPerGame[slug] = { ...cfg };
+        }
+      }
       setDraft({
         maintenance_mode: settingsQuery.data.maintenance_mode,
         maintenance_message: settingsQuery.data.maintenance_message,
         feature_flags: { ...settingsQuery.data.feature_flags },
         limits: { ...settingsQuery.data.limits },
         chat_banned_words: [...words],
+        hints: {
+          enabled: incomingHints?.enabled ?? true,
+          per_game: mergedPerGame,
+        },
         updated_at: settingsQuery.data.updated_at,
       });
       setBannedWordsText(words.join(', '));
@@ -88,6 +130,7 @@ export function AdminSettingsTab({ isAdmin }: { readonly isAdmin: boolean }) {
         feature_flags: draft.feature_flags,
         limits: draft.limits,
         chat_banned_words: parsedWords,
+        hints: draft.hints ?? buildDefaultHintsConfig(),
       });
     },
     onSuccess: (updated) => {
@@ -131,6 +174,33 @@ export function AdminSettingsTab({ isAdmin }: { readonly isAdmin: boolean }) {
         [key]: Number.isFinite(parsed) ? parsed : 0,
       },
     }));
+  };
+
+  const hintsDraft = draft.hints ?? buildDefaultHintsConfig();
+
+  const updateGameHint = (slug: string, patch: Partial<GameHintLimits>) => {
+    setDraft((prev) => {
+      const currentHints = prev.hints ?? buildDefaultHintsConfig();
+      const existing = currentHints.per_game[slug] ?? { enabled: true, free: 2, rewarded: 3 };
+      return {
+        ...prev,
+        hints: {
+          ...currentHints,
+          per_game: {
+            ...currentHints.per_game,
+            [slug]: {
+              enabled: patch.enabled ?? existing.enabled,
+              free:
+                patch.free !== undefined ? Math.max(0, Math.min(20, patch.free)) : existing.free,
+              rewarded:
+                patch.rewarded !== undefined
+                  ? Math.max(0, Math.min(20, patch.rewarded))
+                  : existing.rewarded,
+            },
+          },
+        },
+      };
+    });
   };
 
   return (
@@ -280,6 +350,125 @@ export function AdminSettingsTab({ isAdmin }: { readonly isAdmin: boolean }) {
               placeholder={t('admin.settings.chatBannedWordsPlaceholder')}
               className="h-9 text-sm"
             />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="border-border bg-surface">
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Lightbulb className="size-4 text-amber-500" aria-hidden="true" />
+              <span>{isRu ? 'Подсказки в играх' : 'In-Game Hints'}</span>
+            </CardTitle>
+            {!hintsDraft.enabled ? (
+              <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                {isRu ? 'Отключены глобально' : 'Globally disabled'}
+              </Badge>
+            ) : null}
+          </div>
+          <CardDescription>
+            {isRu
+              ? 'Управляйте лимитами бесплатных подсказок и бонусных подсказок за просмотр для каждой игры или отключите подсказки полностью.'
+              : 'Configure free and bonus-preview hint limits per game, or turn off hints globally.'}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-canvas/60 px-3 py-2.5">
+            <span className="text-sm font-medium text-foreground">
+              {isRu ? 'Включить подсказки на платформе' : 'Enable hints across platform'}
+            </span>
+            <Switch
+              data-testid="admin-hints-global-switch"
+              checked={hintsDraft.enabled}
+              onCheckedChange={(checked) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  hints: {
+                    ...(prev.hints ?? buildDefaultHintsConfig()),
+                    enabled: checked,
+                  },
+                }))
+              }
+            />
+          </div>
+
+          <div className="space-y-2">
+            {HINT_GAME_DEFAULTS.map((item) => {
+              const cfg = hintsDraft.per_game[item.slug] ?? {
+                enabled: true,
+                free: item.free,
+                rewarded: item.rewarded,
+              };
+              const disabledRow = !hintsDraft.enabled;
+              return (
+                <div
+                  key={item.slug}
+                  className={`grid grid-cols-1 items-center gap-2 rounded-lg border border-border bg-canvas/50 px-3 py-2 sm:grid-cols-[1fr_auto_auto_auto] ${
+                    disabledRow ? 'opacity-50' : ''
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 sm:justify-start">
+                    <span className="text-sm font-medium text-foreground">
+                      {isRu ? item.nameRu : item.nameEn}
+                    </span>
+                    <span className="font-mono text-[11px] text-muted-foreground">{item.slug}</span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <label
+                      htmlFor={`hint-free-${item.slug}`}
+                      className="text-xs text-muted-foreground"
+                    >
+                      {isRu ? 'Бесплатно:' : 'Free:'}
+                    </label>
+                    <Input
+                      id={`hint-free-${item.slug}`}
+                      type="number"
+                      min={0}
+                      max={20}
+                      disabled={disabledRow || !cfg.enabled}
+                      value={cfg.free}
+                      onChange={(e) => {
+                        const n = Number.parseInt(e.target.value, 10);
+                        updateGameHint(item.slug, { free: Number.isFinite(n) ? n : 0 });
+                      }}
+                      className="h-8 w-16 font-mono text-xs"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <label
+                      htmlFor={`hint-rewarded-${item.slug}`}
+                      className="text-xs text-muted-foreground"
+                    >
+                      {isRu ? 'За просмотр:' : 'Preview:'}
+                    </label>
+                    <Input
+                      id={`hint-rewarded-${item.slug}`}
+                      type="number"
+                      min={0}
+                      max={20}
+                      disabled={disabledRow || !cfg.enabled}
+                      value={cfg.rewarded}
+                      onChange={(e) => {
+                        const n = Number.parseInt(e.target.value, 10);
+                        updateGameHint(item.slug, { rewarded: Number.isFinite(n) ? n : 0 });
+                      }}
+                      className="h-8 w-16 font-mono text-xs"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2">
+                    <Switch
+                      disabled={disabledRow}
+                      checked={cfg.enabled}
+                      onCheckedChange={(checked) => updateGameHint(item.slug, { enabled: checked })}
+                    />
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </CardContent>
       </Card>

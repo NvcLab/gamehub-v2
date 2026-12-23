@@ -1,0 +1,174 @@
+{
+  "slug": "nonogram",
+  "version": "1.0.0",
+  "engineVersion": 1,
+  "category": "puzzle",
+  "icon": "Grid2x2",
+  "accent": "violet",
+  "displayMode": "immersive",
+  "defaultEnabled": true,
+  "sortOrder": 150,
+  "supportedDevices": ["desktop", "mobile"],
+  "tags": ["puzzle", "nonogram", "picross", "logic", "pixel-art", "solo", "daily"],
+  "anticheat": {
+    "strategy": "invariants",
+    "minDurationMs": 1500,
+    "minScoreForXp": 100
+  },
+  "saves": {
+    "enabled": false,
+    "schemaVersion": 1
+  },
+  "multiplayer": {
+    "enabled": false,
+    "minPlayers": 2,
+    "maxPlayers": 2,
+    "supportsSpectators": false,
+    "supportsAi": false
+  },
+  "capabilities": {
+    "replay": false,
+    "saves": false,
+    "daily": true,
+    "challenge": true,
+    "multiplayer": false,
+    "offline": true,
+    "touchControls": true
+  },
+  "daily": {
+    "enabled": true,
+    "defaultModeId": "medium_10x10"
+  },
+  "modes": [
+    {
+      "id": "small_5x5",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Mini 5×5",
+          "description": "Quick handcrafted 5×5 pixel-art crosswords for warm-up and speed runs."
+        },
+        "ru": {
+          "title": "Мини 5×5",
+          "description": "Быстрые японские кроссворды 5×5 для разминки и игры на скорость."
+        }
+      }
+    },
+    {
+      "id": "medium_10x10",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": true,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Classic 10×10",
+          "description": "Balanced 10×10 logic puzzles with recognizable pixel-art reveals and Daily mode."
+        },
+        "ru": {
+          "title": "Классика 10×10",
+          "description": "Сбалансированные головоломки 10×10 с узнаваемыми рисунками и ежедневным режимом."
+        }
+      }
+    },
+    {
+      "id": "large_15x15",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Master 15×15",
+          "description": "Large 15×15 grids with 5-cell guides for deep logical deduction."
+        },
+        "ru": {
+          "title": "Мастер 15×15",
+          "description": "Большие поля 15×15 с сеткой по 5 клеток для вдумчивой логики."
+        }
+      }
+    }
+  ],
+  "defaultSettings": {
+    "autoCrossLines": true
+  },
+  "achievements": [
+    {
+      "id": "nonogram_first_mosaic",
+      "kind": "one_shot",
+      "xpReward": 100,
+      "icon": "Sparkles",
+      "rule": {
+        "metric": "metadata.puzzles_solved",
+        "op": ">=",
+        "target": 1,
+        "unlock": {
+          "kind": "badge",
+          "item_id": "badge:pixel_mosaic"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Pixel Mosaic",
+          "description": "Reveal your first Nonogram pixel-art picture."
+        },
+        "ru": {
+          "title": "Пиксельная мозаика",
+          "description": "Откройте свой первый рисунок в японских кроссвордах."
+        }
+      }
+    },
+    {
+      "id": "nonogram_flawless_logic",
+      "kind": "one_shot",
+      "xpReward": 200,
+      "icon": "CheckCircle2",
+      "rule": {
+        "metric": "metadata.perfect_solve",
+        "op": ">=",
+        "target": 1
+      },
+      "locales": {
+        "en": {
+          "title": "Flawless Deduction",
+          "description": "Solve a Nonogram puzzle without making a single mistake."
+        },
+        "ru": {
+          "title": "Безупречная логика",
+          "description": "Решите японский кроссворд без единой ошибки."
+        }
+      }
+    },
+    {
+      "id": "nonogram_master_blueprint",
+      "kind": "one_shot",
+      "xpReward": 300,
+      "icon": "Crown",
+      "rule": {
+        "metric": "score",
+        "op": ">=",
+        "target": 12000,
+        "unlock": {
+          "kind": "background",
+          "item_id": "background:nonogram_blueprint"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Blueprint Architect",
+          "description": "Score 12,000 or more points on a single Nonogram board."
+        },
+        "ru": {
+          "title": "Архитектор чертежей",
+          "description": "Наберите 12 000 или больше очков за одну партию в нонограмме."
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "title": "Minesweeper",
+  "tagline": "Clear hidden minefields with logic, chording, and smart hints",
+  "modes": {
+    "beginner": "Beginner 9×9",
+    "intermediate": "Intermediate 16×16",
+    "expert": "Expert 30×16"
+  },
+  "hud": {
+    "mines": "Mines",
+    "time": "Time",
+    "cleared": "Cleared",
+    "hints": "Hints",
+    "score": "Score"
+  },
+  "controls": {
+    "dig": "Dig",
+    "flag": "Flag",
+    "hint": "Hint",
+    "rules": "Rules",
+    "restart": "New board",
+    "hintDesktop": "Left-click to dig, right-click to flag, click a satisfied number to chord.",
+    "hintMobile": "Switch Dig/Flag or long-press any tile to flag. Tap a satisfied number to chord.",
+    "boardLabel": "Minesweeper board",
+    "cellHidden": "Row {{row}}, column {{col}}, hidden",
+    "cellFlagged": "Row {{row}}, column {{col}}, flagged",
+    "cellRevealed": "Row {{row}}, column {{col}}, {{count}} adjacent mines",
+    "cellMine": "Row {{row}}, column {{col}}, mine"
+  },
+  "hint": {
+    "deducedSafe": "Cell ({{row}}, {{col}}) is safe: all {{count}} mines around ({{srcRow}}, {{srcCol}}) are already flagged.",
+    "deducedMine": "Mine confirmed at ({{row}}, {{col}}): remaining hidden tiles around ({{srcRow}}, {{srcCol}}) match its count — flagged.",
+    "subsetSafe": "Cell ({{row}}, {{col}}) is safe by neighbor overlap between ({{srcRow}}, {{srcCol}}) and nearby clues.",
+    "subsetMine": "Mine confirmed at ({{row}}, {{col}}) by neighbor overlap — flagged automatically.",
+    "safeFallback": "No direct deduction yet — opened guaranteed safe cell ({{row}}, {{col}}).",
+    "dismiss": "Dismiss hint"
+  },
+  "status": {
+    "ready": "First click is always safe",
+    "paused": "Paused",
+    "wonTitle": "Field Cleared!",
+    "wonBody": "All {{mines}} mines neutralized in {{time}}.",
+    "lostTitle": "Mine Detonated",
+    "lostBody": "Cleared {{percent}}% of safe tiles before hitting a mine.",
+    "submitting": "Saving result...",
+    "playAgain": "Play again"
+  },
+  "rules": {
+    "title": "How to Play Minesweeper",
+    "close": "Close",
+    "goalTitle": "Goal",
+    "goalBody": "Reveal every safe tile without detonating a mine. Your very first click is always guaranteed to open a safe 3×3 zone.",
+    "numbersTitle": "Numbers & Chording",
+    "numbersBody": "Each revealed number shows how many mines touch that tile (horizontally, vertically, and diagonally). Once you place that many flags around a number, tap or click the number to reveal all remaining neighbors at once.",
+    "controlsTitle": "Controls",
+    "controlsBody": "Desktop: left-click to dig, right-click to flag, press M to switch Dig/Flag mode, H for a smart hint. Mobile: toggle Dig/Flag or long-press any hidden tile to place a flag.",
+    "scoringTitle": "Scoring & Smart Hints",
+    "scoringBody": "Faster clears and harder boards earn higher scores. Smart hints analyze the board logically first, flagging proven mines or opening proven safe tiles."
+  }
+}

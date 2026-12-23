@@ -1,0 +1,157 @@
+{
+  "slug": "wordle",
+  "version": "1.0.0",
+  "engineVersion": 1,
+  "category": "word",
+  "icon": "Hash",
+  "accent": "emerald",
+  "displayMode": "immersive",
+  "defaultEnabled": true,
+  "sortOrder": 130,
+  "supportedDevices": ["desktop", "mobile"],
+  "tags": ["word", "solo", "daily", "puzzle", "letters", "wordle", "streak"],
+  "anticheat": {
+    "strategy": "invariants",
+    "minDurationMs": 1000,
+    "minScoreForXp": 100,
+    "maxScore": 50000
+  },
+  "saves": {
+    "enabled": false,
+    "schemaVersion": 1
+  },
+  "multiplayer": {
+    "enabled": false,
+    "minPlayers": 1,
+    "maxPlayers": 1,
+    "supportsSpectators": false,
+    "supportsAi": false
+  },
+  "capabilities": {
+    "replay": false,
+    "saves": false,
+    "daily": true,
+    "challenge": true,
+    "multiplayer": false,
+    "offline": true,
+    "touchControls": true
+  },
+  "daily": {
+    "enabled": true,
+    "defaultModeId": "daily"
+  },
+  "modes": [
+    {
+      "id": "daily",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": true,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Word of the Day",
+          "description": "Guess today's 5-letter noun in 6 tries. Same secret word for everyone."
+        },
+        "ru": {
+          "title": "Слово дня",
+          "description": "Отгадайте слово дня из 5 букв за 6 попыток. Общее слово для всех игроков."
+        }
+      }
+    },
+    {
+      "id": "endless",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Endless Streak",
+          "description": "Solve 5-letter words back-to-back and build the longest streak possible."
+        },
+        "ru": {
+          "title": "Бесконечная серия",
+          "description": "Отгадывайте слова из 5 букв подряд и соберите максимальную серию побед."
+        }
+      }
+    }
+  ],
+  "defaultSettings": {
+    "showHints": true
+  },
+  "achievements": [
+    {
+      "id": "wordle_first_solve",
+      "kind": "one_shot",
+      "xpReward": 120,
+      "icon": "Feather",
+      "rule": {
+        "metric": "metadata.words_solved",
+        "op": ">=",
+        "target": 1,
+        "unlock": {
+          "kind": "badge",
+          "item_id": "badge:lexicon_quill"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Lexicon Quill",
+          "description": "Crack your first 5-letter secret word."
+        },
+        "ru": {
+          "title": "Перо лексикона",
+          "description": "Отгадайте своё первое загаданное слово из 5 букв."
+        }
+      }
+    },
+    {
+      "id": "wordle_sharp_mind",
+      "kind": "one_shot",
+      "xpReward": 200,
+      "icon": "Zap",
+      "rule": {
+        "metric": "metadata.best_attempts",
+        "op": "<=",
+        "target": 3
+      },
+      "locales": {
+        "en": {
+          "title": "Sharp Deduction",
+          "description": "Solve a 5-letter word in 3 tries or fewer."
+        },
+        "ru": {
+          "title": "Точный расчёт",
+          "description": "Отгадайте слово из 5 букв за 3 попытки или быстрее."
+        }
+      }
+    },
+    {
+      "id": "wordle_wordsmith_gold",
+      "kind": "one_shot",
+      "xpReward": 320,
+      "icon": "Crown",
+      "rule": {
+        "metric": "score",
+        "op": ">=",
+        "target": 3000,
+        "unlock": {
+          "kind": "frame",
+          "item_id": "frame:wordsmith_gold"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Golden Wordsmith",
+          "description": "Reach 3,000 points in a single 5 Letters session."
+        },
+        "ru": {
+          "title": "Золотой словесник",
+          "description": "Наберите 3 000 очков за одну сессию в «5 букв»."
+        }
+      }
+    }
+  ]
+}

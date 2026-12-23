@@ -1,0 +1,55 @@
+{
+  "title": "Sudoku",
+  "tagline": "Classic 9×9 logic puzzle with unique solutions, pencil notes, and smart hints",
+  "modes": {
+    "easy": "Easy",
+    "medium": "Medium",
+    "hard": "Hard",
+    "expert": "Expert"
+  },
+  "hud": {
+    "score": "Score",
+    "time": "Time",
+    "mistakes": "Mistakes",
+    "remaining": "Left",
+    "hints": "Hints",
+    "mode": "Difficulty"
+  },
+  "actions": {
+    "undo": "Undo",
+    "erase": "Erase",
+    "notes": "Notes",
+    "notesOn": "ON",
+    "notesOff": "OFF",
+    "hint": "Hint",
+    "newPuzzle": "New",
+    "rules": "Rules",
+    "strictMode": "3-mistake limit",
+    "close": "Close"
+  },
+  "hints": {
+    "nakedSingle": "Row {{row}}, col {{col}} → {{digit}}: only legal digit left for this cell.",
+    "hiddenRow": "Row {{row}}, col {{col}} → {{digit}}: only place for {{digit}} in row {{row}}.",
+    "hiddenCol": "Row {{row}}, col {{col}} → {{digit}}: only place for {{digit}} in column {{col}}.",
+    "hiddenBox": "Row {{row}}, col {{col}} → {{digit}}: only place for {{digit}} in box {{box}}.",
+    "fixMistake": "Row {{row}}, col {{col}} → {{digit}}: fixed an incorrect entry.",
+    "fallback": "Row {{row}}, col {{col}} → {{digit}}: revealed by solution deduction."
+  },
+  "status": {
+    "generating": "Generating unique puzzle...",
+    "paused": "Paused",
+    "wonTitle": "Puzzle solved!",
+    "lostTitle": "Too many mistakes",
+    "mistakeToast": "Conflict! −{{penalty}} pts",
+    "boardLabel": "Sudoku 9×9 board",
+    "cellLabel": "Row {{row}}, column {{col}}",
+    "digitButton": "Place {{digit}} ({{left}} left)"
+  },
+  "rules": {
+    "title": "How to play Sudoku",
+    "goal": "Fill every row, column, and 3×3 box with digits 1 to 9 without repeats.",
+    "notesTip": "Toggle Notes (N) to mark pencil candidates. Placing a valid digit automatically clears conflicting notes.",
+    "hintTip": "Smart Hint explains the exact logical step (Naked Single or Hidden Single) before filling the cell.",
+    "controls": "Keyboard: Arrow keys to move, 1–9 to enter digits, N for Notes, Backspace/Delete to erase, Ctrl+Z to undo."
+  }
+}

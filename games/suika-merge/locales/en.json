@@ -1,0 +1,59 @@
+{
+  "title": "Suika Fruit Merge",
+  "tagline": "Drop cute physics fruits and merge them all the way to a giant Watermelon",
+  "modes": {
+    "classic": "Classic Jar",
+    "turbo": "Turbo Harvest"
+  },
+  "hud": {
+    "score": "Score",
+    "best": "Best",
+    "next": "Next",
+    "combo": "Combo ×{{count}}",
+    "merges": "Merges",
+    "topFruit": "Top Fruit",
+    "dangerWarning": "Overflow in {{seconds}}s!",
+    "paused": "Paused",
+    "gameOver": "Jar Overflowed!",
+    "finalScore": "Final Score",
+    "playAgain": "Play Again",
+    "rules": "Rules",
+    "restart": "Restart",
+    "evolution": "Evolution Ring"
+  },
+  "controls": {
+    "hintDesktop": "Move mouse or ← / → to aim · Click or Space to drop",
+    "hintMobile": "Drag across the jar to aim · Release to drop",
+    "canvasLabel": "Suika Fruit Merge physics jar"
+  },
+  "hint": {
+    "label": "Guide",
+    "directMerge": "Aim lined up for a direct {{fruit}} merge!",
+    "setupDrop": "Best spot: drop near your {{fruit}} to build a chain.",
+    "valleyDrop": "Aiming for the lowest valley to keep the jar safe.",
+    "jarShake": "Jar shaken! Fruits settled to open space and spark merges.",
+    "supernova": "Double Watermelon Supernova! +{{points}}"
+  },
+  "fruits": {
+    "0": "Cherry",
+    "1": "Strawberry",
+    "2": "Grape",
+    "3": "Mandarin",
+    "4": "Orange",
+    "5": "Apple",
+    "6": "Pear",
+    "7": "Peach",
+    "8": "Pineapple",
+    "9": "Melon",
+    "10": "Watermelon"
+  },
+  "rules": {
+    "title": "How to Play",
+    "close": "Got it",
+    "step1": "Aim left or right and drop fruits into the glass jar.",
+    "step2": "When two identical fruits touch, they merge into the next larger fruit and score points.",
+    "step3": "Chain merges quickly to build a combo multiplier. Merge two Watermelons for a massive Supernova bonus!",
+    "step4": "Don't let any settled fruit stay above the red danger line for more than 2 seconds.",
+    "step5": "Use the Smart Guide button to line up a direct merge or gently shake a crowded jar."
+  }
+}
