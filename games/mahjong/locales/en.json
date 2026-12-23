@@ -1,0 +1,67 @@
+{
+  "title": "Mahjong Solitaire",
+  "tagline": "Match free 3D-stacked tiles across classic solvable layouts",
+  "modes": {
+    "turtle": "Classic Turtle",
+    "pyramid": "Pyramid",
+    "fortress": "Fortress"
+  },
+  "hud": {
+    "tiles": "Tiles",
+    "pairs": "Pairs",
+    "combo": "Combo",
+    "score": "Score",
+    "time": "Time",
+    "shuffles": "Shuffles",
+    "hintsUsed": "Hints"
+  },
+  "actions": {
+    "undo": "Undo",
+    "shuffle": "Shuffle",
+    "hint": "Hint",
+    "rules": "Rules",
+    "restart": "New Deal",
+    "close": "Close",
+    "playAgain": "Play Again"
+  },
+  "status": {
+    "noMovesTitle": "No matching pairs left",
+    "noMovesBody": "Shuffle the remaining tiles into a fresh solvable layout or undo your last move.",
+    "clearedTitle": "Board Cleared!",
+    "clearedBody": "All tiles matched in {{time}} with {{score}} points.",
+    "paused": "Paused",
+    "comboToast": "{{multiplier}}× Combo! +{{points}}",
+    "shuffledToast": "Remaining tiles shuffled into a solvable deal",
+    "blockedToast": "That tile is blocked from above or on both sides",
+    "mismatchToast": "Tiles do not match",
+    "undoToast": "Last pair restored"
+  },
+  "hint": {
+    "unblocks": "Smart hint: removes a pair that unblocks {{count}} tiles underneath.",
+    "upperLayer": "Smart hint: clears an upper-layer pair (Layer {{layer}}) to open the stack.",
+    "edgePair": "Smart hint: removes a free edge pair to widen the board.",
+    "noneAvailable": "No available pairs — shuffle the remaining tiles."
+  },
+  "rules": {
+    "title": "How to Play Mahjong Solitaire",
+    "goal": "Clear the entire board by matching pairs of identical free tiles.",
+    "freeRule": "A tile is free when no tile sits on top of it and at least one side (left or right) is completely open.",
+    "specialRule": "All 4 Flower tiles match each other, and all 4 Season tiles match each other.",
+    "comboRule": "Match pairs quickly (within 6 seconds) to build up to a 5× combo multiplier. Every deal is guaranteed solvable!",
+    "shortcuts": "Shortcuts: Z = Undo, H = Hint, R = New Deal, Esc = Deselect."
+  },
+  "suits": {
+    "dots": "Dots {{value}}",
+    "bamboo": "Bamboo {{value}}",
+    "char": "Character {{value}}",
+    "windEast": "East Wind",
+    "windSouth": "South Wind",
+    "windWest": "West Wind",
+    "windNorth": "North Wind",
+    "dragonRed": "Red Dragon",
+    "dragonGreen": "Green Dragon",
+    "dragonWhite": "White Dragon",
+    "flower": "Flower {{value}}",
+    "season": "Season {{value}}"
+  }
+}

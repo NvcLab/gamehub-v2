@@ -1,0 +1,175 @@
+{
+  "slug": "mahjong",
+  "version": "1.0.0",
+  "engineVersion": 1,
+  "category": "board",
+  "icon": "Blocks",
+  "accent": "amber",
+  "displayMode": "immersive",
+  "defaultEnabled": true,
+  "sortOrder": 170,
+  "supportedDevices": ["desktop", "mobile"],
+  "tags": ["board", "puzzle", "mahjong", "solitaire", "tiles", "solo", "daily"],
+  "anticheat": {
+    "strategy": "invariants",
+    "minDurationMs": 5000,
+    "minScoreForXp": 100
+  },
+  "saves": {
+    "enabled": false,
+    "schemaVersion": 1
+  },
+  "multiplayer": {
+    "enabled": false,
+    "minPlayers": 2,
+    "maxPlayers": 2,
+    "supportsSpectators": false,
+    "supportsAi": false
+  },
+  "capabilities": {
+    "replay": false,
+    "saves": false,
+    "daily": true,
+    "challenge": true,
+    "multiplayer": false,
+    "offline": true,
+    "touchControls": true
+  },
+  "daily": {
+    "enabled": true,
+    "defaultModeId": "turtle"
+  },
+  "modes": [
+    {
+      "id": "turtle",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": true,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Classic Turtle",
+          "description": "Balanced 5-layer turtle formation with 56 guaranteed-solvable tiles."
+        },
+        "ru": {
+          "title": "Классическая черепаха",
+          "description": "Сбалансированная 5-ярусная черепаха из 56 гарантированно решаемых фишек."
+        }
+      }
+    },
+    {
+      "id": "pyramid",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": true,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Pyramid",
+          "description": "Stepped 4-layer pyramid demanding careful top-down peeling."
+        },
+        "ru": {
+          "title": "Пирамида",
+          "description": "Ступенчатая 4-ярусная пирамида, где важно разбирать вершину первой."
+        }
+      }
+    },
+    {
+      "id": "fortress",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": true,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Fortress",
+          "description": "66-tile twin-bastion citadel with deep walls and corner turrets."
+        },
+        "ru": {
+          "title": "Крепость",
+          "description": "Цитадель из 66 фишек с бастионами, стенами и угловыми башнями."
+        }
+      }
+    }
+  ],
+  "defaultSettings": {
+    "highlightFree": true,
+    "showControlsHint": true
+  },
+  "achievements": [
+    {
+      "id": "mahjong_first_clear",
+      "kind": "one_shot",
+      "xpReward": 120,
+      "icon": "Sparkles",
+      "rule": {
+        "metric": "metadata.board_cleared",
+        "op": ">=",
+        "target": 1
+      },
+      "locales": {
+        "en": {
+          "title": "Clear Table",
+          "description": "Clear every tile on any Mahjong Solitaire layout."
+        },
+        "ru": {
+          "title": "Чистый стол",
+          "description": "Разберите все фишки в любой раскладке пасьянса маджонг."
+        }
+      }
+    },
+    {
+      "id": "mahjong_jade_tile",
+      "kind": "one_shot",
+      "xpReward": 220,
+      "icon": "Award",
+      "rule": {
+        "metric": "score",
+        "op": ">=",
+        "target": 4000,
+        "unlock": {
+          "kind": "badge",
+          "item_id": "badge:jade_tile"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Jade Tile Master",
+          "description": "Score at least 4,000 points in a single Mahjong Solitaire run."
+        },
+        "ru": {
+          "title": "Мастер нефритовой фишки",
+          "description": "Наберите не менее 4 000 очков за одну партию в маджонг."
+        }
+      }
+    },
+    {
+      "id": "mahjong_bamboo_garden",
+      "kind": "one_shot",
+      "xpReward": 320,
+      "icon": "Crown",
+      "rule": {
+        "metric": "metadata.clean_clear",
+        "op": ">=",
+        "target": 1,
+        "unlock": {
+          "kind": "background",
+          "item_id": "background:bamboo_garden"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Bamboo Garden Zen",
+          "description": "Clear a full board without using shuffles or hints."
+        },
+        "ru": {
+          "title": "Дзен бамбукового сада",
+          "description": "Разберите весь расклад без перемешиваний и подсказок."
+        }
+      }
+    }
+  ]
+}

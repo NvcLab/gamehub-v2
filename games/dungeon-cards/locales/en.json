@@ -1,0 +1,98 @@
+{
+  "title": "Dungeon 3×3",
+  "tagline": "Tactical 3×3 roguelike card dungeon with weapons, traps, scrolls, and bosses",
+  "modes": {
+    "classic": "Knight",
+    "rogue": "Shadow Rogue"
+  },
+  "hud": {
+    "gold": "Gold",
+    "floor": "Floor",
+    "turn": "Turn",
+    "kills": "Slain",
+    "hp": "HP",
+    "weapon": "Weapon",
+    "shield": "Shield",
+    "emptySlot": "None",
+    "critBadge": "CRIT +50% · 2× GOLD",
+    "bossIn": "Boss in {{turns}}",
+    "bossActive": "BOSS ACTIVE"
+  },
+  "cards": {
+    "heroKnight": "Knight",
+    "heroRogue": "Rogue",
+    "slime": "Slime",
+    "skeleton": "Skeleton",
+    "orc": "Orc",
+    "vampire": "Vampire",
+    "dragon": "Dragon Boss",
+    "sword": "Sword",
+    "axe": "Battle Axe",
+    "staff": "Rune Staff",
+    "shield": "Iron Shield",
+    "potion": "Health Potion",
+    "gold": "Gold Pile",
+    "ruby": "Blood Ruby",
+    "chest": "Treasure Chest",
+    "trapArmed": "Spikes (Armed)",
+    "trapSafe": "Spikes (Safe)",
+    "scroll": "Fireball Scroll"
+  },
+  "cardSub": {
+    "monster": "ATK {{value}}",
+    "weapon": "+{{value}} ATK",
+    "shield": "+{{value}} DEF",
+    "potion": "+{{value}} HP",
+    "gold": "+{{value}} Gold",
+    "chest": "Random Loot",
+    "trapArmed": "-{{value}} HP!",
+    "trapSafe": "Safe (+{{value}}g)",
+    "scroll": "{{value}} AoE DMG"
+  },
+  "oracle": {
+    "button": "Oracle",
+    "badge": "Best Move",
+    "reason": {
+      "heal": "Drink potion (+{{amount}} HP) — health is running low!",
+      "bossKill": "Slay the Dragon Boss now for {{gold}} coins!",
+      "scroll": "Cast Fireball to scorch {{count}} monsters on the board!",
+      "weapon": "Equip {{name}} ({{power}} ATK) before tougher fights.",
+      "shield": "Pick up Shield (+{{armor}} DEF) to absorb incoming hits.",
+      "safeTrap": "Cross retracted spikes safely for +{{gold}} gold.",
+      "gold": "Collect {{gold}} coins with zero danger.",
+      "chest": "Open the Treasure Chest for valuable loot.",
+      "killSafe": "Defeat {{enemy}} cleanly without losing HP.",
+      "survive": "Safest step — limits incoming damage to {{damage}} HP."
+    }
+  },
+  "events": {
+    "lootGold": "Chest yielded +{{gold}} gold!",
+    "lootWeapon": "Chest held {{name}} ({{power}} ATK)!",
+    "lootShield": "Chest held Shield (+{{armor}} DEF)!",
+    "lootHeal": "Chest held Elixir (+{{heal}} HP)!",
+    "fireball": "Fireball hit {{count}} foes! {{slain}} defeated.",
+    "bossSpawn": "Floor {{floor}}: A Dragon Boss emerges!",
+    "bossSlain": "Dragon Boss slain! +{{gold}} gold!"
+  },
+  "controls": {
+    "hintDesktop": "Click an adjacent card or use Arrow keys / WASD to step.",
+    "hintMobile": "Tap an adjacent card or swipe in any direction to move.",
+    "rulesButton": "Rules",
+    "restartButton": "New Delve",
+    "close": "Close"
+  },
+  "status": {
+    "paused": "Paused",
+    "gameOverTitle": "Fallen in the Dungeon",
+    "gameOverSubtitle": "Reached Floor {{floor}} on Turn {{turn}} with {{gold}} gold.",
+    "submitting": "Recording delve..."
+  },
+  "rules": {
+    "title": "How to Play Dungeon 3×3",
+    "intro": "You occupy 1 of 9 cards in an endless 3×3 dungeon. Step onto any orthogonally adjacent card — the dungeon slides behind you and spawns a new card in your trail.",
+    "combat": "Combat: Your equipped Weapon strikes first (consuming durability equal to the monster's power). Any leftover damage hits your Shield, then your HP. Defeated foes drop gold.",
+    "traps": "Spikes & Scrolls: Spike traps toggle between Armed and Safe every turn! Fireball Scrolls blast every monster on the board at once, turning slain foes into gold.",
+    "bosses": "Dragon Bosses: Every 15 turns a powerful Dragon Boss spawns. Stock up on Weapons, Shields, and Potions before the boss floor!",
+    "rogue": "Shadow Rogue Mode: Starts with 8 HP instead of 12, but earns 2× Gold from every source and deals +50% critical weapon damage."
+  }
+}

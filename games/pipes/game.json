@@ -1,0 +1,175 @@
+{
+  "slug": "pipes",
+  "version": "1.0.0",
+  "engineVersion": 1,
+  "category": "puzzle",
+  "icon": "Puzzle",
+  "accent": "cyan",
+  "displayMode": "immersive",
+  "defaultEnabled": true,
+  "sortOrder": 160,
+  "supportedDevices": ["desktop", "mobile"],
+  "tags": ["puzzle", "solo", "daily", "pipes", "water", "logic", "grid", "rotation"],
+  "anticheat": {
+    "strategy": "invariants",
+    "minDurationMs": 2000,
+    "minScoreForXp": 100
+  },
+  "saves": {
+    "enabled": false,
+    "schemaVersion": 1
+  },
+  "multiplayer": {
+    "enabled": false,
+    "minPlayers": 1,
+    "maxPlayers": 1,
+    "supportsSpectators": false,
+    "supportsAi": false
+  },
+  "capabilities": {
+    "replay": false,
+    "saves": false,
+    "daily": true,
+    "challenge": true,
+    "multiplayer": false,
+    "offline": true,
+    "touchControls": true
+  },
+  "daily": {
+    "enabled": true,
+    "defaultModeId": "grid_7x7"
+  },
+  "modes": [
+    {
+      "id": "grid_5x5",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Compact 5×5",
+          "description": "Quick 5×5 pipe network — warm up and seal every valve."
+        },
+        "ru": {
+          "title": "Компакт 5×5",
+          "description": "Быстрая сеть труб 5×5 — разогрейтесь и соедините все вентили."
+        }
+      }
+    },
+    {
+      "id": "grid_7x7",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": true,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Classic 7×7",
+          "description": "Balanced 7×7 water grid used for the Daily Challenge."
+        },
+        "ru": {
+          "title": "Классика 7×7",
+          "description": "Сбалансированная сеть 7×7 — основной режим ежедневного испытания."
+        }
+      }
+    },
+    {
+      "id": "grid_9x9",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Master 9×9",
+          "description": "Dense 9×9 aqueduct demanding precision, pins, and zero leaks."
+        },
+        "ru": {
+          "title": "Мастер 9×9",
+          "description": "Плотный акведук 9×9: точность, фиксация труб и ноль протечек."
+        }
+      }
+    }
+  ],
+  "defaultSettings": {
+    "showLeakIndicators": true
+  },
+  "achievements": [
+    {
+      "id": "pipes_first_flow",
+      "kind": "one_shot",
+      "xpReward": 100,
+      "icon": "Droplets",
+      "rule": {
+        "metric": "metadata.puzzles_solved",
+        "op": ">=",
+        "target": 1
+      },
+      "locales": {
+        "en": {
+          "title": "First Flow",
+          "description": "Connect every pipe in a puzzle with zero leaks."
+        },
+        "ru": {
+          "title": "Первый поток",
+          "description": "Соедините всю сеть труб в головоломке без единой протечки."
+        }
+      }
+    },
+    {
+      "id": "pipes_hydro_valve",
+      "kind": "one_shot",
+      "xpReward": 200,
+      "icon": "Gauge",
+      "rule": {
+        "metric": "metadata.par_clear",
+        "op": ">=",
+        "target": 1,
+        "unlock": {
+          "kind": "badge",
+          "item_id": "badge:hydro_valve"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Hydro Valve",
+          "description": "Solve a Pipes network within par moves and no hints."
+        },
+        "ru": {
+          "title": "Гидровентиль",
+          "description": "Соберите сеть труб в пределах пара ходов и без подсказок."
+        }
+      }
+    },
+    {
+      "id": "pipes_aqua_flow",
+      "kind": "one_shot",
+      "xpReward": 300,
+      "icon": "Crown",
+      "rule": {
+        "modeId": "grid_9x9",
+        "metric": "score",
+        "op": ">=",
+        "target": 12000,
+        "unlock": {
+          "kind": "frame",
+          "item_id": "frame:aqua_flow"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Aqua Flow",
+          "description": "Score 12,000+ points on a Master 9×9 network."
+        },
+        "ru": {
+          "title": "Водный поток",
+          "description": "Наберите 12 000+ очков на сети «Мастер 9×9»."
+        }
+      }
+    }
+  ]
+}

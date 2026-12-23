@@ -140,6 +140,7 @@ export {
   type GameEnv,
   type GameFormat,
   type GameHaptics,
+  type GameHintLimits,
   type GameHud,
   type GameInput,
   type GameLocale,

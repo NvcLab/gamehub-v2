@@ -1,0 +1,193 @@
+{
+  "slug": "sudoku",
+  "version": "1.0.0",
+  "engineVersion": 1,
+  "category": "puzzle",
+  "icon": "Grid2x2",
+  "accent": "indigo",
+  "displayMode": "immersive",
+  "defaultEnabled": true,
+  "sortOrder": 140,
+  "supportedDevices": ["desktop", "mobile"],
+  "tags": ["puzzle", "solo", "daily", "logic", "numbers", "sudoku", "brain"],
+  "anticheat": {
+    "strategy": "invariants",
+    "minDurationMs": 10000,
+    "minScoreForXp": 100,
+    "maxScore": 50000
+  },
+  "saves": {
+    "enabled": false,
+    "schemaVersion": 1
+  },
+  "multiplayer": {
+    "enabled": false,
+    "minPlayers": 1,
+    "maxPlayers": 1,
+    "supportsSpectators": false,
+    "supportsAi": false
+  },
+  "capabilities": {
+    "replay": false,
+    "saves": false,
+    "daily": true,
+    "challenge": true,
+    "multiplayer": false,
+    "offline": true,
+    "touchControls": true
+  },
+  "daily": {
+    "enabled": true,
+    "defaultModeId": "medium"
+  },
+  "modes": [
+    {
+      "id": "easy",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Easy",
+          "description": "Gentle 9×9 grid with generous clues to warm up your logic."
+        },
+        "ru": {
+          "title": "Лёгкий",
+          "description": "Спокойная сетка 9×9 с большим числом подсказок для разминки."
+        }
+      }
+    },
+    {
+      "id": "medium",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": true,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Medium",
+          "description": "Balanced classic Sudoku with a unique solution. Daily challenge mode."
+        },
+        "ru": {
+          "title": "Средний",
+          "description": "Сбалансированный классический судоку с единственным решением. Режим дня."
+        }
+      }
+    },
+    {
+      "id": "hard",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Hard",
+          "description": "Tighter clues that reward pencil notes and hidden-single scans."
+        },
+        "ru": {
+          "title": "Сложный",
+          "description": "Меньше открытых цифр — потребуются заметки и поиск скрытых одиночек."
+        }
+      }
+    },
+    {
+      "id": "expert",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Expert",
+          "description": "Minimal clues for seasoned solvers chasing maximum score."
+        },
+        "ru": {
+          "title": "Эксперт",
+          "description": "Минимум открытых цифр для опытных игроков и максимального счёта."
+        }
+      }
+    }
+  ],
+  "defaultSettings": {
+    "strictMistakeLimit": false
+  },
+  "achievements": [
+    {
+      "id": "sudoku_first_solve",
+      "kind": "one_shot",
+      "xpReward": 100,
+      "icon": "CheckCircle2",
+      "rule": {
+        "metric": "metadata.completed",
+        "op": ">=",
+        "target": 1
+      },
+      "locales": {
+        "en": {
+          "title": "First Grid Solved",
+          "description": "Complete your first Sudoku puzzle on any difficulty."
+        },
+        "ru": {
+          "title": "Первая сетка решена",
+          "description": "Решите свой первый судоку на любом уровне сложности."
+        }
+      }
+    },
+    {
+      "id": "sudoku_logic_matrix",
+      "kind": "one_shot",
+      "xpReward": 200,
+      "icon": "Sparkles",
+      "rule": {
+        "metric": "metadata.flawless",
+        "op": ">=",
+        "target": 1,
+        "unlock": {
+          "kind": "badge",
+          "item_id": "badge:logic_matrix"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Logic Matrix",
+          "description": "Solve a Sudoku puzzle with zero mistakes and zero hints."
+        },
+        "ru": {
+          "title": "Матрица логики",
+          "description": "Решите судоку без единой ошибки и без подсказок."
+        }
+      }
+    },
+    {
+      "id": "sudoku_zen_master",
+      "kind": "one_shot",
+      "xpReward": 300,
+      "icon": "Crown",
+      "rule": {
+        "metric": "metadata.expert_won",
+        "op": ">=",
+        "target": 1,
+        "unlock": {
+          "kind": "frame",
+          "item_id": "frame:sudoku_zen"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Sudoku Zen",
+          "description": "Complete an Expert Sudoku puzzle with a unique solution."
+        },
+        "ru": {
+          "title": "Дзен судоку",
+          "description": "Решите судоку на уровне сложности «Эксперт»."
+        }
+      }
+    }
+  ]
+}

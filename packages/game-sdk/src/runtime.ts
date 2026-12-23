@@ -190,6 +190,7 @@ export function createGameSdkRuntime(options: CreateGameSdkRuntimeOptions): Game
     reducedMotion: options.env?.reducedMotion ?? false,
     colorblindPalette: options.env?.colorblindPalette ?? 'none',
     mobileControlsLayout: options.env?.mobileControlsLayout ?? 'swipe_only',
+    hintLimits: options.env?.hintLimits,
     daily: options.env?.daily ?? null,
     challenge: options.env?.challenge ?? null,
     initialRoomCode: options.env?.initialRoomCode ?? null,

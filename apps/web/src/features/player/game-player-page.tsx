@@ -7,6 +7,7 @@ import {
   type GameSummaryPayload,
   type HudMetric,
   RESERVED_FULLSCREEN_CODE,
+  type RewardedAdResult,
   type SaveConflict,
   type SaveConflictResolution,
   type SaveManager,
@@ -31,6 +32,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { fetchPlatformConfig } from '@/features/admin/admin-api';
 import {
   createAuthenticatedRunsAdapter,
   fetchChallengeRun,
@@ -64,6 +66,7 @@ import {
   SaveConflictModal,
   SummaryOverlay,
 } from './game-player-overlays';
+import { RewardSpotlightModal } from './reward-spotlight-modal';
 
 export interface GamePlayerPageProps {
   readonly slug: string;
@@ -170,6 +173,9 @@ export function GamePlayerPage({
   const [isPaused, setIsPaused] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [spotlightOpen, setSpotlightOpen] = useState(false);
+  const [spotlightRotation, setSpotlightRotation] = useState(0);
+  const spotlightResolverRef = useRef<((result: RewardedAdResult) => void) | null>(null);
   const [scoreDisplay, setScoreDisplay] = useState<string>('0');
   const [hudMetrics, setHudMetrics] = useState<readonly HudMetric[]>([]);
   const [toastBanner, setToastBanner] = useState<{
@@ -197,6 +203,28 @@ export function GamePlayerPage({
     retry: false,
     staleTime: 30_000,
   });
+
+  const { data: platformConfig } = useQuery({
+    queryKey: ['platform', 'config'],
+    queryFn: ({ signal }) => fetchPlatformConfig(signal),
+    retry: false,
+    staleTime: 30_000,
+  });
+
+  const resolvedHintLimits = useMemo(() => {
+    const hints = platformConfig?.hints;
+    if (!hints) return undefined;
+    if (!hints.enabled) {
+      return { enabled: false, free: 0, rewarded: 0 } as const;
+    }
+    const perGame = hints.per_game?.[slug];
+    if (!perGame) return undefined;
+    return {
+      enabled: perGame.enabled,
+      free: perGame.free,
+      rewarded: perGame.rewarded,
+    } as const;
+  }, [platformConfig?.hints, slug]);
 
   const catalog = useMemo(
     () => mergeCatalogWithRemote(getCatalogGames(), remoteCatalog?.games),
@@ -495,6 +523,7 @@ export function GamePlayerPage({
         reducedMotion: snap.reducedMotion,
         colorblindPalette: toSdkColorblindPalette(snap.colorblindPalette),
         mobileControlsLayout: snap.mobileControlsLayout,
+        hintLimits: resolvedHintLimits,
         challenge: snap.challengeContext,
       },
       auth: {
@@ -528,6 +557,18 @@ export function GamePlayerPage({
       },
       saves: savesConfig,
       runs: runsConfig,
+      ads: {
+        isRewardedAvailable: () => true,
+        showRewarded: () =>
+          new Promise<RewardedAdResult>((resolve) => {
+            if (spotlightResolverRef.current) {
+              spotlightResolverRef.current({ rewarded: false, reason: 'dismissed' });
+            }
+            spotlightResolverRef.current = resolve;
+            setSpotlightRotation((prev) => prev + 1);
+            setSpotlightOpen(true);
+          }),
+      },
       hud: {
         onScoreChange: (score, formatted) => {
           setScoreDisplay(formatted ?? score.toLocaleString());
@@ -587,6 +628,7 @@ export function GamePlayerPage({
     activeMode.dailyEligible,
     login,
     queryClient,
+    resolvedHintLimits,
     runsOverride,
     savesOverride,
     slug,
@@ -967,7 +1009,7 @@ export function GamePlayerPage({
       {/* Main Game Stage */}
       <main
         data-testid="player-stage"
-        className="relative flex flex-1 min-h-0 w-full items-center justify-center overflow-hidden bg-canvas"
+        className="relative flex flex-1 min-h-0 w-full items-center justify-center overflow-y-auto overflow-x-hidden overscroll-y-contain bg-canvas"
       >
         {isGameDisabled ? (
           <div
@@ -1005,7 +1047,10 @@ export function GamePlayerPage({
         ) : null}
 
         {!isGameDisabled && moduleState === 'ready' && GameComponent && sdkRuntime ? (
-          <div data-testid="player-game-mount" className="h-full w-full">
+          <div
+            data-testid="player-game-mount"
+            className="h-full w-full overflow-y-auto overflow-x-hidden overscroll-y-contain"
+          >
             <GameComponent sdk={sdkRuntime.sdk} />
           </div>
         ) : null}
@@ -1089,6 +1134,24 @@ export function GamePlayerPage({
           recentRuns={recentRuns}
           onSelectMode={handleSelectMode}
           onClose={() => setDrawerOpen(false)}
+        />
+
+        <RewardSpotlightModal
+          open={spotlightOpen}
+          locale={locale === 'ru' ? 'ru' : 'en'}
+          rotationIndex={spotlightRotation}
+          onComplete={() => {
+            setSpotlightOpen(false);
+            const resolver = spotlightResolverRef.current;
+            spotlightResolverRef.current = null;
+            resolver?.({ rewarded: true, claimToken: `spotlight-${Date.now()}` });
+          }}
+          onDismiss={() => {
+            setSpotlightOpen(false);
+            const resolver = spotlightResolverRef.current;
+            spotlightResolverRef.current = null;
+            resolver?.({ rewarded: false, reason: 'dismissed' });
+          }}
         />
       </main>
     </div>

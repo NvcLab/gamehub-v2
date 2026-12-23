@@ -1,0 +1,54 @@
+{
+  "title": "Nonogram",
+  "tagline": "Decode row and column numbers to reveal hidden pixel art",
+  "modes": {
+    "small_5x5": "Mini 5×5",
+    "medium_10x10": "Classic 10×10",
+    "large_15x15": "Master 15×15"
+  },
+  "hud": {
+    "progress": "Progress",
+    "lives": "Lives",
+    "time": "Time",
+    "puzzleNumber": "Puzzle #{{number}}",
+    "dailyLabel": "Daily {{date}}"
+  },
+  "tools": {
+    "fill": "Fill",
+    "cross": "Cross",
+    "hint": "Hint",
+    "rules": "Rules",
+    "newPuzzle": "New puzzle",
+    "restart": "Restart",
+    "nextPuzzle": "Next puzzle",
+    "tryAgain": "Try again",
+    "switchToolHint": "Right-click or press Space / X to toggle Fill and Cross"
+  },
+  "hint": {
+    "row": "Row {{row}}, Col {{col}}: {{detail}}",
+    "col": "Col {{col}}, Row {{row}}: {{detail}}",
+    "completesBlock": "filled cell — completes a block",
+    "extendsBlock": "filled cell — extends a block",
+    "startsBlock": "filled cell — starts a required block",
+    "marksEmpty": "empty cell — mark with a cross"
+  },
+  "status": {
+    "mistakeToast": "Mistake! {{lives}} lives left",
+    "outOfLivesTitle": "Out of lives",
+    "outOfLivesBody": "You used all 3 lives on this board. Retry the same puzzle or start a fresh one.",
+    "solvedTitle": "Picture revealed!",
+    "solvedBadge": "Solved in {{time}}",
+    "flawless": "Flawless!",
+    "scoreEarned": "Score: {{score}}",
+    "mistakesMade": "Mistakes: {{count}}",
+    "hintsUsed": "Hints: {{count}}"
+  },
+  "rules": {
+    "title": "How to play Nonogram",
+    "close": "Got it",
+    "step1": "Each number next to a row or above a column shows the length of a consecutive group of filled cells.",
+    "step2": "Separate groups in the same line have at least one empty cell between them.",
+    "step3": "Use Fill mode to paint cells and Cross (×) mode or right-click to mark cells that must stay empty.",
+    "step4": "Completed rows and columns dim automatically and fill remaining empty cells with crosses. You have 3 lives for wrong fills."
+  }
+}

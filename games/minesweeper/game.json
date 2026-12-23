@@ -1,0 +1,178 @@
+{
+  "slug": "minesweeper",
+  "version": "1.0.0",
+  "engineVersion": 1,
+  "category": "puzzle",
+  "icon": "Bomb",
+  "accent": "rose",
+  "displayMode": "immersive",
+  "defaultEnabled": true,
+  "sortOrder": 120,
+  "supportedDevices": ["desktop", "mobile"],
+  "tags": ["puzzle", "solo", "daily", "logic", "minesweeper", "classic"],
+  "anticheat": {
+    "strategy": "invariants",
+    "minDurationMs": 2000,
+    "minScoreForXp": 100
+  },
+  "saves": {
+    "enabled": false,
+    "schemaVersion": 1
+  },
+  "multiplayer": {
+    "enabled": false,
+    "minPlayers": 1,
+    "maxPlayers": 1,
+    "supportsSpectators": false,
+    "supportsAi": false
+  },
+  "capabilities": {
+    "replay": false,
+    "saves": false,
+    "daily": true,
+    "challenge": true,
+    "multiplayer": false,
+    "offline": true,
+    "touchControls": true
+  },
+  "daily": {
+    "enabled": true,
+    "defaultModeId": "beginner"
+  },
+  "modes": [
+    {
+      "id": "beginner",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": true,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Beginner 9×9",
+          "description": "Classic 9×9 grid with 10 hidden mines. Ideal for daily runs."
+        },
+        "ru": {
+          "title": "Новичок 9×9",
+          "description": "Классическое поле 9×9 с 10 минами. Отлично подходит для ежедневных забегов."
+        }
+      }
+    },
+    {
+      "id": "intermediate",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Intermediate 16×16",
+          "description": "Balanced 16×16 minefield with 40 mines and deeper deductions."
+        },
+        "ru": {
+          "title": "Любитель 16×16",
+          "description": "Сбалансированное поле 16×16 с 40 минами и сложными логическими связками."
+        }
+      }
+    },
+    {
+      "id": "expert",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Expert 30×16",
+          "description": "Full 30×16 championship board with 99 mines for veteran sappers."
+        },
+        "ru": {
+          "title": "Профи 30×16",
+          "description": "Турнирное поле 30×16 с 99 минами для опытных сапёров."
+        }
+      }
+    }
+  ],
+  "defaultSettings": {
+    "showControlsHint": true
+  },
+  "achievements": [
+    {
+      "id": "minesweeper_first_clear",
+      "kind": "one_shot",
+      "xpReward": 120,
+      "icon": "Flag",
+      "rule": {
+        "metric": "metadata.won",
+        "op": ">=",
+        "target": 1,
+        "unlock": {
+          "kind": "badge",
+          "item_id": "badge:sapper_flag"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Clean Sweep",
+          "description": "Clear your first minefield without detonating a single mine."
+        },
+        "ru": {
+          "title": "Чистое поле",
+          "description": "Разминируйте своё первое поле без единого подрыва."
+        }
+      }
+    },
+    {
+      "id": "minesweeper_score_milestones",
+      "kind": "tiered",
+      "icon": "Trophy",
+      "tiers": [
+        { "tier": 1, "target": 2500, "xpReward": 80 },
+        { "tier": 2, "target": 10000, "xpReward": 180 },
+        { "tier": 3, "target": 25000, "xpReward": 350 }
+      ],
+      "rule": {
+        "metric": "score",
+        "op": ">="
+      },
+      "locales": {
+        "en": {
+          "title": "Precision Sapper",
+          "description": "Reach 2,500, 10,000, or 25,000 points in a single run."
+        },
+        "ru": {
+          "title": "Точный расчёт",
+          "description": "Наберите 2 500, 10 000 или 25 000 очков за одну партию."
+        }
+      }
+    },
+    {
+      "id": "minesweeper_expert_clear",
+      "kind": "one_shot",
+      "xpReward": 350,
+      "icon": "Radar",
+      "rule": {
+        "modeId": "expert",
+        "metric": "metadata.won",
+        "op": ">=",
+        "target": 1,
+        "unlock": {
+          "kind": "frame",
+          "item_id": "frame:radar_sweep"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Radar Sweep",
+          "description": "Clear an Expert 30×16 board with all 99 mines neutralized."
+        },
+        "ru": {
+          "title": "Чистый радар",
+          "description": "Пройдите поле «Профи» 30×16 со всеми 99 минами."
+        }
+      }
+    }
+  ]
+}

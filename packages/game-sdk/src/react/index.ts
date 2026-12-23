@@ -25,3 +25,12 @@ export {
   type UseGameLoopOptions,
   useGameLoop,
 } from './use-game-loop.js';
+export {
+  type HintBudgetConfig,
+  type HintBudgetHandle,
+  HintButton,
+  type HintButtonProps,
+  type HintPhase,
+  type HintRequestOutcome,
+  useHintBudget,
+} from './use-hint-budget.js';

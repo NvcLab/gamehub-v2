@@ -1,0 +1,61 @@
+{
+  "title": "Pipes",
+  "tagline": "Rotate pipes to route water from the central source to every valve with zero leaks",
+  "modes": {
+    "grid_5x5": "5×5",
+    "grid_7x7": "7×7",
+    "grid_9x9": "9×9"
+  },
+  "hud": {
+    "flow": "Flow",
+    "moves": "Moves",
+    "par": "Par",
+    "time": "Time",
+    "leaks": "Leaks",
+    "score": "Score",
+    "hints": "Hints",
+    "daily": "Daily",
+    "challenge": "Challenge"
+  },
+  "controls": {
+    "lockMode": "Pin",
+    "lockModeActive": "Pinning",
+    "hint": "Hint",
+    "rules": "Rules",
+    "newPuzzle": "New",
+    "close": "Close",
+    "tapToRotate": "Tap to rotate · Right-click to pin",
+    "pinModeHint": "Pin mode active — tap any tile to lock or unlock it",
+    "tileAria": "Row {{row}}, column {{col}}, {{shape}}, {{state}}",
+    "statePowered": "water flowing",
+    "stateDry": "dry",
+    "stateLocked": "pinned"
+  },
+  "shapes": {
+    "end": "valve",
+    "straight": "straight pipe",
+    "elbow": "elbow pipe",
+    "tee": "T-junction",
+    "cross": "cross junction"
+  },
+  "status": {
+    "paused": "Paused",
+    "loopWarning": "Closed loop detected — break the cycle to seal the network.",
+    "leakWarning": "{{count}} open leak(s) remaining on the active line.",
+    "solvedTitle": "Network Sealed!",
+    "solvedBody": "All {{total}} tiles connected in {{moves}} moves (par {{par}}).",
+    "submitting": "Saving result...",
+    "playAgain": "Next Puzzle",
+    "hintAdjacent": "Aligned and pinned {{shape}} at ({{row}}, {{col}}) to extend the water flow.",
+    "hintGeneral": "Aligned and pinned {{shape}} at ({{row}}, {{col}}) to its exact solved angle.",
+    "hintNone": "Every unlocked pipe is already aligned!"
+  },
+  "rules": {
+    "title": "How to Play Pipes",
+    "goal": "Rotate tiles so water flows from the central cyan source to every tile on the board with zero leaks and no closed loops.",
+    "stepRotate": "Click or tap any unlocked tile to rotate it 90° clockwise.",
+    "stepPin": "Right-click a tile (or toggle Pin mode) to lock pipes you are sure about.",
+    "stepHint": "Use Hint to align and pin a key pipe directly adjacent to the active flow.",
+    "stepKeys": "Keyboard: Arrow keys / WASD to move focus, Space or Enter to rotate, L to pin, H for hint."
+  }
+}

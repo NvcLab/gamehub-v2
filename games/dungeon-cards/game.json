@@ -1,0 +1,159 @@
+{
+  "slug": "dungeon-cards",
+  "version": "1.0.0",
+  "engineVersion": 1,
+  "category": "strategy",
+  "icon": "Swords",
+  "accent": "orange",
+  "displayMode": "immersive",
+  "defaultEnabled": true,
+  "sortOrder": 180,
+  "supportedDevices": ["desktop", "mobile"],
+  "tags": ["roguelike", "cards", "dungeon", "strategy", "solo", "daily", "3x3", "tactics"],
+  "anticheat": {
+    "strategy": "invariants",
+    "minDurationMs": 2000,
+    "minScoreForXp": 10
+  },
+  "saves": {
+    "enabled": false,
+    "schemaVersion": 1
+  },
+  "multiplayer": {
+    "enabled": false,
+    "minPlayers": 2,
+    "maxPlayers": 2,
+    "supportsSpectators": false,
+    "supportsAi": false
+  },
+  "capabilities": {
+    "replay": false,
+    "saves": false,
+    "daily": true,
+    "challenge": true,
+    "multiplayer": false,
+    "offline": true,
+    "touchControls": true
+  },
+  "daily": {
+    "enabled": true,
+    "defaultModeId": "classic"
+  },
+  "modes": [
+    {
+      "id": "classic",
+      "sortOrder": "desc",
+      "scoreUnit": "coins",
+      "dailyEligible": true,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Knight (Classic)",
+          "description": "Balanced 12 HP knight delving through monsters, traps, scrolls, and Dragon Bosses."
+        },
+        "ru": {
+          "title": "Рыцарь (Классика)",
+          "description": "Сбалансированный рыцарь с 12 ОЗ: сражайтесь с монстрами, обходите шипы и побеждайте боссов."
+        }
+      }
+    },
+    {
+      "id": "rogue",
+      "sortOrder": "desc",
+      "scoreUnit": "coins",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Shadow Rogue",
+          "description": "High-risk 8 HP rogue with double gold rewards and +50% critical weapon strikes."
+        },
+        "ru": {
+          "title": "Теневой разбойник",
+          "description": "Рискованный герой с 8 ОЗ, двойным золотом и +50% критическим уроном от оружия."
+        }
+      }
+    }
+  ],
+  "defaultSettings": {
+    "showControlsHint": true
+  },
+  "achievements": [
+    {
+      "id": "dungeon_first_boss",
+      "kind": "one_shot",
+      "xpReward": 150,
+      "icon": "Flame",
+      "rule": {
+        "metric": "metadata.bosses_slain",
+        "op": ">=",
+        "target": 1,
+        "unlock": {
+          "kind": "badge",
+          "item_id": "badge:dungeon_torch"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Dragonbane",
+          "description": "Slay a Dragon Boss in the 3×3 dungeon."
+        },
+        "ru": {
+          "title": "Гроза драконов",
+          "description": "Победите Дракона-босса в подземелье 3×3."
+        }
+      }
+    },
+    {
+      "id": "dungeon_gold_hoarder",
+      "kind": "tiered",
+      "icon": "Coins",
+      "tiers": [
+        { "tier": 1, "target": 150, "xpReward": 75 },
+        { "tier": 2, "target": 500, "xpReward": 150 },
+        { "tier": 3, "target": 1500, "xpReward": 300 }
+      ],
+      "rule": {
+        "metric": "score",
+        "op": ">="
+      },
+      "locales": {
+        "en": {
+          "title": "Dungeon Treasurer",
+          "description": "Collect 150, 500, or 1,500 gold coins in a single delve."
+        },
+        "ru": {
+          "title": "Казначей подземелья",
+          "description": "Соберите 150, 500 или 1 500 золотых за один поход."
+        }
+      }
+    },
+    {
+      "id": "dungeon_obsidian_slayer",
+      "kind": "one_shot",
+      "xpReward": 300,
+      "icon": "Swords",
+      "rule": {
+        "metric": "metadata.monsters_slain",
+        "op": ">=",
+        "target": 25,
+        "unlock": {
+          "kind": "frame",
+          "item_id": "frame:obsidian_blade"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Obsidian Blade",
+          "description": "Defeat 25 monsters in a single dungeon run."
+        },
+        "ru": {
+          "title": "Обсидиановый клинок",
+          "description": "Уничтожьте 25 монстров за один спуск в подземелье."
+        }
+      }
+    }
+  ]
+}

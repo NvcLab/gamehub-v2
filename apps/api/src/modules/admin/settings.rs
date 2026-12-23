@@ -8,6 +8,7 @@ use fred::types::Expiration;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 use crate::core::auth::{AdminUser, ModeratorUser};
 use crate::core::error::AppError;
@@ -120,6 +121,68 @@ impl PlatformLimits {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GameHintLimits {
+    pub enabled: bool,
+    pub free: u32,
+    pub rewarded: u32,
+}
+
+impl Default for GameHintLimits {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            free: 2,
+            rewarded: 3,
+        }
+    }
+}
+
+impl GameHintLimits {
+    #[must_use]
+    pub fn clamped(self) -> Self {
+        Self {
+            enabled: self.enabled,
+            free: self.free.min(20),
+            rewarded: self.rewarded.min(20),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PlatformHintsConfig {
+    pub enabled: bool,
+    pub per_game: BTreeMap<String, GameHintLimits>,
+}
+
+impl Default for PlatformHintsConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            per_game: BTreeMap::new(),
+        }
+    }
+}
+
+impl PlatformHintsConfig {
+    #[must_use]
+    pub fn normalized(self) -> Self {
+        let mut per_game = BTreeMap::new();
+        for (slug, cfg) in self.per_game {
+            let clean = slug.trim().to_lowercase();
+            if !clean.is_empty() && clean.len() <= 64 {
+                per_game.insert(clean, cfg.clamped());
+            }
+        }
+        Self {
+            enabled: self.enabled,
+            per_game,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PlatformSettingsConfig {
@@ -128,6 +191,7 @@ pub struct PlatformSettingsConfig {
     pub feature_flags: PlatformFeatureFlags,
     pub limits: PlatformLimits,
     pub chat_banned_words: Vec<String>,
+    pub hints: PlatformHintsConfig,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -137,6 +201,7 @@ pub struct AdminSettingsResponse {
     pub feature_flags: PlatformFeatureFlags,
     pub limits: PlatformLimits,
     pub chat_banned_words: Vec<String>,
+    pub hints: PlatformHintsConfig,
     pub updated_at: Option<DateTime<Utc>>,
 }
 
@@ -146,6 +211,7 @@ pub struct PlatformPublicConfigResponse {
     pub maintenance_message: String,
     pub feature_flags: PlatformFeatureFlags,
     pub limits: PlatformLimits,
+    pub hints: PlatformHintsConfig,
     pub announcements: Vec<AnnouncementRow>,
     pub level_progression: LevelProgressionConfig,
 }
@@ -157,6 +223,7 @@ pub struct UpdatePlatformSettingsRequest {
     pub feature_flags: Option<PlatformFeatureFlags>,
     pub limits: Option<PlatformLimits>,
     pub chat_banned_words: Option<Vec<String>>,
+    pub hints: Option<PlatformHintsConfig>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -257,6 +324,7 @@ fn merge_settings(
         feature_flags: req.feature_flags.unwrap_or(current.feature_flags),
         limits: req.limits.unwrap_or(current.limits).clamped(),
         chat_banned_words,
+        hints: req.hints.unwrap_or(current.hints).normalized(),
     })
 }
 
@@ -295,6 +363,7 @@ pub async fn get_public_platform_config(
         maintenance_message: settings.maintenance_message,
         feature_flags: settings.feature_flags,
         limits: settings.limits,
+        hints: settings.hints,
         announcements,
         level_progression,
     };
@@ -325,6 +394,7 @@ pub async fn get_admin_settings(
         feature_flags: settings.feature_flags,
         limits: settings.limits,
         chat_banned_words: settings.chat_banned_words,
+        hints: settings.hints,
         updated_at,
     }))
 }
@@ -380,6 +450,7 @@ pub async fn update_admin_settings(
         feature_flags: next.feature_flags,
         limits: next.limits,
         chat_banned_words: next.chat_banned_words,
+        hints: next.hints,
         updated_at: Some(updated_at),
     }))
 }
@@ -458,6 +529,7 @@ mod tests {
                     "spam".to_owned(),
                     "BADWORD".to_owned(),
                 ]),
+                hints: None,
             },
         );
         assert!(merged.is_ok());
@@ -490,6 +562,7 @@ mod tests {
                 feature_flags: None,
                 limits: None,
                 chat_banned_words: None,
+                hints: None,
             },
         );
         assert!(merged.is_err());

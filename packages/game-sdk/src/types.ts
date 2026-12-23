@@ -37,6 +37,12 @@ export interface ChallengeContext {
   readonly challengerName: string;
 }
 
+export interface GameHintLimits {
+  readonly enabled: boolean;
+  readonly free?: number;
+  readonly rewarded?: number;
+}
+
 export interface GameEnv {
   readonly platform: GamePlatform;
   readonly locale: GameLocale;
@@ -46,6 +52,7 @@ export interface GameEnv {
   readonly reducedMotion: boolean;
   readonly colorblindPalette: ColorblindPalette;
   readonly mobileControlsLayout?: MobileControlsLayout;
+  readonly hintLimits?: GameHintLimits;
   readonly daily: DailyContext | null;
   readonly challenge: ChallengeContext | null;
   readonly initialRoomCode: string | null;

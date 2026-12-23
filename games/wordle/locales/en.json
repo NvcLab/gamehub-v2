@@ -1,0 +1,54 @@
+{
+  "title": "5 Letters",
+  "tagline": "Crack the hidden 5-letter noun in 6 tries with smart hints",
+  "modes": {
+    "daily": "Word of the Day",
+    "endless": "Endless Streak"
+  },
+  "hud": {
+    "score": "Score",
+    "streak": "Streak",
+    "attempts": "Tries",
+    "solved": "Solved",
+    "language": "Dictionary"
+  },
+  "actions": {
+    "enter": "Enter",
+    "backspace": "Delete",
+    "rules": "Rules",
+    "share": "Share result",
+    "copied": "Result copied!",
+    "nextWord": "Next word",
+    "newGame": "New game",
+    "finishRun": "Finish & save",
+    "hint": "Hint",
+    "close": "Close"
+  },
+  "status": {
+    "notEnoughLetters": "Enter all 5 letters first",
+    "notInWordList": "Word not in list",
+    "wonTitle": "Brilliant!",
+    "wonBody": "You solved {{word}} in {{attempts}}/6 tries (+{{points}} pts).",
+    "lostTitle": "Out of tries",
+    "lostBody": "The secret word was {{word}}.",
+    "dailyDone": "Today's word is complete! Come back tomorrow or switch to Endless.",
+    "dailyTag": "Daily #{{day}}",
+    "endlessTag": "Streak {{streak}}",
+    "hintRevealed": "Letter «{{letter}}» sits in position {{pos}}.",
+    "hintEliminated": "Eliminated 4 absent letters: {{letters}}.",
+    "hintNoneLeft": "All letters are already known!"
+  },
+  "rules": {
+    "title": "How to play 5 Letters",
+    "intro": "Guess the hidden 5-letter singular noun in 6 tries. After each guess, tile colors reveal how close you are:",
+    "exact": "Green — the letter is in the word and in the exact spot.",
+    "present": "Amber — the letter is in the word, but in a different spot.",
+    "absent": "Gray — the letter is not in the word at all.",
+    "keyboardNote": "Use the on-screen keyboard or type on your physical keyboard. Switch between RU and EN dictionaries anytime."
+  },
+  "accessibility": {
+    "boardLabel": "5 Letters guess board",
+    "keyboardLabel": "On-screen letter keyboard",
+    "langSwitch": "Switch dictionary language"
+  }
+}

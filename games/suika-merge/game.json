@@ -1,0 +1,157 @@
+{
+  "slug": "suika-merge",
+  "version": "1.0.0",
+  "engineVersion": 1,
+  "category": "arcade",
+  "icon": "Sparkles",
+  "accent": "amber",
+  "displayMode": "immersive",
+  "defaultEnabled": true,
+  "sortOrder": 190,
+  "supportedDevices": ["desktop", "mobile"],
+  "tags": ["arcade", "physics", "puzzle", "solo", "daily", "suika", "merge", "fruit"],
+  "anticheat": {
+    "strategy": "invariants",
+    "minDurationMs": 3000,
+    "minScoreForXp": 25
+  },
+  "saves": {
+    "enabled": false,
+    "schemaVersion": 1
+  },
+  "multiplayer": {
+    "enabled": false,
+    "minPlayers": 2,
+    "maxPlayers": 2,
+    "supportsSpectators": false,
+    "supportsAi": false
+  },
+  "capabilities": {
+    "replay": false,
+    "saves": false,
+    "daily": true,
+    "challenge": true,
+    "multiplayer": false,
+    "offline": true,
+    "touchControls": true
+  },
+  "daily": {
+    "enabled": true,
+    "defaultModeId": "classic"
+  },
+  "modes": [
+    {
+      "id": "classic",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": true,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Classic Jar",
+          "description": "Drop and merge 11 fruit tiers into a giant Watermelon before the jar overflows."
+        },
+        "ru": {
+          "title": "Классическая банка",
+          "description": "Бросайте и объединяйте 11 видов фруктов до гигантского арбуза, не переполнив банку."
+        }
+      }
+    },
+    {
+      "id": "turbo",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Turbo Harvest",
+          "description": "Faster drops and a 2× combo window for explosive chain merges."
+        },
+        "ru": {
+          "title": "Турбо-урожай",
+          "description": "Ускоренные броски и двойное окно комбо для цепных слияний."
+        }
+      }
+    }
+  ],
+  "defaultSettings": {
+    "showGuide": true,
+    "showEvolutionRing": true
+  },
+  "achievements": [
+    {
+      "id": "suika_first_harvest",
+      "kind": "one_shot",
+      "xpReward": 75,
+      "icon": "Sparkles",
+      "rule": {
+        "metric": "score",
+        "op": ">=",
+        "target": 500
+      },
+      "locales": {
+        "en": {
+          "title": "Sweet Start",
+          "description": "Score 500 points in a single Suika Fruit Merge run."
+        },
+        "ru": {
+          "title": "Сладкий старт",
+          "description": "Наберите 500 очков за одну партию в «Фруктовый Суика»."
+        }
+      }
+    },
+    {
+      "id": "suika_watermelon_crown",
+      "kind": "one_shot",
+      "xpReward": 250,
+      "icon": "Crown",
+      "rule": {
+        "metric": "metadata.max_tier",
+        "op": ">=",
+        "target": 10,
+        "unlock": {
+          "kind": "badge",
+          "item_id": "badge:watermelon_crown"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Watermelon Monarch",
+          "description": "Merge fruits all the way up to a full Watermelon."
+        },
+        "ru": {
+          "title": "Корона арбуза",
+          "description": "Объедините фрукты до самого большого арбуза."
+        }
+      }
+    },
+    {
+      "id": "suika_orchard_master",
+      "kind": "one_shot",
+      "xpReward": 350,
+      "icon": "Trophy",
+      "rule": {
+        "metric": "score",
+        "op": ">=",
+        "target": 3500,
+        "unlock": {
+          "kind": "background",
+          "item_id": "background:orchard_sunset"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Orchard Legend",
+          "description": "Reach 3,500 points in one run to unlock the Orchard Sunset backdrop."
+        },
+        "ru": {
+          "title": "Легенда сада",
+          "description": "Наберите 3 500 очков за партию и откройте фон «Закат в саду»."
+        }
+      }
+    }
+  ]
+}

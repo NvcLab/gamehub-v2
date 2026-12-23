@@ -46,12 +46,24 @@ export interface PlatformLimits {
   readonly max_chat_length: number;
 }
 
+export interface GameHintLimits {
+  readonly enabled: boolean;
+  readonly free: number;
+  readonly rewarded: number;
+}
+
+export interface PlatformHintsConfig {
+  readonly enabled: boolean;
+  readonly per_game: Readonly<Record<string, GameHintLimits>>;
+}
+
 export interface PlatformSettingsConfig {
   readonly maintenance_mode: boolean;
   readonly maintenance_message: string;
   readonly feature_flags: PlatformFeatureFlags;
   readonly limits: PlatformLimits;
   readonly chat_banned_words?: readonly string[];
+  readonly hints?: PlatformHintsConfig;
   readonly updated_at?: string | null;
 }
 
@@ -343,6 +355,7 @@ export function patchAdminSettings(body: {
   readonly feature_flags?: PlatformFeatureFlags;
   readonly limits?: PlatformLimits;
   readonly chat_banned_words?: readonly string[];
+  readonly hints?: PlatformHintsConfig;
 }): Promise<PlatformSettingsConfig> {
   return adminFetchJson<PlatformSettingsConfig>('/api/v1/admin/settings', {
     method: 'PATCH',

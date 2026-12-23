@@ -1,0 +1,47 @@
+{
+  "title": "Klondike Solitaire",
+  "tagline": "Classic 52-card Klondike Solitaire — Draw 1 & Draw 3 with smart hints",
+  "modes": {
+    "draw1": "Draw 1",
+    "draw3": "Draw 3"
+  },
+  "hud": {
+    "score": "Score",
+    "moves": "Moves",
+    "time": "Time",
+    "foundations": "Foundations",
+    "dailyBadge": "Daily"
+  },
+  "actions": {
+    "undo": "Undo",
+    "hint": "Hint",
+    "newDeal": "New deal",
+    "autoComplete": "Auto-complete",
+    "rules": "Rules",
+    "close": "Got it",
+    "playAgain": "Play again"
+  },
+  "hint": {
+    "toFoundation": "Move {{card}} to the {{suit}} foundation",
+    "toTableauCard": "Place {{card}} on {{target}}",
+    "toEmptyColumn": "Move {{card}} to an empty column",
+    "drawStock": "Draw a new card from the stock",
+    "recycleStock": "Recycle the waste pile back into the stock",
+    "noMoves": "No productive moves found — try Undo or a new deal"
+  },
+  "status": {
+    "tapTip": "Tap a card to select, tap again or double-tap for smart move",
+    "victoryTitle": "Solitaire Complete!",
+    "victorySubtitle": "All 52 cards stacked in {{moves}} moves ({{time}})",
+    "autoCompleting": "Auto-completing foundations...",
+    "stockEmpty": "Recycle"
+  },
+  "rules": {
+    "title": "How to Play Klondike Solitaire",
+    "point1": "Build the 4 foundation piles up by suit from Ace (A) to King (K).",
+    "point2": "On the 7 tableau columns, stack cards in descending order with alternating colors (red on black, black on red).",
+    "point3": "Only a King (or a stack starting with a King) can be placed in an empty tableau column.",
+    "point4": "Tap a card to select it, then tap a destination. Tap the selected card again (or double-tap) to auto-move it to the best spot.",
+    "point5": "Score: +15 to foundation, +10 waste to tableau, +5 turning over a face-down card, plus a speed bonus on victory."
+  }
+}
