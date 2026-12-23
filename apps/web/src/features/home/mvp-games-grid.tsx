@@ -52,7 +52,7 @@ const FILTER_LABEL_KEYS: Readonly<Record<CatalogFilterCategory, LocaleKey>> = {
   action: 'games.filter.action',
 };
 
-const PAGE_SIZE = 16;
+const PAGE_SIZE = 24;
 
 export interface MvpGamesGridProps {
   readonly remoteOverrides?: readonly RemoteGameOverride[];
@@ -486,47 +486,73 @@ export function MvpGamesGrid({ remoteOverrides }: MvpGamesGridProps) {
                 key={game.slug}
                 data-game-accent={game.accent}
                 data-testid={`game-card-${game.slug}`}
-                className="game-accent-card group relative flex flex-col justify-between overflow-hidden"
+                className="game-accent-card group relative flex flex-col justify-between overflow-hidden rounded-2xl transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
               >
-                <div>
-                  {/* Bespoke illustrated game cover banner */}
-                  <div className="relative h-28 w-full overflow-hidden border-b border-border/50 bg-elevated">
-                    <GameCoverArt
-                      slug={game.slug}
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/20" />
-                    <span className="game-accent-surface absolute bottom-2 left-3 flex size-8 items-center justify-center rounded-lg border shadow-sm backdrop-blur-sm">
-                      <Icon className="size-4" aria-hidden="true" />
-                    </span>
-                    <div className="absolute right-2 top-2 flex items-center gap-1.5">
-                      {game.status !== 'ready' ? (
-                        <span className="rounded-md border border-border bg-elevated/90 px-2 py-0.5 text-[11px] text-muted-foreground backdrop-blur-xs">
-                          {t('games.status.planned')}
-                        </span>
-                      ) : null}
-                      <button
-                        type="button"
-                        onClick={() => toggleFavorite(game.slug)}
-                        aria-pressed={isFav}
-                        aria-label={t('games.favoriteToggleAria')}
-                        data-testid={`favorite-game-${game.slug}`}
-                        className="flex size-7 items-center justify-center rounded-full bg-black/45 text-white/90 backdrop-blur-xs transition-colors hover:bg-black/65 cursor-pointer"
-                      >
-                        <Star
-                          className={isFav ? 'size-3.5 fill-amber-400 text-amber-400' : 'size-3.5'}
-                          aria-hidden="true"
-                        />
-                      </button>
-                    </div>
+                <div className="relative">
+                  <div className="absolute right-2 top-2 z-10 flex items-center gap-1.5">
+                    {game.status !== 'ready' ? (
+                      <span className="rounded-md border border-border bg-elevated/90 px-2 py-0.5 text-[11px] text-muted-foreground backdrop-blur-xs">
+                        {t('games.status.planned')}
+                      </span>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        toggleFavorite(game.slug);
+                      }}
+                      aria-pressed={isFav}
+                      aria-label={t('games.favoriteToggleAria')}
+                      data-testid={`favorite-game-${game.slug}`}
+                      className="flex size-7 items-center justify-center rounded-full bg-black/45 text-white/90 backdrop-blur-xs transition-colors hover:bg-black/70 cursor-pointer"
+                    >
+                      <Star
+                        className={isFav ? 'size-3.5 fill-amber-400 text-amber-400' : 'size-3.5'}
+                        aria-hidden="true"
+                      />
+                    </button>
                   </div>
 
-                  <CardHeader className="space-y-1.5 p-3.5 pb-2.5">
-                    <CardTitle className="text-base">{copy.title}</CardTitle>
-                    <CardDescription className="line-clamp-2 text-xs leading-relaxed">
-                      {copy.description}
-                    </CardDescription>
-                  </CardHeader>
+                  <Link
+                    to="/games/$slug"
+                    params={{ slug: game.slug }}
+                    className="block focus-visible:outline-none"
+                  >
+                    <div className="relative h-32 w-full overflow-hidden border-b border-border/50 bg-elevated">
+                      <GameCoverArt
+                        slug={game.slug}
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/15" />
+                      <div className="absolute bottom-2 left-2.5 flex items-center gap-1.5">
+                        <span className="game-accent-surface flex size-7 items-center justify-center rounded-lg border shadow-sm backdrop-blur-sm">
+                          <Icon className="size-3.5" aria-hidden="true" />
+                        </span>
+                        {game.capabilities.pvp ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-xs">
+                            <Swords className="size-2.5 text-amber-300" aria-hidden="true" />
+                            PvP
+                          </span>
+                        ) : null}
+                        {game.capabilities.daily ? (
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold text-amber-200 backdrop-blur-xs">
+                            <Flame className="size-2.5 text-amber-400" aria-hidden="true" />
+                            {locale === 'ru' ? 'День' : 'Daily'}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <CardHeader className="space-y-1 p-3.5 pb-2.5">
+                      <CardTitle className="text-base transition-colors group-hover:text-primary">
+                        {copy.title}
+                      </CardTitle>
+                      <CardDescription className="line-clamp-2 text-xs leading-relaxed">
+                        {copy.description}
+                      </CardDescription>
+                    </CardHeader>
+                  </Link>
                 </div>
 
                 <CardFooter className="flex items-center justify-between border-t border-border/60 px-4 py-2.5 pl-5">
