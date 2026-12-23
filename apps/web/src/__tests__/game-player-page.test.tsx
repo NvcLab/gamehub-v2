@@ -80,7 +80,7 @@ describe('GamePlayerPage (/games/$slug)', () => {
     usePreferencesStore.setState({ ...DEFAULT_USER_PREFERENCES });
     const adapter = createAuthAdapter({ getTelegramWebApp: () => null });
     useAuthStore.getState().resetForTesting(adapter);
-    vi.spyOn(apiModule, 'fetchGamesCatalog').mockResolvedValue({ games: [] });
+    vi.spyOn(apiModule, 'fetchGamesCatalog').mockRejectedValue(new Error('offline'));
     vi.spyOn(apiModule, 'fetchLeaderboard').mockResolvedValue({
       slug: 'tetris',
       mode: 'marathon',

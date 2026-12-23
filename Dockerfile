@@ -164,11 +164,18 @@ COPY --from=rust-builder --chown=10001:10001 /workspace/target/release/gamehub-a
 COPY --from=rust-builder --chown=10001:10001 /out/games /app/games
 COPY --from=web-builder --chown=10001:10001 /workspace/apps/web/dist /app/static
 
+ARG APP_VERSION=""
+ARG GIT_SHA=""
+ARG BUILD_TIMESTAMP=""
+
 ENV APP_ENV=production \
     HOST=0.0.0.0 \
     PORT=8080 \
     STATIC_DIR=/app/static \
-    RUST_LOG=info
+    RUST_LOG=info \
+    APP_VERSION="${APP_VERSION}" \
+    GIT_SHA="${GIT_SHA}" \
+    BUILD_TIMESTAMP="${BUILD_TIMESTAMP}"
 
 EXPOSE 8080
 

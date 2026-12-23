@@ -132,7 +132,7 @@ describe('ReplayViewerModal & LeaderboardsPage integration', () => {
     usePreferencesStore.setState({ ...DEFAULT_USER_PREFERENCES });
     const adapter = createAuthAdapter({ getTelegramWebApp: () => null });
     useAuthStore.getState().resetForTesting(adapter);
-    vi.spyOn(apiModule, 'fetchGamesCatalog').mockResolvedValue({ games: [] });
+    vi.spyOn(apiModule, 'fetchGamesCatalog').mockRejectedValue(new Error('offline'));
   });
 
   afterEach(() => {

@@ -161,6 +161,46 @@ function buildAuthHeaders(accessTokenOverride?: string | null): Record<string, s
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+export async function clearAllNotifications(): Promise<{
+  readonly deleted: number;
+  readonly unread_count: number;
+}> {
+  const response = await fetch(buildApiUrl('/api/v1/notifications'), {
+    method: 'DELETE',
+    headers: {
+      Accept: 'application/json',
+      ...buildAuthHeaders(),
+    },
+  });
+  if (!response.ok) {
+    throw new Error(`Failed to clear notifications (${response.status})`);
+  }
+  return (await response.json()) as {
+    readonly deleted: number;
+    readonly unread_count: number;
+  };
+}
+
+export async function deleteNotificationById(id: string): Promise<{
+  readonly deleted: number;
+  readonly unread_count: number;
+}> {
+  const response = await fetch(buildApiUrl(`/api/v1/notifications/${encodeURIComponent(id)}`), {
+    method: 'DELETE',
+    headers: {
+      Accept: 'application/json',
+      ...buildAuthHeaders(),
+    },
+  });
+  if (!response.ok) {
+    throw new Error(`Failed to delete notification (${response.status})`);
+  }
+  return (await response.json()) as {
+    readonly deleted: number;
+    readonly unread_count: number;
+  };
+}
+
 export async function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
   const response = await healthCheck({
     client: apiClient,

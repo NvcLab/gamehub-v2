@@ -283,3 +283,53 @@ pub async fn mark_notifications_read(
         unread_count,
     }))
 }
+
+/// Deletes all in-app notifications belonging to the authenticated user.
+pub async fn clear_notifications(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let result = sqlx::query("DELETE FROM notifications WHERE user_id = $1")
+        .bind(user.id)
+        .execute(&state.pg)
+        .await
+        .map_err(|err| {
+            tracing::error!(error = %err, user_id = %user.id, "failed to clear notifications");
+            AppError::internal("Failed to clear notifications")
+        })?;
+
+    Ok(Json(serde_json::json!({
+        "deleted": result.rows_affected(),
+        "unread_count": 0
+    })))
+}
+
+/// Deletes a single in-app notification belonging to the authenticated user.
+pub async fn delete_notification(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+    axum::extract::Path(id): axum::extract::Path<uuid::Uuid>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let result = sqlx::query("DELETE FROM notifications WHERE id = $1 AND user_id = $2")
+        .bind(id)
+        .bind(user.id)
+        .execute(&state.pg)
+        .await
+        .map_err(|err| {
+            tracing::error!(error = %err, user_id = %user.id, notification_id = %id, "failed to delete notification");
+            AppError::internal("Failed to delete notification")
+        })?;
+
+    let unread_count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM notifications WHERE user_id = $1 AND read_at IS NULL",
+    )
+    .bind(user.id)
+    .fetch_one(&state.pg)
+    .await
+    .unwrap_or(0);
+
+    Ok(Json(serde_json::json!({
+        "deleted": result.rows_affected(),
+        "unread_count": unread_count
+    })))
+}

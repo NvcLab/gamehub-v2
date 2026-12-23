@@ -1,3 +1,9 @@
+import type {
+  CosmeticItemDto,
+  CosmeticKind,
+  CosmeticRarity,
+  CosmeticStyleConfig,
+} from '@/components/profile-cosmetics';
 import { useAuthStore } from '@/stores/auth-store';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
@@ -18,6 +24,10 @@ export interface AdminOverview {
   readonly flagged_runs: number;
   readonly enabled_games: number;
   readonly active_announcements: number;
+  readonly version?: string;
+  readonly git_sha?: string | null;
+  readonly built_at?: string;
+  readonly started_at?: string;
 }
 
 export interface PlatformFeatureFlags {
@@ -738,6 +748,91 @@ export function patchAdminAchievement(
 
 export function deleteAdminAchievement(id: string): Promise<{ readonly deleted: boolean }> {
   return adminFetchJson(`/api/v1/admin/achievements/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export interface LevelDistributionPoint {
+  readonly level: number;
+  readonly users_at_or_above: number;
+  readonly percent: number;
+}
+
+export interface LevelStatsResponse {
+  readonly total_users: number;
+  readonly distribution: readonly LevelDistributionPoint[];
+}
+
+export async function fetchPublicCosmetics(
+  signal?: AbortSignal,
+): Promise<{ readonly items: readonly CosmeticItemDto[] }> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/cosmetics`, {
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!response.ok) {
+    return { items: [] };
+  }
+  return (await response.json()) as { readonly items: readonly CosmeticItemDto[] };
+}
+
+export async function fetchPublicLevelStats(signal?: AbortSignal): Promise<LevelStatsResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/platform/level-stats`, {
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!response.ok) {
+    return { total_users: 0, distribution: [] };
+  }
+  return (await response.json()) as LevelStatsResponse;
+}
+
+export function fetchAdminCosmetics(
+  signal?: AbortSignal,
+): Promise<{ readonly items: readonly CosmeticItemDto[] }> {
+  return adminFetchJson('/api/v1/admin/cosmetics', { signal });
+}
+
+export function createAdminCosmetic(body: {
+  readonly id: string;
+  readonly kind: CosmeticKind;
+  readonly rarity: CosmeticRarity;
+  readonly name_ru: string;
+  readonly name_en: string;
+  readonly description_ru: string;
+  readonly description_en: string;
+  readonly style_json: CosmeticStyleConfig;
+  readonly is_default: boolean;
+  readonly sort_order: number;
+}): Promise<CosmeticItemDto> {
+  return adminFetchJson('/api/v1/admin/cosmetics', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export function patchAdminCosmetic(
+  id: string,
+  body: {
+    readonly kind?: CosmeticKind;
+    readonly rarity?: CosmeticRarity;
+    readonly name_ru?: string;
+    readonly name_en?: string;
+    readonly description_ru?: string;
+    readonly description_en?: string;
+    readonly style_json?: CosmeticStyleConfig;
+    readonly is_default?: boolean;
+    readonly sort_order?: number;
+  },
+): Promise<CosmeticItemDto> {
+  return adminFetchJson(`/api/v1/admin/cosmetics/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  });
+}
+
+export function deleteAdminCosmetic(id: string): Promise<{ readonly deleted: boolean }> {
+  return adminFetchJson(`/api/v1/admin/cosmetics/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
 }

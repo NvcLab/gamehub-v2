@@ -12,10 +12,10 @@ export interface HapticsManagerOptions {
   readonly vibrateFn?: ((pattern: number | number[]) => boolean) | null;
 }
 
-const VIBRATION_PRESETS: Record<'tap' | 'success' | 'error', number | number[]> = {
-  tap: 12,
-  success: [15, 35, 25],
-  error: [30, 40, 30, 40, 45],
+export const VIBRATION_PRESETS: Record<'tap' | 'success' | 'error', number | number[]> = {
+  tap: 25,
+  success: [30, 45, 55],
+  error: [50, 40, 50, 40, 70],
 };
 
 function defaultGetTelegramHaptics(): TelegramHapticFeedback | null {
@@ -28,11 +28,52 @@ function defaultGetTelegramHaptics(): TelegramHapticFeedback | null {
   return win.Telegram?.WebApp?.HapticFeedback ?? null;
 }
 
-function defaultVibrateFn(pattern: number | number[]): boolean {
-  if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') {
+function isIosTouchDevice(): boolean {
+  if (typeof navigator === 'undefined') {
     return false;
   }
-  return navigator.vibrate(pattern);
+  const ua = navigator.userAgent ?? '';
+  const maxTouchPoints =
+    typeof navigator.maxTouchPoints === 'number' ? navigator.maxTouchPoints : 0;
+  return /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && maxTouchPoints > 1);
+}
+
+/**
+ * Safe iOS Safari 17.4+ Taptic Engine fallback using the native `<input type="checkbox" switch>`
+ * control when `navigator.vibrate` is unavailable on touch iOS devices.
+ */
+function triggerIosSwitchTaptic(): boolean {
+  if (typeof document === 'undefined' || !document.body || !isIosTouchDevice()) {
+    return false;
+  }
+  try {
+    const label = document.createElement('label');
+    label.style.position = 'fixed';
+    label.style.opacity = '0';
+    label.style.pointerEvents = 'none';
+    label.style.width = '1px';
+    label.style.height = '1px';
+    label.style.overflow = 'hidden';
+
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.setAttribute('switch', '');
+    label.appendChild(input);
+
+    document.body.appendChild(label);
+    label.click();
+    label.remove();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function defaultVibrateFn(pattern: number | number[]): boolean {
+  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    return navigator.vibrate(pattern);
+  }
+  return triggerIosSwitchTaptic();
 }
 
 export class HapticsManager implements GameHaptics {
@@ -61,7 +102,10 @@ export class HapticsManager implements GameHaptics {
     if (this.vibrateFn !== null && this.vibrateFn !== defaultVibrateFn) {
       return true;
     }
-    return typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+    return (
+      (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') ||
+      isIosTouchDevice()
+    );
   }
 
   public vibrate(pattern: HapticPattern): void {

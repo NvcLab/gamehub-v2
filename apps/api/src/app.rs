@@ -209,6 +209,14 @@ pub fn build_router_with_og(state: AppState, og: Arc<OgServices>) -> Router {
     );
 
     api_router
+        .route(
+            "/api/v1/notifications",
+            axum::routing::delete(achievements_handlers::clear_notifications),
+        )
+        .route(
+            "/api/v1/notifications/{id}",
+            axum::routing::delete(achievements_handlers::delete_notification),
+        )
         .merge(crate::modules::admin::router())
         .merge(crate::modules::pvp::router())
         .merge(crate::modules::social::router())

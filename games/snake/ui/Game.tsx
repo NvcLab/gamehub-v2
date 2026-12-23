@@ -472,6 +472,7 @@ export default function SnakeGame({ sdk }: GameComponentProps) {
       return;
     }
 
+    sdk.haptics.vibrate('tap');
     if (absX >= absY) {
       submitDirection(dx > 0 ? 'right' : 'left');
     } else {
