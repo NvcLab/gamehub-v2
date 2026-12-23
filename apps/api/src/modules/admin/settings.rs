@@ -12,6 +12,8 @@ use crate::modules::pvp::engine::RoomSummary;
 
 const GLOBAL_SETTINGS_KEY: &str = "global";
 const MAX_MAINTENANCE_MESSAGE_CHARS: usize = 500;
+const MAX_BANNED_WORDS: usize = 200;
+const MAX_BANNED_WORD_CHARS: usize = 64;
 
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -74,6 +76,7 @@ pub struct PlatformSettingsConfig {
     pub maintenance_message: String,
     pub feature_flags: PlatformFeatureFlags,
     pub limits: PlatformLimits,
+    pub chat_banned_words: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -82,6 +85,7 @@ pub struct AdminSettingsResponse {
     pub maintenance_message: String,
     pub feature_flags: PlatformFeatureFlags,
     pub limits: PlatformLimits,
+    pub chat_banned_words: Vec<String>,
     pub updated_at: Option<DateTime<Utc>>,
 }
 
@@ -100,6 +104,7 @@ pub struct UpdatePlatformSettingsRequest {
     pub maintenance_message: Option<String>,
     pub feature_flags: Option<PlatformFeatureFlags>,
     pub limits: Option<PlatformLimits>,
+    pub chat_banned_words: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -135,6 +140,43 @@ async fn load_global_settings(
     }
 }
 
+fn normalize_banned_words(words: Vec<String>) -> Vec<String> {
+    let mut out = Vec::new();
+    for raw in words {
+        let cleaned = raw.trim().to_lowercase();
+        if cleaned.is_empty() || cleaned.chars().count() > MAX_BANNED_WORD_CHARS {
+            continue;
+        }
+        if !out.contains(&cleaned) {
+            out.push(cleaned);
+            if out.len() >= MAX_BANNED_WORDS {
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// Checks whether a chat message contains any configured banned word (case-insensitive substring).
+#[must_use]
+pub fn contains_banned_word(text: &str, banned_words: &[String]) -> bool {
+    if banned_words.is_empty() {
+        return false;
+    }
+    let lowered = text.to_lowercase();
+    banned_words
+        .iter()
+        .any(|word| !word.is_empty() && lowered.contains(word))
+}
+
+/// Loads configured chat banned words from `platform_settings` (returns empty on error).
+pub(crate) async fn load_chat_banned_words(state: &AppState) -> Vec<String> {
+    match load_global_settings(state).await {
+        Ok((settings, _)) => settings.chat_banned_words,
+        Err(_) => Vec::new(),
+    }
+}
+
 fn merge_settings(
     current: PlatformSettingsConfig,
     req: UpdatePlatformSettingsRequest,
@@ -152,11 +194,17 @@ fn merge_settings(
         None => current.maintenance_message,
     };
 
+    let chat_banned_words = match req.chat_banned_words {
+        Some(words) => normalize_banned_words(words),
+        None => current.chat_banned_words,
+    };
+
     Ok(PlatformSettingsConfig {
         maintenance_mode: req.maintenance_mode.unwrap_or(current.maintenance_mode),
         maintenance_message,
         feature_flags: req.feature_flags.unwrap_or(current.feature_flags),
         limits: req.limits.unwrap_or(current.limits).clamped(),
+        chat_banned_words,
     })
 }
 
@@ -203,6 +251,7 @@ pub async fn get_admin_settings(
         maintenance_message: settings.maintenance_message,
         feature_flags: settings.feature_flags,
         limits: settings.limits,
+        chat_banned_words: settings.chat_banned_words,
         updated_at,
     }))
 }
@@ -255,6 +304,7 @@ pub async fn update_admin_settings(
         maintenance_message: next.maintenance_message,
         feature_flags: next.feature_flags,
         limits: next.limits,
+        chat_banned_words: next.chat_banned_words,
         updated_at: Some(updated_at),
     }))
 }
@@ -328,6 +378,11 @@ mod tests {
                 maintenance_message: Some("  Scheduled deploy  ".to_owned()),
                 feature_flags: None,
                 limits: None,
+                chat_banned_words: Some(vec![
+                    " Spam ".to_owned(),
+                    "spam".to_owned(),
+                    "BADWORD".to_owned(),
+                ]),
             },
         );
         assert!(merged.is_ok());
@@ -336,7 +391,17 @@ mod tests {
             assert_eq!(next.maintenance_message, "Scheduled deploy");
             assert!(next.feature_flags.guest_play);
             assert_eq!(next.limits.max_active_rooms_per_user, 3);
+            assert_eq!(next.chat_banned_words, vec!["spam", "badword"]);
         }
+    }
+
+    #[test]
+    fn contains_banned_word_matches_case_insensitively() {
+        let words = vec!["spam".to_owned(), "cheat".to_owned()];
+        assert!(contains_banned_word("Stop SPAMMING here", &words));
+        assert!(contains_banned_word("nice Cheat!", &words));
+        assert!(!contains_banned_word("Good game everyone!", &words));
+        assert!(!contains_banned_word("anything", &[]));
     }
 
     #[test]
@@ -349,6 +414,7 @@ mod tests {
                 maintenance_message: Some("x".repeat(MAX_MAINTENANCE_MESSAGE_CHARS + 1)),
                 feature_flags: None,
                 limits: None,
+                chat_banned_words: None,
             },
         );
         assert!(merged.is_err());

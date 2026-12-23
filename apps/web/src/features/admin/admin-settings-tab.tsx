@@ -31,6 +31,7 @@ const DEFAULT_SETTINGS: PlatformSettingsConfig = {
     chat_cooldown_ms: 1500,
     max_chat_length: 240,
   },
+  chat_banned_words: [],
 };
 
 const FEATURE_FLAG_ITEMS: ReadonlyArray<{
@@ -57,30 +58,41 @@ export function AdminSettingsTab({ isAdmin }: { readonly isAdmin: boolean }) {
   });
 
   const [draft, setDraft] = useState<PlatformSettingsConfig>(DEFAULT_SETTINGS);
+  const [bannedWordsText, setBannedWordsText] = useState('');
   const [savedToast, setSavedToast] = useState(false);
 
   useEffect(() => {
     if (settingsQuery.data) {
+      const words = settingsQuery.data.chat_banned_words ?? [];
       setDraft({
         maintenance_mode: settingsQuery.data.maintenance_mode,
         maintenance_message: settingsQuery.data.maintenance_message,
         feature_flags: { ...settingsQuery.data.feature_flags },
         limits: { ...settingsQuery.data.limits },
+        chat_banned_words: [...words],
         updated_at: settingsQuery.data.updated_at,
       });
+      setBannedWordsText(words.join(', '));
     }
   }, [settingsQuery.data]);
 
   const saveMutation = useMutation({
-    mutationFn: () =>
-      patchAdminSettings({
+    mutationFn: () => {
+      const parsedWords = bannedWordsText
+        .split(',')
+        .map((w) => w.trim().toLowerCase())
+        .filter((w) => w.length > 0);
+      return patchAdminSettings({
         maintenance_mode: draft.maintenance_mode,
         maintenance_message: draft.maintenance_message,
         feature_flags: draft.feature_flags,
         limits: draft.limits,
-      }),
+        chat_banned_words: parsedWords,
+      });
+    },
     onSuccess: (updated) => {
       setDraft(updated);
+      setBannedWordsText((updated.chat_banned_words ?? []).join(', '));
       setSavedToast(true);
       setTimeout(() => setSavedToast(false), 2500);
       void queryClient.invalidateQueries({ queryKey: ['admin', 'settings'] });
@@ -252,6 +264,21 @@ export function AdminSettingsTab({ isAdmin }: { readonly isAdmin: boolean }) {
               value={draft.limits.max_chat_length}
               onChange={(e) => updateLimit('max_chat_length', e.target.value)}
               className="h-9 font-mono text-sm"
+            />
+          </div>
+          <div className="space-y-1.5 sm:col-span-3">
+            <label
+              htmlFor="admin-chat-banned-words"
+              className="text-xs font-medium text-muted-foreground"
+            >
+              {t('admin.settings.chatBannedWordsLabel')}
+            </label>
+            <Input
+              id="admin-chat-banned-words"
+              value={bannedWordsText}
+              onChange={(e) => setBannedWordsText(e.target.value)}
+              placeholder={t('admin.settings.chatBannedWordsPlaceholder')}
+              className="h-9 text-sm"
             />
           </div>
         </CardContent>

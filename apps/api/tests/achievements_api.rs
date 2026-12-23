@@ -911,7 +911,8 @@ async fn tiered_achievements_track_progress_and_upgrade_without_duplicate_grants
     let harness = build_harness().await?;
     let alice = seed_user(&harness, "tok-alice", "alice", 0)?;
 
-    // Run 1: 10 apples (below Tier 1 = 15), score 50 (< 100) -> only platform_first_verified_run unlocks.
+    // Run 1: 10 apples (below Tier 1 = 15), score 50 (< 100) -> unlocks platform_first_verified_run
+    // (and possibly platform_midnight_runner if executed between 00:00-04:00 UTC), but no snake achievements.
     let r1 = start_and_submit_snake(
         &harness.router,
         "tok-alice",
@@ -921,14 +922,25 @@ async fn tiered_achievements_track_progress_and_upgrade_without_duplicate_grants
         json!({ "apples": 10 }),
     )
     .await?;
-    assert_eq!(r1.unlocked_achievements.len(), 1);
+    let midnight_bonus: i64 = r1
+        .unlocked_achievements
+        .iter()
+        .find(|a| a.achievement_id == "platform_midnight_runner")
+        .map_or(0, |a| i64::from(a.xp_reward));
+    let first_run = r1
+        .unlocked_achievements
+        .iter()
+        .find(|a| a.achievement_id == "platform_first_verified_run")
+        .ok_or("expected platform_first_verified_run unlock")?;
     assert_eq!(
-        r1.unlocked_achievements[0].achievement_id,
-        "platform_first_verified_run"
-    );
-    assert_eq!(
-        r1.unlocked_achievements[0].unlock_item_id.as_deref(),
+        first_run.unlock_item_id.as_deref(),
         Some("ach_arcade_rookie")
+    );
+    assert!(
+        !r1.unlocked_achievements
+            .iter()
+            .any(|a| a.achievement_id.starts_with("snake_")),
+        "no snake achievements should unlock on run 1"
     );
     assert!(r1.new_unlocks.contains(&"ach_arcade_rookie".to_owned()));
 
@@ -961,7 +973,7 @@ async fn tiered_achievements_track_progress_and_upgrade_without_duplicate_grants
         })
     );
     let (xp_after_r2, _) = harness.progression_repo.get_eternal(alice.id)?;
-    assert_eq!(xp_after_r2, 50 + 50 + 75);
+    assert_eq!(xp_after_r2, 50 + 50 + 75 + midnight_bonus);
 
     // Run 3: 25 apples (still Tier 1 < 40) -> progress updates to 25, ZERO duplicate unlocks or XP!
     let r3 = start_and_submit_snake(
@@ -1014,7 +1026,8 @@ async fn tiered_achievements_track_progress_and_upgrade_without_duplicate_grants
         .iter()
         .filter(|e| matches!(e, DomainEvent::AchievementUnlocked { user_id, .. } if *user_id == alice.id))
         .count();
-    assert_eq!(unlocked_event_count, 5);
+    let midnight_events = usize::from(midnight_bonus > 0);
+    assert_eq!(unlocked_event_count, 5 + midnight_events);
     Ok(())
 }
 

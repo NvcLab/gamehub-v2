@@ -40,6 +40,7 @@ export interface PlatformSettingsConfig {
   readonly maintenance_message: string;
   readonly feature_flags: PlatformFeatureFlags;
   readonly limits: PlatformLimits;
+  readonly chat_banned_words?: readonly string[];
   readonly updated_at?: string | null;
 }
 
@@ -54,12 +55,78 @@ export interface AdminUserRow {
   readonly role: 'user' | 'moderator' | 'admin';
   readonly is_banned: boolean;
   readonly banned_until: string | null;
+  readonly chat_muted_until?: string | null;
   readonly leaderboard_banned: boolean;
   readonly xp: number;
   readonly level: number;
   readonly streak_freezes_left?: number;
   readonly created_at: string;
   readonly last_seen_at: string;
+}
+
+export interface PromoCodeRow {
+  readonly id: string;
+  readonly code: string;
+  readonly reward_kind: 'xp' | 'streak_freeze' | 'unlock';
+  readonly reward_value: string;
+  readonly unlock_kind: string | null;
+  readonly max_uses: number;
+  readonly used_count: number;
+  readonly expires_at: string | null;
+  readonly is_active: boolean;
+  readonly note: string | null;
+  readonly created_by: string | null;
+  readonly created_at: string;
+}
+
+export interface RedeemPromoCodeResponse {
+  readonly ok: boolean;
+  readonly code: string;
+  readonly reward_kind: 'xp' | 'streak_freeze' | 'unlock';
+  readonly reward_value: string;
+  readonly unlock_kind: string | null;
+}
+
+export interface UserRecentRunRow {
+  readonly id: string;
+  readonly game_slug: string;
+  readonly mode_id: string;
+  readonly score: number;
+  readonly duration_ms: number;
+  readonly anticheat_status: string;
+  readonly created_at: string;
+}
+
+export interface UserUnlockRow {
+  readonly kind: string;
+  readonly item_id: string;
+  readonly source: string;
+  readonly unlocked_at: string;
+}
+
+export interface AdminUserDetailsResponse {
+  readonly recent_runs: readonly UserRecentRunRow[];
+  readonly unlocks: readonly UserUnlockRow[];
+  readonly saves_count: number;
+  readonly save_slugs: readonly string[];
+}
+
+export interface AdminReportRow {
+  readonly id: string;
+  readonly reporter_id: string;
+  readonly reporter_username: string;
+  readonly target_type: string;
+  readonly target_id: string;
+  readonly target_username: string | null;
+  readonly room_code: string | null;
+  readonly reason: string;
+  readonly details: string;
+  readonly status: 'open' | 'resolved' | 'dismissed';
+  readonly resolved_by: string | null;
+  readonly resolved_by_username: string | null;
+  readonly review_note: string | null;
+  readonly created_at: string;
+  readonly resolved_at: string | null;
 }
 
 export interface FlaggedRunRow {
@@ -163,6 +230,7 @@ export function patchAdminSettings(body: {
   readonly maintenance_message?: string;
   readonly feature_flags?: PlatformFeatureFlags;
   readonly limits?: PlatformLimits;
+  readonly chat_banned_words?: readonly string[];
 }): Promise<PlatformSettingsConfig> {
   return adminFetchJson<PlatformSettingsConfig>('/api/v1/admin/settings', {
     method: 'PATCH',
@@ -184,6 +252,7 @@ export function patchAdminUserSanctions(
     readonly is_banned?: boolean;
     readonly leaderboard_banned?: boolean;
     readonly banned_until?: string | null;
+    readonly chat_muted_until?: string | null;
     readonly reason?: string;
   },
 ): Promise<AdminUserRow> {
@@ -311,4 +380,120 @@ export function fetchAdminAuditLogs(
   signal?: AbortSignal,
 ): Promise<{ readonly logs: readonly AdminAuditLogRow[] }> {
   return adminFetchJson('/api/v1/admin/audit-logs', { signal });
+}
+
+export function fetchAdminPromoCodes(
+  signal?: AbortSignal,
+): Promise<{ readonly codes: readonly PromoCodeRow[] }> {
+  return adminFetchJson('/api/v1/admin/promo-codes', { signal });
+}
+
+export function createAdminPromoCode(body: {
+  readonly code?: string;
+  readonly reward_kind: 'xp' | 'streak_freeze' | 'unlock';
+  readonly reward_value: string;
+  readonly unlock_kind?: 'frame' | 'badge' | 'title';
+  readonly max_uses?: number;
+  readonly expires_at?: string | null;
+  readonly note?: string;
+}): Promise<PromoCodeRow> {
+  return adminFetchJson('/api/v1/admin/promo-codes', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export function patchAdminPromoCode(
+  id: string,
+  body: {
+    readonly is_active?: boolean;
+    readonly max_uses?: number;
+    readonly expires_at?: string | null;
+  },
+): Promise<PromoCodeRow> {
+  return adminFetchJson(`/api/v1/admin/promo-codes/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  });
+}
+
+export function deleteAdminPromoCode(id: string): Promise<{ readonly deleted: boolean }> {
+  return adminFetchJson(`/api/v1/admin/promo-codes/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function redeemPromoCode(code: string): Promise<RedeemPromoCodeResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/promo-codes/redeem`, {
+    method: 'POST',
+    headers: adminHeaders(true),
+    body: JSON.stringify({ code }),
+  });
+  if (!response.ok) {
+    let message = `Request failed (${response.status})`;
+    try {
+      const payload = (await response.json()) as { error?: { message?: string } };
+      if (payload?.error?.message) {
+        message = payload.error.message;
+      }
+    } catch {
+      // ignore non-JSON body
+    }
+    throw new Error(message);
+  }
+  return (await response.json()) as RedeemPromoCodeResponse;
+}
+
+export function fetchAdminUserDetails(
+  userId: string,
+  signal?: AbortSignal,
+): Promise<AdminUserDetailsResponse> {
+  return adminFetchJson(`/api/v1/admin/users/${encodeURIComponent(userId)}/details`, { signal });
+}
+
+export function grantAdminUserUnlock(
+  userId: string,
+  body: { readonly kind: 'frame' | 'badge' | 'title'; readonly item_id: string },
+): Promise<UserUnlockRow> {
+  return adminFetchJson(`/api/v1/admin/users/${encodeURIComponent(userId)}/unlocks`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export function revokeAdminUserUnlock(
+  userId: string,
+  itemId: string,
+): Promise<{ readonly deleted: boolean }> {
+  return adminFetchJson(
+    `/api/v1/admin/users/${encodeURIComponent(userId)}/unlocks/${encodeURIComponent(itemId)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export function fetchAdminReports(
+  signal?: AbortSignal,
+): Promise<{ readonly reports: readonly AdminReportRow[] }> {
+  return adminFetchJson('/api/v1/admin/reports', { signal });
+}
+
+export function reviewAdminReport(
+  reportId: string,
+  body: { readonly status: 'resolved' | 'dismissed'; readonly review_note?: string },
+): Promise<{ readonly id: string; readonly status: string }> {
+  return adminFetchJson(`/api/v1/admin/reports/${encodeURIComponent(reportId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  });
+}
+
+export function sendAdminNotification(body: {
+  readonly target_user_id: string | null;
+  readonly title: string;
+  readonly body: string;
+}): Promise<{ readonly sent_count: number }> {
+  return adminFetchJson('/api/v1/admin/notifications/send', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
 }

@@ -93,6 +93,8 @@ function NotificationKindIcon({ kind }: { readonly kind: NotificationKind }) {
       return <Flame className="size-4 text-amber-500" aria-hidden="true" />;
     case 'announcement':
       return <Megaphone className="size-4 text-muted-foreground" aria-hidden="true" />;
+    case 'system':
+      return <Bell className="size-4 text-primary" aria-hidden="true" />;
   }
 }
 
