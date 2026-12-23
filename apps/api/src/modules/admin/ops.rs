@@ -67,31 +67,99 @@ pub struct SyncLevelProgressionResponse {
     pub granted_unlocks: u64,
 }
 
-/// Builds the default 50-level logarithmic progression curve with milestone rewards at 5, 10, 15.
+/// Builds the default 50-level logarithmic progression curve with milestone rewards.
 #[must_use]
 pub fn default_level_progression() -> LevelProgressionConfig {
     let mut levels = Vec::with_capacity(usize::try_from(DEFAULT_LEVEL_COUNT).unwrap_or(50));
     for lvl in 1..=DEFAULT_LEVEL_COUNT {
         let mut rewards = Vec::new();
         match lvl {
+            2 => rewards.push(LevelRewardConfig {
+                kind: "frame".to_owned(),
+                item_id: Some("frame:cobalt_ring".to_owned()),
+                amount: None,
+                label: "Кобальтовое кольцо".to_owned(),
+            }),
+            3 => rewards.push(LevelRewardConfig {
+                kind: "background".to_owned(),
+                item_id: Some("bg:midnight_grid".to_owned()),
+                amount: None,
+                label: "Ночная сетка".to_owned(),
+            }),
+            4 | 8 | 18 | 35 => rewards.push(LevelRewardConfig {
+                kind: "streak_freeze".to_owned(),
+                item_id: None,
+                amount: Some(1),
+                label: "Заморозка серии ×1".to_owned(),
+            }),
             5 => rewards.push(LevelRewardConfig {
                 kind: "frame".to_owned(),
                 item_id: Some("level_5".to_owned()),
                 amount: None,
-                label: "Emerald Frame".to_owned(),
+                label: "Изумрудная рамка".to_owned(),
+            }),
+            7 => rewards.push(LevelRewardConfig {
+                kind: "background".to_owned(),
+                item_id: Some("bg:emerald_matrix".to_owned()),
+                amount: None,
+                label: "Изумрудная матрица".to_owned(),
             }),
             10 => rewards.push(LevelRewardConfig {
                 kind: "badge".to_owned(),
                 item_id: Some("veteran_10".to_owned()),
                 amount: None,
-                label: "Veteran Badge".to_owned(),
+                label: "Ветеран арены".to_owned(),
+            }),
+            12 => rewards.push(LevelRewardConfig {
+                kind: "background".to_owned(),
+                item_id: Some("bg:cyber_blocks".to_owned()),
+                amount: None,
+                label: "Кибер-блоки".to_owned(),
             }),
             15 => rewards.push(LevelRewardConfig {
                 kind: "frame".to_owned(),
                 item_id: Some("level_15".to_owned()),
                 amount: None,
-                label: "Golden Frame".to_owned(),
+                label: "Золотой шестиугольник".to_owned(),
             }),
+            20 => rewards.push(LevelRewardConfig {
+                kind: "frame".to_owned(),
+                item_id: Some("frame:frost_hex".to_owned()),
+                amount: None,
+                label: "Ледяной кристалл".to_owned(),
+            }),
+            25 => rewards.push(LevelRewardConfig {
+                kind: "background".to_owned(),
+                item_id: Some("bg:aurora_wave".to_owned()),
+                amount: None,
+                label: "Северное сияние".to_owned(),
+            }),
+            30 => rewards.push(LevelRewardConfig {
+                kind: "title".to_owned(),
+                item_id: Some("title:legend_30".to_owned()),
+                amount: None,
+                label: "Легенда арены".to_owned(),
+            }),
+            40 => rewards.push(LevelRewardConfig {
+                kind: "frame".to_owned(),
+                item_id: Some("frame:void_prism".to_owned()),
+                amount: None,
+                label: "Призма пустоты".to_owned(),
+            }),
+            50 => {
+                rewards.push(LevelRewardConfig {
+                    kind: "background".to_owned(),
+                    item_id: Some("bg:crimson_nebula".to_owned()),
+                    amount: None,
+                    label: "Алая туманность".to_owned(),
+                });
+                rewards.push(LevelRewardConfig {
+                    kind: "badge".to_owned(),
+                    item_id: Some("badge:immortal_50".to_owned()),
+                    amount: None,
+                    label: "Бессмертный".to_owned(),
+                });
+            }
             _ => {}
         }
         levels.push(LevelTierConfig {
@@ -144,14 +212,16 @@ fn validate_level_reward(reward: &LevelRewardConfig) -> Result<LevelRewardConfig
         ));
     }
     match kind.as_str() {
-        "frame" | "badge" | "title" => {
+        "frame" | "background" | "badge" | "title" => {
             let item_id = reward
                 .item_id
                 .as_deref()
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
                 .ok_or_else(|| {
-                    AppError::validation_failed("frame, badge, and title rewards require item_id")
+                    AppError::validation_failed(
+                        "frame, background, badge, and title rewards require item_id",
+                    )
                 })?
                 .to_owned();
             if item_id.chars().count() > MAX_ITEM_ID_CHARS {
@@ -392,7 +462,10 @@ pub async fn sync_level_progression(
                 break;
             }
             for reward in &tier.rewards {
-                if !matches!(reward.kind.as_str(), "frame" | "badge" | "title") {
+                if !matches!(
+                    reward.kind.as_str(),
+                    "frame" | "background" | "badge" | "title"
+                ) {
                     continue;
                 }
                 let Some(item_id) = reward.item_id.as_deref() else {

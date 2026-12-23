@@ -56,7 +56,7 @@ export interface PlatformSettingsConfig {
 }
 
 export interface LevelRewardConfig {
-  readonly kind: 'frame' | 'badge' | 'title' | 'streak_freeze';
+  readonly kind: 'frame' | 'background' | 'badge' | 'title' | 'streak_freeze';
   readonly item_id?: string | null;
   readonly amount?: number | null;
   readonly label: string;

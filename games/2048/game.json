@@ -90,7 +90,11 @@
       "rule": {
         "metric": "metadata.max_tile",
         "op": ">=",
-        "target": 2048
+        "target": 2048,
+        "unlock": {
+          "kind": "badge",
+          "item_id": "badge:tile_2048"
+        }
       },
       "locales": {
         "en": {

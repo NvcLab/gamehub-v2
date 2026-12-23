@@ -268,7 +268,7 @@ async fn get_public_level_stats(
     let rows = sqlx::query_as::<_, (i32, i64)>(
         "SELECT level, COUNT(*)::bigint
          FROM users
-         WHERE NOT is_banned AND NOT is_anonymized
+         WHERE NOT is_banned AND anonymized_at IS NULL
          GROUP BY level",
     )
     .fetch_all(&state.pg)

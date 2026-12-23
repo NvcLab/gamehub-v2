@@ -130,7 +130,11 @@
         "metric": "metadata.wins",
         "op": ">=",
         "target": 1,
-        "modeId": "gomoku_15x15"
+        "modeId": "gomoku_15x15",
+        "unlock": {
+          "kind": "badge",
+          "item_id": "badge:gomoku_strategist"
+        }
       },
       "locales": {
         "en": {

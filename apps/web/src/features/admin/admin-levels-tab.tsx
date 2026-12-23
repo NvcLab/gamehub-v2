@@ -378,6 +378,9 @@ export function AdminLevelsTab({ isAdmin }: { readonly isAdmin: boolean }) {
                               className="h-7 rounded-md border border-border bg-surface px-2 text-xs text-foreground"
                             >
                               <option value="frame">{t('admin.unlocks.kindFrame')}</option>
+                              <option value="background">
+                                {t('admin.cosmetics.kind.background')}
+                              </option>
                               <option value="badge">{t('admin.unlocks.kindBadge')}</option>
                               <option value="title">{t('admin.unlocks.kindTitle')}</option>
                               <option value="streak_freeze">{t('admin.promos.kindFreeze')}</option>

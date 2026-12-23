@@ -7,8 +7,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Crown,
   Flame,
   History,
+  Medal,
   Play,
   Snowflake,
   Trophy,
@@ -25,6 +27,7 @@ import {
   fetchSeasonLeaderboard,
 } from '@/lib/api';
 import { getCatalogGames, mergeCatalogWithRemote, resolveGameIcon } from '@/lib/game-catalog';
+import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
 import { useI18n } from '@/stores/locale-store';
 
@@ -34,6 +37,30 @@ function formatUtcDateOffset(daysBack: number, nowMs = Date.now()): string {
   const date = new Date(nowMs);
   const utcMs = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - daysBack);
   return new Date(utcMs).toISOString().slice(0, 10);
+}
+
+function getSeasonPlayerInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'GH';
+  if (parts.length === 1) return (parts[0] ?? 'GH').slice(0, 2).toUpperCase();
+  return `${parts[0]?.[0] ?? ''}${parts[1]?.[0] ?? ''}`.toUpperCase();
+}
+
+function seasonRankBadgeStyle(rank: number): string {
+  if (rank === 1) return 'border-amber-400/50 bg-amber-400/15 text-amber-400';
+  if (rank === 2) return 'border-slate-300/45 bg-slate-300/15 text-slate-300';
+  if (rank === 3) return 'border-orange-400/45 bg-orange-400/15 text-orange-400';
+  return 'border-transparent bg-transparent text-muted-foreground';
+}
+
+function seasonPodiumStyle(rank: number): string {
+  if (rank === 1) {
+    return 'border-amber-400/45 bg-gradient-to-b from-amber-500/12 via-surface to-surface sm:order-2 sm:-mt-2 shadow-md shadow-amber-500/5';
+  }
+  if (rank === 2) {
+    return 'border-slate-300/35 bg-gradient-to-b from-slate-400/10 via-surface to-surface sm:order-1';
+  }
+  return 'border-orange-400/35 bg-gradient-to-b from-orange-500/10 via-surface to-surface sm:order-3';
 }
 
 function formatSecondsHms(totalSeconds: number): string {
@@ -529,54 +556,157 @@ export function DailyPage() {
                 {t('daily.season.empty')}
               </p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-border text-muted-foreground">
-                      <th className="py-2 pr-2 font-medium">{t('daily.season.column.rank')}</th>
-                      <th className="py-2 px-2 font-medium">{t('daily.season.column.player')}</th>
-                      <th className="py-2 px-2 text-right font-medium">
-                        {t('daily.season.column.level')}
-                      </th>
-                      <th className="py-2 pl-2 text-right font-medium">
-                        {t('daily.season.column.xp')}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {seasonLeaderboard.entries.map((entry) => (
-                      <tr
-                        key={entry.user_id}
-                        data-testid={`season-row-${entry.username}`}
-                        className={entry.is_me ? 'bg-primary/10' : undefined}
+              <div className="space-y-4">
+                {seasonLeaderboard.entries.length >= 2 ? (
+                  <div
+                    data-testid="season-podium"
+                    className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:items-end pt-1"
+                  >
+                    {seasonLeaderboard.entries.slice(0, 3).map((entry) => (
+                      <div
+                        key={`season-podium-${entry.user_id}`}
+                        className={cn(
+                          'relative flex flex-col items-center gap-1.5 rounded-2xl border p-3 text-center transition-colors',
+                          seasonPodiumStyle(entry.rank),
+                          entry.is_me && 'ring-1 ring-primary/60',
+                        )}
                       >
-                        <td className="py-2 pr-2 font-mono font-semibold text-foreground tabular-nums">
-                          #{entry.rank}
-                        </td>
-                        <td className="py-2 px-2 min-w-0">
-                          <Link
-                            to="/u/$username"
-                            params={{ username: entry.username }}
-                            className="inline-flex items-center gap-1.5 font-medium text-foreground hover:text-primary transition-colors"
-                          >
-                            <span className="truncate max-w-36">{entry.display_name}</span>
-                            {entry.is_me ? (
-                              <Badge variant="default" className="text-[10px] px-1.5 py-0">
-                                {t('leaderboards.youBadge')}
-                              </Badge>
-                            ) : null}
-                          </Link>
-                        </td>
-                        <td className="py-2 px-2 text-right font-mono text-muted-foreground tabular-nums">
+                        <div className="flex items-center gap-1">
+                          {entry.rank === 1 ? (
+                            <Crown className="size-3.5 text-amber-400" aria-hidden="true" />
+                          ) : (
+                            <Medal
+                              className={cn(
+                                'size-3.5',
+                                entry.rank === 2 ? 'text-slate-300' : 'text-orange-400',
+                              )}
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span className="font-mono text-[11px] font-bold tabular-nums text-muted-foreground">
+                            #{entry.rank}
+                          </span>
+                        </div>
+
+                        <div className="flex size-9 items-center justify-center overflow-hidden rounded-full border border-border bg-elevated text-[11px] font-bold text-foreground">
+                          {entry.avatar_url ? (
+                            <img
+                              src={entry.avatar_url}
+                              alt={entry.display_name}
+                              className="size-full object-cover"
+                            />
+                          ) : (
+                            getSeasonPlayerInitials(entry.display_name)
+                          )}
+                        </div>
+
+                        <Link
+                          to="/u/$username"
+                          params={{ username: entry.username }}
+                          className="max-w-full truncate text-xs font-semibold text-foreground hover:text-primary transition-colors"
+                        >
+                          {entry.display_name}
+                        </Link>
+
+                        <div className="font-mono text-sm font-bold text-foreground tabular-nums">
+                          {entry.seasonal_xp.toLocaleString()} XP
+                        </div>
+                        <span className="font-mono text-[10px] text-muted-foreground">
                           {t('profile.levelBadge', { level: entry.seasonal_level })}
-                        </td>
-                        <td className="py-2 pl-2 text-right font-mono font-medium text-foreground tabular-nums">
-                          {entry.seasonal_xp.toLocaleString()}
-                        </td>
-                      </tr>
+                        </span>
+                      </div>
                     ))}
-                  </tbody>
-                </table>
+                  </div>
+                ) : null}
+
+                <div className="w-full overflow-x-auto rounded-xl border border-border bg-canvas/40">
+                  <table className="w-full table-fixed border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-border bg-surface/80 text-[11px] uppercase tracking-wider text-muted-foreground">
+                        <th className="w-14 py-2.5 pl-3 pr-2 font-semibold">
+                          {t('daily.season.column.rank')}
+                        </th>
+                        <th className="py-2.5 px-2 font-semibold">
+                          {t('daily.season.column.player')}
+                        </th>
+                        <th className="w-20 py-2.5 px-2 text-right font-semibold">
+                          {t('daily.season.column.level')}
+                        </th>
+                        <th className="w-24 py-2.5 pl-2 pr-3 text-right font-semibold">
+                          {t('daily.season.column.xp')}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/60">
+                      {seasonLeaderboard.entries.map((entry) => {
+                        const isTop3 = entry.rank >= 1 && entry.rank <= 3;
+                        return (
+                          <tr
+                            key={entry.user_id}
+                            data-testid={`season-row-${entry.username}`}
+                            className={cn(
+                              'transition-colors hover:bg-elevated/50',
+                              entry.is_me &&
+                                'bg-primary/10 shadow-[inset_3px_0_0_var(--color-primary)]',
+                            )}
+                          >
+                            <td className="py-2.5 pl-3 pr-2">
+                              <span
+                                className={cn(
+                                  'inline-flex h-6 min-w-7 items-center justify-center rounded-md border px-1.5 font-mono text-xs font-semibold tabular-nums',
+                                  seasonRankBadgeStyle(entry.rank),
+                                  !isTop3 && 'justify-start px-0',
+                                )}
+                              >
+                                #{entry.rank}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <div className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-elevated text-[10px] font-bold text-foreground">
+                                  {entry.avatar_url ? (
+                                    <img
+                                      src={entry.avatar_url}
+                                      alt={entry.display_name}
+                                      className="size-full object-cover"
+                                    />
+                                  ) : (
+                                    getSeasonPlayerInitials(entry.display_name)
+                                  )}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    <Link
+                                      to="/u/$username"
+                                      params={{ username: entry.username }}
+                                      className="truncate font-medium text-foreground hover:text-primary transition-colors"
+                                    >
+                                      {entry.display_name}
+                                    </Link>
+                                    {entry.is_me ? (
+                                      <Badge
+                                        variant="default"
+                                        className="shrink-0 text-[10px] px-1.5 py-0"
+                                      >
+                                        {t('leaderboards.youBadge')}
+                                      </Badge>
+                                    ) : null}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-2.5 px-2 text-right font-mono text-muted-foreground tabular-nums">
+                              {t('profile.levelBadge', { level: entry.seasonal_level })}
+                            </td>
+                            <td className="py-2.5 pl-2 pr-3 text-right font-mono font-bold text-foreground tabular-nums">
+                              {entry.seasonal_xp.toLocaleString()}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </CardContent>
