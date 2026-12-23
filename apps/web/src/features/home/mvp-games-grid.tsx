@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { GameCoverArt } from '@/components/game-cover-art';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -487,47 +488,44 @@ export function MvpGamesGrid({ remoteOverrides }: MvpGamesGridProps) {
                 data-testid={`game-card-${game.slug}`}
                 className="game-accent-card group relative flex flex-col justify-between overflow-hidden"
               >
-                <span
-                  aria-hidden="true"
-                  className="game-accent-rail absolute inset-y-0 left-0 w-[3px]"
-                />
-
                 <div>
-                  <CardHeader className="space-y-2.5 p-4 pl-5 pb-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="game-accent-surface flex size-9 items-center justify-center rounded-lg border">
-                        <Icon className="size-4" aria-hidden="true" />
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        {game.status !== 'ready' ? (
-                          <span className="rounded-md border border-border bg-elevated px-2 py-0.5 text-[11px] text-muted-foreground">
-                            {t('games.status.planned')}
-                          </span>
-                        ) : null}
-                        <button
-                          type="button"
-                          onClick={() => toggleFavorite(game.slug)}
-                          aria-pressed={isFav}
-                          aria-label={t('games.favoriteToggleAria')}
-                          data-testid={`favorite-game-${game.slug}`}
-                          className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-elevated hover:text-foreground cursor-pointer"
-                        >
-                          <Star
-                            className={
-                              isFav ? 'size-3.5 fill-amber-400 text-amber-400' : 'size-3.5'
-                            }
-                            aria-hidden="true"
-                          />
-                        </button>
-                      </div>
+                  {/* Bespoke illustrated game cover banner */}
+                  <div className="relative h-28 w-full overflow-hidden border-b border-border/50 bg-elevated">
+                    <GameCoverArt
+                      slug={game.slug}
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/20" />
+                    <span className="game-accent-surface absolute bottom-2 left-3 flex size-8 items-center justify-center rounded-lg border shadow-sm backdrop-blur-sm">
+                      <Icon className="size-4" aria-hidden="true" />
+                    </span>
+                    <div className="absolute right-2 top-2 flex items-center gap-1.5">
+                      {game.status !== 'ready' ? (
+                        <span className="rounded-md border border-border bg-elevated/90 px-2 py-0.5 text-[11px] text-muted-foreground backdrop-blur-xs">
+                          {t('games.status.planned')}
+                        </span>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => toggleFavorite(game.slug)}
+                        aria-pressed={isFav}
+                        aria-label={t('games.favoriteToggleAria')}
+                        data-testid={`favorite-game-${game.slug}`}
+                        className="flex size-7 items-center justify-center rounded-full bg-black/45 text-white/90 backdrop-blur-xs transition-colors hover:bg-black/65 cursor-pointer"
+                      >
+                        <Star
+                          className={isFav ? 'size-3.5 fill-amber-400 text-amber-400' : 'size-3.5'}
+                          aria-hidden="true"
+                        />
+                      </button>
                     </div>
+                  </div>
 
-                    <div className="space-y-1">
-                      <CardTitle className="text-base">{copy.title}</CardTitle>
-                      <CardDescription className="line-clamp-2 text-xs leading-relaxed">
-                        {copy.description}
-                      </CardDescription>
-                    </div>
+                  <CardHeader className="space-y-1.5 p-3.5 pb-2.5">
+                    <CardTitle className="text-base">{copy.title}</CardTitle>
+                    <CardDescription className="line-clamp-2 text-xs leading-relaxed">
+                      {copy.description}
+                    </CardDescription>
                   </CardHeader>
                 </div>
 

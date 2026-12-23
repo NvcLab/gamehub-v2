@@ -168,15 +168,86 @@ function PlayingCardFace({
         </span>
       </div>
 
-      {/* Center emblem */}
+      {/* Center emblem: court medallions for J/Q/K, embossed Ace, crisp suit for numbers */}
       <div
         className={`pointer-events-none absolute inset-x-0 bottom-1.5 sm:bottom-2.5 flex items-center justify-center ${
-          isRed ? 'text-rose-600/90' : 'text-slate-900/90'
+          isRed ? 'text-rose-600/95' : 'text-slate-900/95'
         }`}
       >
-        <span className="text-xl sm:text-3xl leading-none drop-shadow-[0_1px_0_rgba(255,255,255,0.8)]">
-          {suitChar}
-        </span>
+        {card.rank >= 11 && card.rank <= 13 ? (
+          <div
+            className={`flex size-7 sm:size-10 items-center justify-center rounded-md border ${
+              isRed
+                ? 'border-rose-300/70 bg-gradient-to-b from-rose-50 via-amber-50/70 to-rose-50'
+                : 'border-slate-300/80 bg-gradient-to-b from-slate-100 via-amber-50/60 to-slate-100'
+            }`}
+          >
+            <svg viewBox="0 0 40 40" aria-hidden="true" className="h-full w-full p-0.5">
+              {card.rank === 13 ? (
+                <>
+                  <path
+                    d="M8 22 L11 11 L17 17 L20 9 L23 17 L29 11 L32 22 Z"
+                    fill="#d97706"
+                    stroke="#92400e"
+                    strokeWidth="1.2"
+                  />
+                  <rect
+                    x="8"
+                    y="23"
+                    width="24"
+                    height="4"
+                    rx="1.5"
+                    fill={isRed ? '#e11d48' : '#1e293b'}
+                  />
+                  <circle cx="20" cy="32" r="2.4" fill={isRed ? '#e11d48' : '#1e293b'} />
+                </>
+              ) : card.rank === 12 ? (
+                <>
+                  <path
+                    d="M10 21 L13 12 L20 17 L27 12 L30 21 Z"
+                    fill="#d97706"
+                    stroke="#92400e"
+                    strokeWidth="1.2"
+                  />
+                  <circle cx="13" cy="11" r="2" fill={isRed ? '#e11d48' : '#1e293b'} />
+                  <circle cx="20" cy="9" r="2.3" fill={isRed ? '#e11d48' : '#1e293b'} />
+                  <circle cx="27" cy="11" r="2" fill={isRed ? '#e11d48' : '#1e293b'} />
+                  <path
+                    d="M13 26 Q20 33 27 26"
+                    fill="none"
+                    stroke={isRed ? '#e11d48' : '#1e293b'}
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                  />
+                </>
+              ) : (
+                <>
+                  <path
+                    d="M12 11 H28 V21 C28 27 20 32 20 32 C20 32 12 27 12 21 Z"
+                    fill={isRed ? '#e11d48' : '#1e293b'}
+                    fillOpacity="0.14"
+                    stroke={isRed ? '#e11d48' : '#1e293b'}
+                    strokeWidth="1.8"
+                  />
+                  <path
+                    d="M20 14 V27 M15 19 H25"
+                    stroke="#d97706"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                  />
+                </>
+              )}
+            </svg>
+          </div>
+        ) : card.rank === 1 ? (
+          <div className="relative flex size-8 sm:size-11 items-center justify-center rounded-full border border-amber-400/70 bg-amber-50/40 shadow-inner">
+            <span className="text-xl sm:text-3xl leading-none">{suitChar}</span>
+          </div>
+        ) : (
+          <span className="text-xl sm:text-3xl leading-none drop-shadow-[0_1px_0_rgba(255,255,255,0.8)]">
+            {suitChar}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -185,19 +256,21 @@ function PlayingCardFace({
 function CardBack({ hintActive = false }: { readonly hintActive?: boolean }) {
   return (
     <div
-      className={`relative aspect-[5/7] w-full select-none rounded-lg sm:rounded-xl border border-emerald-200/40 bg-gradient-to-br from-emerald-700 via-teal-800 to-emerald-950 p-1 shadow-[0_2px_6px_rgba(0,0,0,0.42)] ${
+      className={`relative aspect-[5/7] w-full select-none rounded-lg sm:rounded-xl border-2 border-amber-200/70 bg-gradient-to-br from-indigo-800 via-blue-900 to-slate-950 p-1 shadow-[0_2px_6px_rgba(0,0,0,0.42)] ${
         hintActive
           ? 'ring-2 ring-amber-400 animate-pulse shadow-[0_0_16px_rgba(251,191,36,0.65)]'
           : ''
       }`}
     >
       <div
-        className="h-full w-full rounded-[5px] sm:rounded-lg border border-emerald-300/35 opacity-85"
+        className="flex h-full w-full items-center justify-center rounded-[5px] sm:rounded-lg border border-amber-300/45"
         style={{
           backgroundImage:
-            'repeating-linear-gradient(45deg, rgba(167,243,208,0.16) 0px, rgba(167,243,208,0.16) 3px, transparent 3px, transparent 7px)',
+            'repeating-linear-gradient(45deg, rgba(251,191,36,0.14) 0px, rgba(251,191,36,0.14) 2px, transparent 2px, transparent 7px), repeating-linear-gradient(-45deg, rgba(251,191,36,0.14) 0px, rgba(251,191,36,0.14) 2px, transparent 2px, transparent 7px)',
         }}
-      />
+      >
+        <div className="size-3.5 sm:size-5 rotate-45 border border-amber-300/80 bg-indigo-700/80 shadow-inner" />
+      </div>
     </div>
   );
 }
@@ -483,7 +556,7 @@ export default function SolitaireGame({ sdk }: GameComponentProps) {
       if (autoCompleting || state.won) return;
       const column = state.tableau[colIndex];
       const clickedCard = column?.[cardIndex];
-      if (!column || !clickedCard || !clickedCard.faceUp) return;
+      if (!column || !clickedCard?.faceUp) return;
 
       // If something is already selected:
       if (selection) {
@@ -526,7 +599,7 @@ export default function SolitaireGame({ sdk }: GameComponentProps) {
       if (autoCompleting || state.won) return;
       const column = state.tableau[colIndex];
       const clickedCard = column?.[cardIndex];
-      if (!column || !clickedCard || !clickedCard.faceUp) return;
+      if (!column || !clickedCard?.faceUp) return;
       const sel: Selection = { zone: 'tableau', col: colIndex, cardIndex };
       const moved = trySmartMove(state, sel);
       if (moved) {
