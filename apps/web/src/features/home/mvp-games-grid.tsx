@@ -267,7 +267,7 @@ export function MvpGamesGrid({ remoteOverrides }: MvpGamesGridProps) {
       <div className="space-y-2.5">
         <fieldset
           aria-label={t('games.sectionTitle')}
-          className="flex items-center gap-1.5 overflow-x-auto pb-1 border-0 p-0 m-0"
+          className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 border-0 p-0 m-0"
         >
           {visibleCategories.map((category) => {
             const isSelected = activeFilter === category;

@@ -166,7 +166,7 @@ describe('ReplayViewerModal & LeaderboardsPage integration', () => {
     expect(screen.getByTestId('stub-replay-seed')).toHaveTextContent('modal-seed-123');
     expect(screen.getByTestId('stub-replay-mode')).toHaveTextContent('classic');
     expect(screen.getByTestId('stub-replay-count')).toHaveTextContent('3');
-    expect(screen.getByTestId('replay-meta-events')).toHaveTextContent('3 inputs');
+    expect(screen.queryByTestId('replay-modal-metadata')).not.toBeInTheDocument();
 
     await user.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledTimes(1);
