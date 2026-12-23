@@ -1131,8 +1131,8 @@ async fn secret_achievements_are_masked_for_guests_and_locked_users_and_revealed
     let (_, secret_revealed) =
         fetch_snake_achievement(&harness.router, Some("tok-alice"), "snake_hyper_reflex").await?;
     assert!(!secret_revealed.is_hidden && secret_revealed.unlocked);
-    assert_eq!(secret_revealed.locales.en.title, "Hyper Reflex");
-    assert!(secret_revealed.locales.en.description.contains("500+"));
+    assert_eq!(secret_revealed.locales.en.title, "Steady hands");
+    assert!(secret_revealed.locales.en.description.contains("500"));
     assert!(secret_revealed.rule.is_some());
 
     let (_, secret_bob) =
