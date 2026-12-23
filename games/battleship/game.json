@@ -1,0 +1,161 @@
+{
+  "slug": "battleship",
+  "version": "1.0.0",
+  "engineVersion": 1,
+  "category": "strategy",
+  "icon": "Swords",
+  "accent": "sky",
+  "displayMode": "standard",
+  "defaultEnabled": true,
+  "sortOrder": 50,
+  "supportedDevices": ["desktop", "mobile"],
+  "tags": ["strategy", "board", "pvp", "solo", "ai", "naval", "classic", "salvo", "10x10"],
+  "anticheat": {
+    "strategy": "server_authoritative",
+    "minDurationMs": 5000,
+    "minScoreForXp": 1
+  },
+  "saves": {
+    "enabled": false,
+    "schemaVersion": 1
+  },
+  "multiplayer": {
+    "enabled": true,
+    "minPlayers": 2,
+    "maxPlayers": 2,
+    "supportsSpectators": true,
+    "supportsAi": true
+  },
+  "capabilities": {
+    "replay": false,
+    "saves": false,
+    "daily": false,
+    "challenge": false,
+    "multiplayer": true,
+    "offline": true,
+    "touchControls": true
+  },
+  "daily": {
+    "enabled": false,
+    "defaultModeId": "classic"
+  },
+  "modes": [
+    {
+      "id": "classic",
+      "sortOrder": "desc",
+      "scoreUnit": "rating",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "glicko2_1v1" },
+      "locales": {
+        "en": {
+          "title": "Classic 10×10",
+          "description": "Place your 10-ship fleet and sink the enemy navy. Every hit grants another shot."
+        },
+        "ru": {
+          "title": "Классика 10×10",
+          "description": "Расставьте флот из 10 кораблей и потопите эскадру соперника. Попадание даёт дополнительный выстрел."
+        }
+      }
+    },
+    {
+      "id": "salvo",
+      "sortOrder": "desc",
+      "scoreUnit": "rating",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "glicko2_1v1" },
+      "locales": {
+        "en": {
+          "title": "Salvo 10×10",
+          "description": "Fire one shot per surviving ship on every turn. Protect your fleet to keep your firepower."
+        },
+        "ru": {
+          "title": "Залповый 10×10",
+          "description": "Делайте по одному выстрелу за каждый уцелевший корабль в свой ход. Берегите флот, чтобы сохранить мощь залпа."
+        }
+      }
+    }
+  ],
+  "defaultSettings": {
+    "showCoordinates": true,
+    "autoMarkAroundSunk": true
+  },
+  "achievements": [
+    {
+      "id": "bs_first_victory",
+      "kind": "one_shot",
+      "xpReward": 75,
+      "icon": "Anchor",
+      "rule": {
+        "metric": "metadata.wins",
+        "op": ">=",
+        "target": 1,
+        "unlock": {
+          "kind": "badge",
+          "item_id": "badge:admiral_anchor"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "First victory at sea",
+          "description": "Sink the entire enemy fleet in a match."
+        },
+        "ru": {
+          "title": "Первая морская победа",
+          "description": "Потопите весь вражеский флот в бою."
+        }
+      }
+    },
+    {
+      "id": "bs_sharp_shooter",
+      "kind": "one_shot",
+      "xpReward": 150,
+      "icon": "Crosshair",
+      "rule": {
+        "metric": "metadata.accuracy_pct",
+        "op": ">=",
+        "target": 50,
+        "unlock": {
+          "kind": "frame",
+          "item_id": "frame:naval_radar"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Eagle eye",
+          "description": "Win a battle with at least 50% shot accuracy."
+        },
+        "ru": {
+          "title": "Меткий наводчик",
+          "description": "Выиграйте бой с точностью стрельбы не ниже 50%."
+        }
+      }
+    },
+    {
+      "id": "bs_sea_wolf",
+      "kind": "one_shot",
+      "xpReward": 250,
+      "icon": "Crown",
+      "rule": {
+        "metric": "metadata.win_streak",
+        "op": ">=",
+        "target": 3,
+        "unlock": {
+          "kind": "title",
+          "item_id": "title:sea_wolf"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Sea wolf",
+          "description": "Win 3 naval battles in a row."
+        },
+        "ru": {
+          "title": "Морской волк",
+          "description": "Выиграйте 3 морских боя подряд."
+        }
+      }
+    }
+  ]
+}

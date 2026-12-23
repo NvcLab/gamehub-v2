@@ -1,0 +1,70 @@
+{
+  "title": "Bunker",
+  "tagline": "Survival debate party game for 4–12 players",
+  "setup": {
+    "heading": "Prepare the Bunker",
+    "subtitle": "Pass-and-Play Party Mode (4–12 players)",
+    "scenarioLabel": "Catastrophe scenario",
+    "randomScenario": "Random catastrophe",
+    "playersLabel": "Survivors ({{count}})",
+    "capacityHint": "Bunker capacity: {{capacity}} of {{total}} will survive",
+    "playerPlaceholder": "Survivor {{index}}",
+    "addPlayer": "Add player",
+    "startGame": "Deal dossiers & start",
+    "rulesButton": "Rules & strategy"
+  },
+  "fields": {
+    "profession": "Profession",
+    "health": "Health",
+    "biology": "Biology",
+    "hobby": "Hobby",
+    "phobia": "Phobia",
+    "luggage": "Luggage",
+    "fact": "Special Fact",
+    "action": "Action Card"
+  },
+  "phases": {
+    "waiting": "Waiting in lobby",
+    "reveal": "Round {{round}} — Reveal 1 trait",
+    "voting": "Round {{round}} — Debate & Exile Vote",
+    "finished": "Bunker Sealed — Survival Report"
+  },
+  "actions": {
+    "revealCard": "Reveal",
+    "revealed": "Revealed",
+    "hidden": "Hidden dossier",
+    "useAction": "Play action card",
+    "actionUsed": "Action used",
+    "voteExile": "Vote to exile",
+    "voted": "Voted",
+    "immune": "Immune",
+    "doubleVote": "2× Vote",
+    "exiled": "Exiled (R{{round}})",
+    "survived": "In Bunker",
+    "openVoting": "Open voting now",
+    "finishVoting": "Tally votes",
+    "nextPlayer": "Pass device to {{name}}",
+    "showDossier": "I am {{name}} — show my dossier",
+    "hideDossier": "Hide & continue",
+    "playAgain": "New catastrophe",
+    "close": "Close"
+  },
+  "report": {
+    "survivalChance": "Survival probability",
+    "pillars": "Bunker survival pillars",
+    "strengths": "Crew strengths",
+    "vulnerabilities": "Risks & gaps",
+    "synergyBonus": "Scenario specialization: +{{value}}%",
+    "hazardPenalty": "Unresolved hazards: -{{value}}%",
+    "crewHeading": "Final shelter crew ({{alive}}/{{capacity}})"
+  },
+  "rules": {
+    "title": "How to play Bunker",
+    "goal": "A catastrophe has struck, and the shelter only holds half the group. Convince everyone why your skills, health, and luggage are indispensable — and vote out the weakest links.",
+    "step1": "1. Read the Catastrophe: Each disaster demands specific skills (engineering, medicine, food, defense, morale).",
+    "step2": "2. Reveal 1 Card per Round: Keep your worst flaws hidden while showcasing your best traits.",
+    "step3": "3. Tactical Action Cards: Every player holds one secret one-time action card (cure health, swap profession, immunity, interrogation, etc.).",
+    "step4": "4. Debate & Exile: Vote out 1 survivor per round until only enough people remain to fit the bunker.",
+    "step5": "5. Survival Report: Once the hatch seals, the bunker evaluates how well the surviving crew can endure this exact catastrophe."
+  }
+}

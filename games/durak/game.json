@@ -1,0 +1,158 @@
+{
+  "slug": "durak",
+  "version": "1.0.0",
+  "engineVersion": 1,
+  "category": "card",
+  "icon": "Dices",
+  "accent": "rose",
+  "displayMode": "immersive",
+  "defaultEnabled": true,
+  "sortOrder": 50,
+  "supportedDevices": ["desktop", "mobile"],
+  "tags": ["card", "classic", "durak", "podkidnoy", "perevodnoy", "pvp", "party", "solo", "ai"],
+  "anticheat": {
+    "strategy": "server_authoritative",
+    "minDurationMs": 2000,
+    "minScoreForXp": 1
+  },
+  "saves": {
+    "enabled": false,
+    "schemaVersion": 1
+  },
+  "multiplayer": {
+    "enabled": true,
+    "minPlayers": 2,
+    "maxPlayers": 6,
+    "supportsSpectators": true,
+    "supportsAi": true
+  },
+  "capabilities": {
+    "replay": false,
+    "saves": false,
+    "daily": false,
+    "challenge": false,
+    "multiplayer": true,
+    "offline": true,
+    "touchControls": true
+  },
+  "daily": {
+    "enabled": false,
+    "defaultModeId": "podkidnoy"
+  },
+  "modes": [
+    {
+      "id": "podkidnoy",
+      "sortOrder": "desc",
+      "scoreUnit": "rating",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "glicko2_ffa" },
+      "locales": {
+        "en": {
+          "title": "Podkidnoy",
+          "description": "Classic Throw-In Durak. Pile on matching ranks and don't be the last one holding cards."
+        },
+        "ru": {
+          "title": "Подкидной",
+          "description": "Классический подкидной дурак: подкидывайте карты тех же достоинств и не останьтесь последним."
+        }
+      }
+    },
+    {
+      "id": "perevodnoy",
+      "sortOrder": "desc",
+      "scoreUnit": "rating",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "glicko2_ffa" },
+      "locales": {
+        "en": {
+          "title": "Perevodnoy",
+          "description": "Transfer Durak. Redirect an undefended attack to the next player with a matching rank."
+        },
+        "ru": {
+          "title": "Переводной",
+          "description": "Переводной дурак: переводите неотбитую атаку на следующего игрока картой того же достоинства."
+        }
+      }
+    }
+  ],
+  "defaultSettings": {
+    "defaultMode": "podkidnoy",
+    "defaultBots": 1
+  },
+  "achievements": [
+    {
+      "id": "durak_first_win",
+      "kind": "one_shot",
+      "xpReward": 75,
+      "icon": "Trophy",
+      "rule": {
+        "metric": "metadata.wins",
+        "op": ">=",
+        "target": 1
+      },
+      "locales": {
+        "en": {
+          "title": "Not the Fool",
+          "description": "Win your first game of Durak."
+        },
+        "ru": {
+          "title": "Не в дураках",
+          "description": "Выиграйте первую партию в дурака."
+        }
+      }
+    },
+    {
+      "id": "durak_trump_ace",
+      "kind": "one_shot",
+      "xpReward": 150,
+      "icon": "Spade",
+      "rule": {
+        "metric": "metadata.wins",
+        "op": ">=",
+        "target": 1,
+        "modeId": "perevodnoy",
+        "unlock": {
+          "kind": "badge",
+          "item_id": "badge:trump_ace"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Trump Ace",
+          "description": "Win a match of Transfer Durak (Perevodnoy)."
+        },
+        "ru": {
+          "title": "Козырной туз",
+          "description": "Одержите победу в переводном дураке."
+        }
+      }
+    },
+    {
+      "id": "durak_table_master",
+      "kind": "one_shot",
+      "xpReward": 250,
+      "icon": "Crown",
+      "rule": {
+        "metric": "metadata.wins",
+        "op": ">=",
+        "target": 5,
+        "unlock": {
+          "kind": "frame",
+          "item_id": "frame:velvet_table"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Velvet Table Regular",
+          "description": "Win 5 matches of Durak."
+        },
+        "ru": {
+          "title": "Хозяин стола",
+          "description": "Выиграйте 5 партий в дурака."
+        }
+      }
+    }
+  ]
+}

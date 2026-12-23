@@ -1,0 +1,229 @@
+{
+  "slug": "spy",
+  "version": "1.0.0",
+  "engineVersion": 1,
+  "category": "party",
+  "icon": "Sparkles",
+  "accent": "violet",
+  "displayMode": "standard",
+  "defaultEnabled": true,
+  "sortOrder": 55,
+  "supportedDevices": ["desktop", "mobile"],
+  "tags": ["party", "social", "deduction", "multiplayer", "pass-and-play", "bluff", "spyfall"],
+  "anticheat": {
+    "strategy": "server_authoritative",
+    "minDurationMs": 5000,
+    "minScoreForXp": 1
+  },
+  "saves": {
+    "enabled": false,
+    "schemaVersion": 1
+  },
+  "multiplayer": {
+    "enabled": true,
+    "minPlayers": 3,
+    "maxPlayers": 12,
+    "supportsSpectators": true,
+    "supportsAi": false
+  },
+  "capabilities": {
+    "replay": false,
+    "saves": false,
+    "daily": false,
+    "challenge": false,
+    "multiplayer": true,
+    "offline": true,
+    "touchControls": true
+  },
+  "daily": {
+    "enabled": false,
+    "defaultModeId": "mixed"
+  },
+  "modes": [
+    {
+      "id": "mixed",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Mixed Pack",
+          "description": "Every round picks a surprise category from all 125 secrets."
+        },
+        "ru": {
+          "title": "Микс всех тем",
+          "description": "Каждый раунд выбирает случайную тему из всех 125 секретов."
+        }
+      }
+    },
+    {
+      "id": "locations",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Locations",
+          "description": "Classic Spyfall places — from submarines and night trains to space stations."
+        },
+        "ru": {
+          "title": "Локации",
+          "description": "Классические места — от подводной лодки и ночного поезда до космостанции."
+        }
+      }
+    },
+    {
+      "id": "items",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Objects & Artifacts",
+          "description": "Everyday and mysterious objects: time machines, compasses, violins, and more."
+        },
+        "ru": {
+          "title": "Предметы",
+          "description": "Обычные и загадочные вещи: машина времени, компас, скрипка и не только."
+        }
+      }
+    },
+    {
+      "id": "characters",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Characters & Heroes",
+          "description": "Iconic legends, detectives, villains, and fairy-tale figures."
+        },
+        "ru": {
+          "title": "Персонажи и герои",
+          "description": "Культовые сыщики, злодеи, герои кино, книг и мифов."
+        }
+      }
+    },
+    {
+      "id": "professions",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Professions",
+          "description": "From stunt doubles and sommeliers to air traffic controllers and astronauts."
+        },
+        "ru": {
+          "title": "Профессии",
+          "description": "От каскадёров и сомелье до авиадиспетчеров и космонавтов."
+        }
+      }
+    },
+    {
+      "id": "worlds",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Movies & Worlds",
+          "description": "Famous universes: The Matrix, Hogwarts, Middle-earth, Dune, and Atlantis."
+        },
+        "ru": {
+          "title": "Фильмы и миры",
+          "description": "Известные вселенные: Матрица, Хогвартс, Средиземье, Дюна и Атлантида."
+        }
+      }
+    }
+  ],
+  "defaultSettings": {
+    "defaultRoundMinutes": 6,
+    "defaultSpyCount": 1
+  },
+  "achievements": [
+    {
+      "id": "spy_first_round",
+      "kind": "one_shot",
+      "xpReward": 75,
+      "icon": "Sparkles",
+      "rule": {
+        "metric": "metadata.rounds_played",
+        "op": ">=",
+        "target": 1
+      },
+      "locales": {
+        "en": {
+          "title": "Undercover debut",
+          "description": "Finish your first round of Spy with friends."
+        },
+        "ru": {
+          "title": "Первое задание",
+          "description": "Сыграйте первый раунд в «Шпиона» с друзьями."
+        }
+      }
+    },
+    {
+      "id": "spy_master_bluff",
+      "kind": "one_shot",
+      "xpReward": 200,
+      "icon": "Eye",
+      "rule": {
+        "metric": "metadata.spy_wins",
+        "op": ">=",
+        "target": 3,
+        "unlock": {
+          "kind": "badge",
+          "item_id": "badge:master_spy"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Master of bluff",
+          "description": "Win 3 rounds as the Spy without getting caught."
+        },
+        "ru": {
+          "title": "Мастер блефа",
+          "description": "Выиграйте 3 раунда за шпиона, оставшись нераскрытым."
+        }
+      }
+    },
+    {
+      "id": "spy_double_agent",
+      "kind": "one_shot",
+      "xpReward": 300,
+      "icon": "Award",
+      "rule": {
+        "metric": "metadata.total_wins",
+        "op": ">=",
+        "target": 10,
+        "unlock": {
+          "kind": "title",
+          "item_id": "title:double_agent"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Double agent",
+          "description": "Win 10 rounds in Spy across any categories."
+        },
+        "ru": {
+          "title": "Двойной агент",
+          "description": "Одержите 10 побед в «Шпионе» в любых категориях."
+        }
+      }
+    }
+  ]
+}

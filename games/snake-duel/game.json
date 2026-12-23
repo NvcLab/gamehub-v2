@@ -1,0 +1,160 @@
+{
+  "slug": "snake-duel",
+  "version": "1.0.0",
+  "engineVersion": 1,
+  "category": "arcade",
+  "icon": "Swords",
+  "accent": "emerald",
+  "displayMode": "immersive",
+  "defaultEnabled": true,
+  "sortOrder": 55,
+  "supportedDevices": ["desktop", "mobile"],
+  "tags": ["arcade", "snake", "duel", "pvp", "local", "bot", "2p", "змейка", "дуэль"],
+  "anticheat": {
+    "strategy": "server_authoritative",
+    "minDurationMs": 2000,
+    "minScoreForXp": 10
+  },
+  "saves": {
+    "enabled": false,
+    "schemaVersion": 1
+  },
+  "multiplayer": {
+    "enabled": true,
+    "minPlayers": 2,
+    "maxPlayers": 2,
+    "supportsSpectators": true,
+    "supportsAi": true
+  },
+  "capabilities": {
+    "replay": false,
+    "saves": false,
+    "daily": false,
+    "challenge": false,
+    "multiplayer": true,
+    "offline": true,
+    "touchControls": true
+  },
+  "daily": {
+    "enabled": false,
+    "defaultModeId": "classic"
+  },
+  "modes": [
+    {
+      "id": "classic",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "glicko2_1v1" },
+      "locales": {
+        "en": {
+          "title": "Walls",
+          "description": "Solid arena walls. Race to 150 points or cut off your rival."
+        },
+        "ru": {
+          "title": "Стены",
+          "description": "Твёрдые стены арены. Наберите 150 очков или подрежьте соперника."
+        }
+      }
+    },
+    {
+      "id": "wrap",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "glicko2_1v1" },
+      "locales": {
+        "en": {
+          "title": "Wrap-Around",
+          "description": "Slip through arena edges for surprise ambushes on the shared apple."
+        },
+        "ru": {
+          "title": "Без стен",
+          "description": "Проходите сквозь края поля и перехватывайте яблоко с фланга."
+        }
+      }
+    }
+  ],
+  "defaultSettings": {
+    "showControlsHint": true,
+    "defaultDifficulty": "medium"
+  },
+  "achievements": [
+    {
+      "id": "snake_duel_first_win",
+      "kind": "one_shot",
+      "xpReward": 75,
+      "icon": "Swords",
+      "rule": {
+        "metric": "metadata.wins",
+        "op": ">=",
+        "target": 1,
+        "unlock": {
+          "kind": "badge",
+          "item_id": "badge:twin_fangs"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Twin Fangs",
+          "description": "Win your first Snake Duel against a bot or another player."
+        },
+        "ru": {
+          "title": "Два клыка",
+          "description": "Выиграйте свою первую дуэль змеек против бота или игрока."
+        }
+      }
+    },
+    {
+      "id": "snake_duel_fruit_race",
+      "kind": "one_shot",
+      "xpReward": 150,
+      "icon": "Crown",
+      "rule": {
+        "metric": "score",
+        "op": ">=",
+        "target": 150,
+        "unlock": {
+          "kind": "frame",
+          "item_id": "frame:viper_duel"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Apple Sovereign",
+          "description": "Win a duel by reaching 150 points on the shared fruit."
+        },
+        "ru": {
+          "title": "Хозяин яблока",
+          "description": "Победите в дуэли, набрав 150 очков на общем яблоке."
+        }
+      }
+    },
+    {
+      "id": "snake_duel_win_streak",
+      "kind": "tiered",
+      "icon": "Flame",
+      "tiers": [
+        { "tier": 1, "target": 3, "xpReward": 75 },
+        { "tier": 2, "target": 10, "xpReward": 150 },
+        { "tier": 3, "target": 25, "xpReward": 300 }
+      ],
+      "rule": {
+        "metric": "metadata.win_streak",
+        "op": ">="
+      },
+      "locales": {
+        "en": {
+          "title": "Apex Viper",
+          "description": "Win 3, 10, or 25 Snake Duels in a row."
+        },
+        "ru": {
+          "title": "Гроза арены",
+          "description": "Выиграйте 3, 10 или 25 дуэлей змеек подряд."
+        }
+      }
+    }
+  ]
+}

@@ -1,6 +1,21 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { ArrowRight, Globe, Lock, Plus, RefreshCw, Swords, Users, Zap } from 'lucide-react';
+import {
+  ArrowRight,
+  Crown,
+  Dices,
+  Globe,
+  Hash,
+  Lock,
+  Palette,
+  Plus,
+  RefreshCw,
+  Shield,
+  Sparkles,
+  Swords,
+  Users,
+  Zap,
+} from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useAuthStore } from '@/stores/auth-store';
 import { useI18n } from '@/stores/locale-store';
@@ -15,11 +30,139 @@ import {
   type RoomSummaryDto,
 } from './lobby-api';
 
-const TTT_MODES = [
-  { id: 'classic_3x3', labelEn: '3×3 (3 in a row)', labelRu: '3×3 (3 в ряд)' },
-  { id: 'medium_9x9', labelEn: '9×9 (4 in a row)', labelRu: '9×9 (4 в ряд)' },
-  { id: 'gomoku_15x15', labelEn: '15×15 (5 in a row)', labelRu: '15×15 (5 в ряд)' },
-] as const;
+interface LobbyGameOption {
+  readonly slug: string;
+  readonly group: 'duel' | 'party';
+  readonly nameRu: string;
+  readonly nameEn: string;
+  readonly playersLabel: string;
+  readonly quickMatchSupported: boolean;
+  readonly icon: typeof Swords;
+  readonly modes: ReadonlyArray<{
+    readonly id: string;
+    readonly labelRu: string;
+    readonly labelEn: string;
+  }>;
+}
+
+const LOBBY_GAMES: readonly LobbyGameOption[] = [
+  {
+    slug: 'tic-tac-toe',
+    group: 'duel',
+    nameRu: 'Крестики-нолики',
+    nameEn: 'Tic-Tac-Toe',
+    playersLabel: '2',
+    quickMatchSupported: true,
+    icon: Hash,
+    modes: [
+      { id: 'classic_3x3', labelRu: '3×3 (3 в ряд)', labelEn: '3×3 (3 in a row)' },
+      { id: 'medium_9x9', labelRu: '9×9 (4 в ряд)', labelEn: '9×9 (4 in a row)' },
+      { id: 'gomoku_15x15', labelRu: '15×15 (5 в ряд)', labelEn: '15×15 (5 in a row)' },
+    ],
+  },
+  {
+    slug: 'battleship',
+    group: 'duel',
+    nameRu: 'Морской бой',
+    nameEn: 'Battleship',
+    playersLabel: '2',
+    quickMatchSupported: true,
+    icon: Swords,
+    modes: [
+      { id: 'classic', labelRu: 'Классика 10×10', labelEn: 'Classic 10×10' },
+      { id: 'salvo', labelRu: 'Залповый огонь', labelEn: 'Salvo' },
+    ],
+  },
+  {
+    slug: 'snake-duel',
+    group: 'duel',
+    nameRu: 'Змейка 1v1',
+    nameEn: 'Snake Duel',
+    playersLabel: '2',
+    quickMatchSupported: true,
+    icon: Zap,
+    modes: [
+      { id: 'classic', labelRu: 'Со стенами', labelEn: 'Solid Walls' },
+      { id: 'wrap', labelRu: 'Без стен', labelEn: 'Wrap-Around' },
+    ],
+  },
+  {
+    slug: 'durak',
+    group: 'party',
+    nameRu: 'Дурак',
+    nameEn: 'Durak',
+    playersLabel: '2–6',
+    quickMatchSupported: true,
+    icon: Dices,
+    modes: [
+      { id: 'podkidnoy', labelRu: 'Подкидной', labelEn: 'Podkidnoy' },
+      { id: 'perevodnoy', labelRu: 'Переводной', labelEn: 'Perevodnoy' },
+    ],
+  },
+  {
+    slug: 'spy',
+    group: 'party',
+    nameRu: 'Шпион',
+    nameEn: 'Spy',
+    playersLabel: '3–12',
+    quickMatchSupported: false,
+    icon: Sparkles,
+    modes: [
+      { id: 'mixed', labelRu: 'Все категории', labelEn: 'All categories' },
+      { id: 'locations', labelRu: 'Локации', labelEn: 'Locations' },
+      { id: 'items', labelRu: 'Предметы', labelEn: 'Objects' },
+      { id: 'characters', labelRu: 'Персонажи', labelEn: 'Characters' },
+      { id: 'professions', labelRu: 'Профессии', labelEn: 'Professions' },
+      { id: 'worlds', labelRu: 'Фильмы и миры', labelEn: 'Movies & Worlds' },
+    ],
+  },
+  {
+    slug: 'bunker',
+    group: 'party',
+    nameRu: 'Бункер',
+    nameEn: 'Bunker',
+    playersLabel: '4–12',
+    quickMatchSupported: false,
+    icon: Shield,
+    modes: [
+      { id: 'random', labelRu: 'Случайная катастрофа', labelEn: 'Random catastrophe' },
+      { id: 'nuclear_winter', labelRu: 'Ядерная зима', labelEn: 'Nuclear winter' },
+      { id: 'zombie_outbreak', labelRu: 'Зомби-пандемия', labelEn: 'Zombie pandemic' },
+      { id: 'ai_uprising', labelRu: 'Восстание ИИ', labelEn: 'AI uprising' },
+      { id: 'global_flood', labelRu: 'Всемирный потоп', labelEn: 'Global flood' },
+      { id: 'orbital_failure', labelRu: 'Орбитальная станция', labelEn: 'Orbital station' },
+      { id: 'alien_spores', labelRu: 'Инопланетные споры', labelEn: 'Alien spores' },
+    ],
+  },
+  {
+    slug: 'mafia',
+    group: 'party',
+    nameRu: 'Мафия',
+    nameEn: 'Mafia',
+    playersLabel: '4–16',
+    quickMatchSupported: false,
+    icon: Crown,
+    modes: [
+      { id: 'classic', labelRu: 'Классика', labelEn: 'Classic' },
+      { id: 'extended', labelRu: 'Расширенная (роли)', labelEn: 'Extended roles' },
+    ],
+  },
+  {
+    slug: 'crocodile',
+    group: 'party',
+    nameRu: 'Крокодил',
+    nameEn: 'Crocodile',
+    playersLabel: '2–12',
+    quickMatchSupported: false,
+    icon: Palette,
+    modes: [
+      { id: 'mixed', labelRu: 'Смешанный', labelEn: 'Mixed' },
+      { id: 'easy', labelRu: 'Лёгкие слова', labelEn: 'Easy words' },
+      { id: 'medium', labelRu: 'Средние слова', labelEn: 'Medium words' },
+      { id: 'hard', labelRu: 'Сложные слова', labelEn: 'Hard words' },
+    ],
+  },
+];
 
 function resolveGuestMmId(): string | undefined {
   return useAuthStore.getState().accessToken ? undefined : getOrCreateGuestMatchmakingId();
@@ -31,7 +174,9 @@ export function LobbyPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const [selectedMode, setSelectedMode] = useState<string>('classic_3x3');
+  const [selectedGameSlug, setSelectedGameSlug] = useState<string>('battleship');
+  const activeGame = LOBBY_GAMES.find((g) => g.slug === selectedGameSlug) ?? LOBBY_GAMES[0];
+  const [selectedMode, setSelectedMode] = useState<string>(activeGame?.modes[0]?.id ?? 'classic');
   const [isPublic, setIsPublic] = useState(true);
   const [joinCode, setJoinCode] = useState('');
   const [creating, setCreating] = useState(false);
@@ -84,19 +229,28 @@ export function LobbyPage() {
 
   const inSelectedModeQueue =
     queueCountsQuery.data?.queues.find(
-      (q) => q.game_slug === 'tic-tac-toe' && q.mode_id === selectedMode,
+      (q) => q.game_slug === selectedGameSlug && q.mode_id === selectedMode,
     )?.count ?? 0;
   const totalInQueue = queueCountsQuery.data?.total ?? 0;
+
+  const handleSelectGame = (game: LobbyGameOption) => {
+    setSelectedGameSlug(game.slug);
+    setSelectedMode(game.modes[0]?.id ?? 'classic');
+    if (searching) {
+      setSearching(false);
+      void leaveQuickMatch(resolveGuestMmId());
+    }
+  };
 
   const handleCreateRoom = async () => {
     setErrorMsg(null);
     setCreating(true);
     try {
       const res = await createPvpRoom({
-        game_slug: 'tic-tac-toe',
+        game_slug: selectedGameSlug,
         mode_id: selectedMode,
         is_public: isPublic,
-        is_ranked: true,
+        is_ranked: activeGame?.group === 'duel',
       });
       await queryClient.invalidateQueries({ queryKey: ['pvp-public-rooms'] });
       void navigate({ to: '/join/$code', params: { code: res.room.code } });
@@ -118,7 +272,7 @@ export function LobbyPage() {
     setSearching(true);
     try {
       const outcome = await joinQuickMatch({
-        game_slug: 'tic-tac-toe',
+        game_slug: selectedGameSlug,
         mode_id: selectedMode,
         guest_session_id: guestId,
       });
@@ -139,10 +293,17 @@ export function LobbyPage() {
     void navigate({ to: '/join/$code', params: { code: cleaned } });
   };
 
-  const modeLabel = (modeId: string) => {
-    const found = TTT_MODES.find((m) => m.id === modeId);
-    if (!found) return modeId;
-    return isRu ? found.labelRu : found.labelEn;
+  const formatRoomGameName = (slug: string) => {
+    const found = LOBBY_GAMES.find((g) => g.slug === slug);
+    if (!found) return slug;
+    return isRu ? found.nameRu : found.nameEn;
+  };
+
+  const formatRoomModeLabel = (slug: string, modeId: string) => {
+    const game = LOBBY_GAMES.find((g) => g.slug === slug);
+    const mode = game?.modes.find((m) => m.id === modeId);
+    if (!mode) return modeId;
+    return isRu ? mode.labelRu : mode.labelEn;
   };
 
   return (
@@ -152,12 +313,12 @@ export function LobbyPage() {
         <div>
           <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-foreground">
             <Swords className="size-6 text-indigo-500" aria-hidden="true" />
-            {isRu ? 'Онлайн-комнаты' : 'Online Rooms'}
+            {isRu ? 'Онлайн-комнаты и игры для компании' : 'Online Rooms & Party Games'}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {isRu
-              ? 'Создайте комнату для игры с другом, войдите по коду или найдите соперника.'
-              : 'Create a room to play with a friend, join by code, or find an opponent.'}
+              ? 'Дуэли 1 на 1 и компанейские игры до 16 человек — создайте комнату или зайдите по коду.'
+              : '1v1 duels and party games up to 16 players — create a room or join with a code.'}
           </p>
         </div>
       </div>
@@ -169,20 +330,51 @@ export function LobbyPage() {
       ) : null}
 
       {/* Create Room & Join by Code */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="flex flex-col justify-between gap-4 rounded-2xl border border-border/70 bg-card/90 p-5 shadow-xs">
-          <div className="space-y-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="flex flex-col justify-between gap-4 rounded-2xl border border-border/70 bg-card/90 p-5 shadow-xs lg:col-span-7">
+          <div className="space-y-3.5">
             <h2 className="text-base font-semibold text-foreground">
               {isRu ? 'Создать комнату' : 'Create a room'}
             </h2>
 
+            {/* Game selector grid */}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {LOBBY_GAMES.map((game) => {
+                const Icon = game.icon;
+                const active = game.slug === selectedGameSlug;
+                return (
+                  <button
+                    key={game.slug}
+                    type="button"
+                    onClick={() => handleSelectGame(game)}
+                    className={`flex flex-col items-start gap-1 rounded-xl border p-2.5 text-left transition-colors cursor-pointer ${
+                      active
+                        ? 'border-indigo-500 bg-indigo-600/15 text-foreground shadow-xs'
+                        : 'border-border/70 bg-background/60 text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                    }`}
+                  >
+                    <div className="flex w-full items-center justify-between gap-1">
+                      <Icon className="size-4 text-indigo-400 shrink-0" aria-hidden="true" />
+                      <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                        {game.playersLabel}
+                      </span>
+                    </div>
+                    <span className="truncate w-full text-xs font-semibold">
+                      {isRu ? game.nameRu : game.nameEn}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Mode pills */}
             <div className="flex flex-wrap gap-1.5">
-              {TTT_MODES.map((mode) => (
+              {(activeGame?.modes ?? []).map((mode) => (
                 <button
                   key={mode.id}
                   type="button"
                   onClick={() => setSelectedMode(mode.id)}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                     selectedMode === mode.id
                       ? 'bg-indigo-600 text-white shadow-xs'
                       : 'bg-muted/60 text-muted-foreground hover:text-foreground'
@@ -197,7 +389,7 @@ export function LobbyPage() {
               <button
                 type="button"
                 onClick={() => setIsPublic(true)}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                   isPublic
                     ? 'border-indigo-500/60 bg-indigo-500/10 text-foreground'
                     : 'border-border/70 bg-background text-muted-foreground'
@@ -209,7 +401,7 @@ export function LobbyPage() {
               <button
                 type="button"
                 onClick={() => setIsPublic(false)}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                   !isPublic
                     ? 'border-indigo-500/60 bg-indigo-500/10 text-foreground'
                     : 'border-border/70 bg-background text-muted-foreground'
@@ -222,73 +414,85 @@ export function LobbyPage() {
           </div>
 
           <div className="space-y-2.5 pt-2">
-            <div className="grid grid-cols-2 gap-2">
+            <div
+              className={`grid gap-2 ${activeGame?.quickMatchSupported ? 'grid-cols-2' : 'grid-cols-1'}`}
+            >
               <button
                 type="button"
                 disabled={creating}
                 onClick={() => void handleCreateRoom()}
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 text-xs font-semibold text-white whitespace-nowrap transition-colors hover:bg-indigo-500 disabled:opacity-60 sm:px-4 sm:text-sm"
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 text-xs font-semibold text-white whitespace-nowrap transition-colors hover:bg-indigo-500 disabled:opacity-60 sm:px-4 sm:text-sm cursor-pointer"
               >
                 <Plus className="size-4 shrink-0" aria-hidden="true" />
                 <span className="truncate">{isRu ? 'Создать комнату' : 'Create room'}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => void handleQuickMatch()}
-                className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold whitespace-nowrap transition-colors sm:px-4 sm:text-sm ${
-                  searching
-                    ? 'border-amber-500/60 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                    : 'border-border/70 bg-background text-foreground hover:bg-muted'
-                }`}
-              >
-                <Zap className="size-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">
-                  {searching
-                    ? isRu
-                      ? 'Поиск...'
-                      : 'Searching...'
-                    : isRu
-                      ? 'Быстрый матч'
-                      : 'Quick Match'}
-                </span>
-              </button>
+              {activeGame?.quickMatchSupported ? (
+                <button
+                  type="button"
+                  onClick={() => void handleQuickMatch()}
+                  className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold whitespace-nowrap transition-colors sm:px-4 sm:text-sm cursor-pointer ${
+                    searching
+                      ? 'border-amber-500/60 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      : 'border-border/70 bg-background text-foreground hover:bg-muted'
+                  }`}
+                >
+                  <Zap className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">
+                    {searching
+                      ? isRu
+                        ? 'Поиск...'
+                        : 'Searching...'
+                      : isRu
+                        ? 'Быстрый матч'
+                        : 'Quick Match'}
+                  </span>
+                </button>
+              ) : null}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-background/60 px-3 py-2 text-xs text-muted-foreground">
-              <span>
-                {isRu
-                  ? 'Быстрый матч автоматически подбирает случайного соперника онлайн без кода.'
-                  : 'Quick Match pairs you with a random online opponent automatically.'}
-              </span>
-              <span
-                data-testid="quick-match-queue-count"
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border/70 bg-card px-2.5 py-0.5 font-mono text-[11px] font-semibold text-foreground"
-              >
+            {activeGame?.quickMatchSupported ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-background/60 px-3 py-2 text-xs text-muted-foreground">
+                <span>
+                  {isRu
+                    ? 'Быстрый матч автоматически подбирает случайного соперника онлайн без кода.'
+                    : 'Quick Match pairs you with a random online opponent automatically.'}
+                </span>
                 <span
-                  className={`size-2 rounded-full ${
-                    inSelectedModeQueue > 0
-                      ? 'bg-emerald-500 animate-pulse'
-                      : 'bg-muted-foreground/40'
-                  }`}
-                  aria-hidden="true"
-                />
+                  data-testid="quick-match-queue-count"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border/70 bg-card px-2.5 py-0.5 font-mono text-[11px] font-semibold text-foreground"
+                >
+                  <span
+                    className={`size-2 rounded-full ${
+                      inSelectedModeQueue > 0
+                        ? 'bg-emerald-500 animate-pulse'
+                        : 'bg-muted-foreground/40'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {isRu
+                    ? `В поиске: ${inSelectedModeQueue}${totalInQueue > inSelectedModeQueue ? ` (всего ${totalInQueue})` : ''}`
+                    : `In queue: ${inSelectedModeQueue}${totalInQueue > inSelectedModeQueue ? ` (${totalInQueue} total)` : ''}`}
+                </span>
+              </div>
+            ) : (
+              <p className="rounded-xl border border-border/60 bg-background/60 px-3 py-2 text-xs text-muted-foreground">
                 {isRu
-                  ? `В поиске: ${inSelectedModeQueue}${totalInQueue > inSelectedModeQueue ? ` (всего ${totalInQueue})` : ''}`
-                  : `In queue: ${inSelectedModeQueue}${totalInQueue > inSelectedModeQueue ? ` (${totalInQueue} total)` : ''}`}
-              </span>
-            </div>
+                  ? 'Создайте комнату и поделитесь 6-значным кодом или ссылкой с друзьями — настройки ролей и старт игры доступны внутри комнаты.'
+                  : 'Create a room and share the 6-character code or link with friends — role setup and start controls are inside the room.'}
+              </p>
+            )}
           </div>
         </div>
 
-        <div className="flex flex-col justify-between gap-4 rounded-2xl border border-border/70 bg-card/90 p-5 shadow-xs">
+        <div className="flex flex-col justify-between gap-4 rounded-2xl border border-border/70 bg-card/90 p-5 shadow-xs lg:col-span-5">
           <div className="space-y-2">
             <h2 className="text-base font-semibold text-foreground">
               {isRu ? 'Войти по коду' : 'Join by code'}
             </h2>
             <p className="text-xs text-muted-foreground">
               {isRu
-                ? 'Введите 6-значный код комнаты от друга или перейдите по короткой ссылке.'
-                : 'Enter a 6-character room code shared by a friend.'}
+                ? 'Введите 6-значный код комнаты от друга или перейдите по короткой ссылке gh.nvclab.com/КОД.'
+                : 'Enter a 6-character room code shared by a friend or open a short invite link.'}
             </p>
           </div>
 
@@ -304,7 +508,7 @@ export function LobbyPage() {
             <button
               type="submit"
               disabled={joinCode.trim().length < 4}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-foreground px-4 py-2.5 text-sm font-semibold text-background transition-opacity hover:opacity-90 disabled:opacity-40"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-foreground px-4 text-sm font-semibold text-background transition-opacity hover:opacity-90 disabled:opacity-40 cursor-pointer"
             >
               {isRu ? 'Войти' : 'Join'}
               <ArrowRight className="size-4" aria-hidden="true" />
@@ -322,7 +526,7 @@ export function LobbyPage() {
           <button
             type="button"
             onClick={() => void roomsQuery.refetch()}
-            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
           >
             <RefreshCw className="size-3.5" aria-hidden="true" />
             {isRu ? 'Обновить' : 'Refresh'}
@@ -355,9 +559,11 @@ export function LobbyPage() {
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="text-sm font-semibold text-foreground">
-                      {isRu ? 'Крестики-нолики' : 'Tic-Tac-Toe'}
+                      {formatRoomGameName(room.game_slug)}
                     </div>
-                    <div className="text-xs text-muted-foreground">{modeLabel(room.mode_id)}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {formatRoomModeLabel(room.game_slug, room.mode_id)}
+                    </div>
                   </div>
                   <span className="rounded-lg bg-muted px-2 py-0.5 font-mono text-xs font-bold text-foreground">
                     {room.code}
@@ -374,7 +580,7 @@ export function LobbyPage() {
                     onClick={() =>
                       void navigate({ to: '/join/$code', params: { code: room.code } })
                     }
-                    className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1 font-semibold text-white transition-colors hover:bg-indigo-500"
+                    className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1 font-semibold text-white transition-colors hover:bg-indigo-500 cursor-pointer"
                   >
                     {room.player_count < room.max_players
                       ? isRu

@@ -1,0 +1,156 @@
+{
+  "slug": "mafia",
+  "version": "1.0.0",
+  "engineVersion": 1,
+  "category": "party",
+  "icon": "Crown",
+  "accent": "rose",
+  "displayMode": "standard",
+  "defaultEnabled": true,
+  "sortOrder": 60,
+  "supportedDevices": ["desktop", "mobile"],
+  "tags": ["party", "social-deduction", "mafia", "multiplayer", "pass-and-play", "roles"],
+  "anticheat": {
+    "strategy": "server_authoritative",
+    "minDurationMs": 5000,
+    "minScoreForXp": 1
+  },
+  "saves": {
+    "enabled": false,
+    "schemaVersion": 1
+  },
+  "multiplayer": {
+    "enabled": true,
+    "minPlayers": 4,
+    "maxPlayers": 16,
+    "supportsSpectators": true,
+    "supportsAi": false
+  },
+  "capabilities": {
+    "replay": false,
+    "saves": false,
+    "daily": false,
+    "challenge": false,
+    "multiplayer": true,
+    "offline": true,
+    "touchControls": true
+  },
+  "daily": {
+    "enabled": false,
+    "defaultModeId": "classic"
+  },
+  "modes": [
+    {
+      "id": "classic",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Classic Mafia",
+          "description": "Timeless town vs. Mafia showdown with Don, Detective, and Doctor."
+        },
+        "ru": {
+          "title": "Классическая Мафия",
+          "description": "Классическое противостояние города и мафии с Доном, Комиссаром и Доктором."
+        }
+      }
+    },
+    {
+      "id": "extended",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Extended Roles",
+          "description": "Full city chaos for 4–16 players featuring Maniac, Beauty, and Bodyguard."
+        },
+        "ru": {
+          "title": "Расширенные роли",
+          "description": "Большая игра на 4–16 человек с Маньяком, Красоткой и Телохранителем."
+        }
+      }
+    }
+  ],
+  "defaultSettings": {
+    "revealRolesOnDeath": true
+  },
+  "achievements": [
+    {
+      "id": "mafia_first_win",
+      "kind": "one_shot",
+      "xpReward": 75,
+      "icon": "Trophy",
+      "rule": {
+        "metric": "metadata.wins",
+        "op": ">=",
+        "target": 1
+      },
+      "locales": {
+        "en": {
+          "title": "City wakes up",
+          "description": "Win your first game of Mafia on any side."
+        },
+        "ru": {
+          "title": "Город просыпается",
+          "description": "Одержите первую победу в Мафии за любую сторону."
+        }
+      }
+    },
+    {
+      "id": "mafia_don_master",
+      "kind": "one_shot",
+      "xpReward": 200,
+      "icon": "Crown",
+      "rule": {
+        "metric": "metadata.mafia_wins",
+        "op": ">=",
+        "target": 3,
+        "unlock": {
+          "kind": "badge",
+          "item_id": "badge:mafia_don"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Shadow boss",
+          "description": "Lead the Mafia to victory 3 times without getting caught."
+        },
+        "ru": {
+          "title": "Тень города",
+          "description": "Приведите мафию к победе 3 раза, оставаясь вне подозрений."
+        }
+      }
+    },
+    {
+      "id": "mafia_sheriff_eye",
+      "kind": "one_shot",
+      "xpReward": 200,
+      "icon": "ShieldCheck",
+      "rule": {
+        "metric": "metadata.town_wins",
+        "op": ">=",
+        "target": 5,
+        "unlock": {
+          "kind": "title",
+          "item_id": "title:sheriff_star"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Sharp eye",
+          "description": "Unmask the syndicate and win 5 games for the Town."
+        },
+        "ru": {
+          "title": "Зоркий комиссар",
+          "description": "Раскройте синдикат и принесите городу 5 побед."
+        }
+      }
+    }
+  ]
+}

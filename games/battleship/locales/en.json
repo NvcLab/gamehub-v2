@@ -1,0 +1,81 @@
+{
+  "title": "Battleship",
+  "tagline": "Place your fleet, scan the radar, and sink every enemy ship",
+  "modes": {
+    "classic": "Classic 10×10",
+    "salvo": "Salvo 10×10"
+  },
+  "phases": {
+    "placement": "Deploy your fleet",
+    "battle": "Battle in progress",
+    "finished": "Battle finished"
+  },
+  "ships": {
+    "battleship": "Battleship (4)",
+    "cruiser": "Cruiser (3)",
+    "destroyer": "Destroyer (2)",
+    "patrol": "Patrol boat (1)"
+  },
+  "placement": {
+    "hint": "Select a ship below, tap a cell to place it, or use Auto-place. Ships cannot touch, even at corners.",
+    "clickRemoveHint": "Tap any placed ship on your board to pick it back up.",
+    "horizontal": "Horizontal",
+    "vertical": "Vertical",
+    "rotate": "Rotate (R)",
+    "autoPlace": "Auto-place",
+    "clear": "Clear",
+    "startBattle": "Start battle",
+    "ready": "Ready for battle",
+    "waitingOpponent": "Waiting for opponent to finish placing ships...",
+    "placedCount": "Placed {{placed}} / {{total}}"
+  },
+  "boards": {
+    "enemyRadar": "Enemy radar",
+    "yourFleet": "Your fleet",
+    "playerBoard": "{{name}}'s waters",
+    "shipsLeft": "{{count}} left"
+  },
+  "hud": {
+    "yourTurn": "Your turn — pick a target on the enemy radar",
+    "yourTurnSalvo": "Your salvo — {{shots}} shots left",
+    "botThinking": "Enemy captain is aiming...",
+    "opponentTurn": "Opponent's turn...",
+    "shots": "Shots",
+    "accuracy": "Accuracy",
+    "streak": "Streak",
+    "sunk": "Sunk {{count}}/10"
+  },
+  "feedback": {
+    "hit": "Direct hit!",
+    "sunk": "Enemy ship sunk!",
+    "miss": "Splash — miss",
+    "enemyHit": "Your ship was hit!",
+    "enemySunk": "One of your ships went down!",
+    "enemyMiss": "Enemy missed"
+  },
+  "status": {
+    "victory": "Victory! Enemy fleet destroyed",
+    "defeat": "Defeat — your fleet was sunk",
+    "winnerBanner": "{{name}} wins the battle!",
+    "playAgain": "Play again",
+    "rematch": "Rematch",
+    "rematchVoted": "Waiting for opponent...",
+    "saving": "Saving result..."
+  },
+  "rules": {
+    "button": "Rules",
+    "title": "How to play Battleship",
+    "close": "Close",
+    "fleet": "Each captain deploys 10 ships on a 10×10 sea: 1 four-deck, 2 three-deck, 3 two-deck, and 4 single-deck boats.",
+    "spacing": "Ships may not overlap or touch each other on sides or corners.",
+    "classic": "In Classic mode, every hit grants you an extra shot right away.",
+    "salvo": "In Salvo mode, you fire as many shots per turn as you have surviving ships.",
+    "autoMark": "When a ship is completely sunk, all water squares around it are marked empty automatically."
+  },
+  "room": {
+    "waiting": "Waiting for a second captain to join...",
+    "spectator": "Spectating battle — ship positions stay hidden until hit",
+    "readyBadge": "Ready",
+    "placingBadge": "Placing..."
+  }
+}

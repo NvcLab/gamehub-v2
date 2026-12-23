@@ -1,0 +1,69 @@
+{
+  "title": "Crocodile",
+  "tagline": "Draw fast, guess faster — party sketching for 2–12 friends",
+  "modes": {
+    "mixed": "Mixed",
+    "easy": "Easy",
+    "medium": "Medium",
+    "hard": "Hard"
+  },
+  "solo": {
+    "badge": "Offline Party & Free-Draw",
+    "promptHidden": "Tap to reveal secret word",
+    "promptVisible": "Draw this word",
+    "newWord": "New word",
+    "hideWord": "Hide",
+    "showWord": "Reveal",
+    "guessed": "Guessed! (+1)",
+    "timerStart": "Start 60s",
+    "timerReset": "Reset",
+    "rules": "Rules",
+    "wordLangRu": "RU",
+    "wordLangEn": "EN",
+    "scoreLabel": "Guessed",
+    "strokesLabel": "Strokes"
+  },
+  "tools": {
+    "brush": "Brush",
+    "eraser": "Eraser",
+    "undo": "Undo",
+    "clear": "Clear",
+    "size": "Size"
+  },
+  "rules": {
+    "title": "How to Play Crocodile",
+    "step1": "Pick one of three secret words on your turn and draw it on the canvas — no letters or numbers!",
+    "step2": "Everyone else types their guesses into the guess bar or room chat as fast as possible.",
+    "step3": "1st guesser earns 100 pts, 2nd gets 75 pts, others get 50 pts, and the artist gets +35 pts per guess.",
+    "step4": "Secret words are automatically hidden from chat when guessed correctly so the round stays fair.",
+    "close": "Got it!"
+  },
+  "room": {
+    "waitingTitle": "Waiting for players",
+    "waitingSubtitle": "Configure the word bank and rounds, then start when everyone is ready.",
+    "difficulty": "Difficulty",
+    "rounds": "Rounds",
+    "language": "Word language",
+    "startGame": "Start Game",
+    "needPlayers": "Need at least 2 players to start",
+    "roundBadge": "Round {{current}} / {{total}}",
+    "drawerBanner": "{{name}} is drawing",
+    "youDraw": "Your turn to draw!",
+    "pickWordTitle": "Choose a word to draw",
+    "waitingForPick": "{{name}} is picking a word...",
+    "yourWord": "Word: {{word}}",
+    "lettersCount": "{{count}} letters",
+    "skipTurn": "Skip / Next",
+    "guessPlaceholder": "Type your guess...",
+    "guessSubmit": "Guess",
+    "alreadyGuessed": "You guessed it!",
+    "spectatorHint": "Watching as a spectator",
+    "lastWord": "Previous word: {{word}}",
+    "finishedTitle": "Game Over!",
+    "winnerBanner": "{{name}} wins!",
+    "drawBanner": "It's a tie!",
+    "rematch": "Play Again",
+    "rematchVoted": "Waiting for others ({{count}} / {{total}})",
+    "points": "{{count}} pts"
+  }
+}

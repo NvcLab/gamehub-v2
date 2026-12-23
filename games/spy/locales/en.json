@@ -1,0 +1,112 @@
+{
+  "title": "Spy / Spyfall+",
+  "tagline": "Social deduction for 3–12 players: ask sharp questions, spot the spy, or bluff your way to the secret.",
+  "modes": {
+    "mixed": "Mixed Pack",
+    "locations": "Locations",
+    "items": "Objects & Artifacts",
+    "characters": "Characters & Heroes",
+    "professions": "Professions",
+    "worlds": "Movies & Worlds"
+  },
+  "setup": {
+    "heading": "Pass-and-Play Party Setup",
+    "subheading": "Play on one phone around the table or create an online room in the Lobby.",
+    "playersLabel": "Players ({{count}}/12)",
+    "playerPlaceholder": "Player {{index}}",
+    "addPlayer": "Add player",
+    "removePlayer": "Remove",
+    "categoryLabel": "Secret category",
+    "spyCountLabel": "Spies",
+    "timerLabel": "Discussion timer",
+    "minutesShort": "{{count}} min",
+    "startRound": "Deal Secret Roles",
+    "needMorePlayers": "Add at least 3 players to start.",
+    "rulesButton": "Rules & Tips"
+  },
+  "pass": {
+    "handTo": "Pass the phone to",
+    "progress": "Player {{current}} of {{total}}",
+    "tapToReveal": "Tap to reveal your role",
+    "keepHidden": "Make sure nobody else is looking at the screen.",
+    "hideAndNext": "Hide & Pass to Next",
+    "hideAndStart": "Hide & Start Discussion",
+    "spyTitle": "You are the SPY",
+    "spySubtitle": "Blend in, listen closely, and figure out the secret word before you get caught.",
+    "civilianTitle": "You know the secret",
+    "categoryBadge": "Category: {{category}}",
+    "hintLabel": "Hint",
+    "fellowSpies": "Fellow spies: {{names}}"
+  },
+  "discussion": {
+    "heading": "Discussion & Questions",
+    "startsFirst": "{{name}} asks the first question!",
+    "timerPaused": "Paused",
+    "pause": "Pause",
+    "resume": "Resume",
+    "callVote": "Call a Vote",
+    "spyGuess": "Spy Final Guess",
+    "tapToPeek": "Tap to show my secret",
+    "tapToHide": "Tap to hide (anti-peek)",
+    "hiddenPrompt": "Secret card hidden — tap to peek safely",
+    "candidatesTitle": "Possible secrets in {{category}} ({{count}})",
+    "candidatesHint": "Tap items to cross them off your personal checklist.",
+    "spectatorNotice": "You are spectating. The secret stays hidden until the round ends."
+  },
+  "voting": {
+    "heading": "Time to Vote!",
+    "calledBy": "Vote called by {{name}}",
+    "selectSuspect": "Who do you think is the Spy?",
+    "localHint": "Discuss and tap the player your group votes out.",
+    "votedCount": "{{voted}} of {{total}} voted",
+    "yourVote": "Your vote: {{name}}",
+    "cannotVoteSelf": "You cannot vote for yourself",
+    "confirmEliminate": "Reveal Result"
+  },
+  "guess": {
+    "title": "Spy Final Guess",
+    "subtitle": "Pick the exact secret. Right guess = instant Spy victory. Wrong guess = Civilians win!",
+    "searchPlaceholder": "Filter candidates...",
+    "selectSpy": "Which player is claiming to be the Spy?",
+    "submit": "Lock In Guess",
+    "cancel": "Cancel"
+  },
+  "results": {
+    "civiliansWin": "Civilians Win!",
+    "spiesWin": "Spies Win!",
+    "reasonSpyCaught": "The group caught the Spy!",
+    "reasonCivilianOut": "An innocent player was voted out!",
+    "reasonVoteTied": "The vote ended in a tie — the Spy slips away!",
+    "reasonSpyGuessed": "The Spy nailed the secret word!",
+    "reasonSpyWrongGuess": "The Spy guessed wrong and blew their cover!",
+    "secretWas": "The secret was",
+    "spiesWere": "Spy",
+    "spiesWerePlural": "Spies",
+    "accusedWas": "Voted out: {{name}}",
+    "guessedWas": "{{name}} guessed: {{guess}}",
+    "voteBreakdown": "Vote tally",
+    "votesCount": "{{count}} votes",
+    "playAgain": "New Round",
+    "rematchVotes": "Rematch ready: {{voted}}/{{total}}",
+    "backToSetup": "Change Players"
+  },
+  "room": {
+    "waitingTitle": "Waiting for Agents",
+    "waitingHint": "Need at least {{min}} players to start (up to {{max}}). Host can pick the pack and start.",
+    "hostSettings": "Host Room Settings",
+    "startMatch": "Start Round",
+    "onlyHostStarts": "Waiting for host ({{name}}) to start the round...",
+    "categoryAll": "Mixed (All 5 Categories)"
+  },
+  "rules": {
+    "title": "How to Play Spy",
+    "close": "Got it",
+    "step1Title": "1. Secret Roles",
+    "step1Body": "Everyone receives the same secret word from the chosen category — except the Spy, who only knows the category.",
+    "step2Title": "2. Sharp Questions",
+    "step2Body": "Take turns asking each other subtle questions. Be specific enough to prove you know the secret, but vague enough not to hand it to the Spy.",
+    "step3Title": "3. Catch or Bluff",
+    "step3Body": "Call a vote to unmask the Spy before time runs out. At any moment, the Spy can reveal themselves and try to guess the exact secret to steal the win!",
+    "tipsHeading": "Great Question Ideas"
+  }
+}

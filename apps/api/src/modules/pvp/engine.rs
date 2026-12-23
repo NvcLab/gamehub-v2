@@ -81,6 +81,7 @@ pub struct RoomSummary {
     pub is_ranked: bool,
     pub phase: RoomPhase,
     pub player_count: usize,
+    pub min_players: usize,
     pub max_players: usize,
     pub spectator_count: usize,
     pub host_name: String,
@@ -91,7 +92,30 @@ pub struct RoomSummary {
 pub trait RoomHandler: Send + Sync {
     fn game_slug(&self) -> &'static str;
     fn mode_id(&self) -> String;
+    fn min_players(&self) -> usize {
+        2
+    }
     fn max_players(&self) -> usize;
+
+    /// Whether the room starts automatically as soon as `seats.len() == max_players()`.
+    /// Party games with variable player counts return `false` so the host starts manually.
+    fn auto_start_when_full(&self) -> bool {
+        true
+    }
+
+    /// Whether `room.action` messages are accepted during `RoomPhase::Waiting` (e.g. host setup).
+    fn allow_waiting_actions(&self) -> bool {
+        false
+    }
+
+    /// Hook invoked when the room transitions from `Waiting` (or `Finished` rematch) to `Playing`.
+    fn on_match_start(&mut self, _player_count: usize, _player_names: &[String]) {}
+
+    /// Hook invoked when a seated player sends a chat message during `Playing`.
+    /// Returning `true` suppresses broadcasting the raw message (e.g. secret word guess in Crocodile).
+    fn on_chat_message(&mut self, _seat: u8, _text: &str) -> bool {
+        false
+    }
 
     /// Applies an action from `seat` (0-indexed). Returns `Err(reason)` on illegal move.
     fn apply_action(&mut self, seat: u8, action: &Value) -> Result<(), String>;
@@ -262,6 +286,7 @@ impl RoomInstance {
             is_ranked: self.is_ranked,
             phase: self.phase,
             player_count: self.seats.len(),
+            min_players: self.handler.min_players(),
             max_players: self.handler.max_players(),
             spectator_count: self.spectators.len(),
             host_name,
@@ -290,6 +315,7 @@ impl RoomInstance {
                 "is_public": self.is_public,
                 "is_ranked": self.is_ranked,
                 "phase": self.phase,
+                "min_players": self.handler.min_players(),
                 "max_players": self.handler.max_players(),
                 "your_seat": viewer_seat,
                 "winner_seat": self.effective_winner_seat(),
@@ -835,8 +861,22 @@ pub fn validate_chat_message(
 }
 
 fn build_room_handler(game_slug: &str, mode_id: &str) -> Result<Box<dyn RoomHandler>, AppError> {
+    use crate::modules::pvp::games;
     match game_slug {
         "tic-tac-toe" => Ok(Box::new(TicTacToeRoomHandler::new(mode_id))),
+        "battleship" => Ok(Box::new(games::battleship::BattleshipRoomHandler::new(
+            mode_id,
+        ))),
+        "snake-duel" => Ok(Box::new(games::snake_duel::SnakeDuelRoomHandler::new(
+            mode_id,
+        ))),
+        "spy" => Ok(Box::new(games::spy::SpyRoomHandler::new(mode_id))),
+        "bunker" => Ok(Box::new(games::bunker::BunkerRoomHandler::new(mode_id))),
+        "mafia" => Ok(Box::new(games::mafia::MafiaRoomHandler::new(mode_id))),
+        "crocodile" => Ok(Box::new(games::crocodile::CrocodileRoomHandler::new(
+            mode_id,
+        ))),
+        "durak" => Ok(Box::new(games::durak::DurakRoomHandler::new(mode_id))),
         other => Err(AppError::validation_failed(format!(
             "Realtime rooms are not enabled for game `{other}`"
         ))),

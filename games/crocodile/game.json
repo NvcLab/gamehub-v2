@@ -1,0 +1,196 @@
+{
+  "slug": "crocodile",
+  "version": "1.0.0",
+  "engineVersion": 1,
+  "category": "party",
+  "icon": "Sparkles",
+  "accent": "orange",
+  "displayMode": "immersive",
+  "defaultEnabled": true,
+  "sortOrder": 65,
+  "supportedDevices": ["desktop", "mobile"],
+  "tags": ["party", "drawing", "pvp", "words", "friends", "canvas", "crocodile", "pictionary"],
+  "anticheat": {
+    "strategy": "server_authoritative",
+    "minDurationMs": 2000,
+    "minScoreForXp": 10
+  },
+  "saves": {
+    "enabled": false,
+    "schemaVersion": 1
+  },
+  "multiplayer": {
+    "enabled": true,
+    "minPlayers": 2,
+    "maxPlayers": 12,
+    "supportsSpectators": true,
+    "supportsAi": false
+  },
+  "capabilities": {
+    "replay": false,
+    "saves": false,
+    "daily": false,
+    "challenge": false,
+    "multiplayer": true,
+    "offline": true,
+    "touchControls": true
+  },
+  "daily": {
+    "enabled": false,
+    "defaultModeId": "mixed"
+  },
+  "modes": [
+    {
+      "id": "mixed",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Mixed",
+          "description": "A lively mix of easy, medium, and wild words for every crowd."
+        },
+        "ru": {
+          "title": "Микс",
+          "description": "Сборная солянка из простых, средних и хитроумных слов для любой компании."
+        }
+      }
+    },
+    {
+      "id": "easy",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Easy",
+          "description": "Quick, recognizable everyday objects and animals."
+        },
+        "ru": {
+          "title": "Лёгкий",
+          "description": "Понятные предметы, животные и быстрые догадки с первых штрихов."
+        }
+      }
+    },
+    {
+      "id": "medium",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Medium",
+          "description": "Characters, scenes, and playful challenges with a twist."
+        },
+        "ru": {
+          "title": "Средний",
+          "description": "Персонажи, сцены и весёлые сюжеты, где нужно немного фантазии."
+        }
+      }
+    },
+    {
+      "id": "hard",
+      "sortOrder": "desc",
+      "scoreUnit": "points",
+      "dailyEligible": false,
+      "splitDeviceLeaderboard": false,
+      "rating": { "strategy": "none" },
+      "locales": {
+        "en": {
+          "title": "Hard",
+          "description": "Abstract concepts and wild inventions for fearless artists."
+        },
+        "ru": {
+          "title": "Сложный",
+          "description": "Абстрактные идеи и безумные образы для самых смелых художников."
+        }
+      }
+    }
+  ],
+  "defaultSettings": {
+    "showWordTimer": true,
+    "defaultLanguage": "ru"
+  },
+  "achievements": [
+    {
+      "id": "crocodile_first_sketch",
+      "kind": "one_shot",
+      "xpReward": 75,
+      "icon": "Paintbrush",
+      "rule": {
+        "metric": "metadata.words_drawn",
+        "op": ">=",
+        "target": 1,
+        "unlock": {
+          "kind": "badge",
+          "item_id": "badge:artist_brush"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "First Masterpiece",
+          "description": "Draw your first word and have friends guess it."
+        },
+        "ru": {
+          "title": "Первый шедевр",
+          "description": "Нарисуйте слово так, чтобы друзья его угадали."
+        }
+      }
+    },
+    {
+      "id": "crocodile_mind_reader",
+      "kind": "one_shot",
+      "xpReward": 200,
+      "icon": "Sparkles",
+      "rule": {
+        "metric": "metadata.first_guesses",
+        "op": ">=",
+        "target": 5,
+        "unlock": {
+          "kind": "title",
+          "item_id": "title:mind_reader"
+        }
+      },
+      "locales": {
+        "en": {
+          "title": "Mind Reader",
+          "description": "Be the first to guess the secret word 5 times."
+        },
+        "ru": {
+          "title": "Читающий мысли",
+          "description": "Первым угадайте загаданное слово 5 раз."
+        }
+      }
+    },
+    {
+      "id": "crocodile_party_star",
+      "kind": "tiered",
+      "icon": "Trophy",
+      "tiers": [
+        { "tier": 1, "target": 3, "xpReward": 75 },
+        { "tier": 2, "target": 10, "xpReward": 150 },
+        { "tier": 3, "target": 25, "xpReward": 300 }
+      ],
+      "rule": {
+        "metric": "metadata.rounds_played",
+        "op": ">="
+      },
+      "locales": {
+        "en": {
+          "title": "Life of the Party",
+          "description": "Play 3, 10, or 25 rounds of Crocodile with friends."
+        },
+        "ru": {
+          "title": "Душа компании",
+          "description": "Сыграйте 3, 10 или 25 раундов в «Крокодила» с друзьями."
+        }
+      }
+    }
+  ]
+}

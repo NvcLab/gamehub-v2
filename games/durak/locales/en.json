@@ -1,0 +1,58 @@
+{
+  "title": "Durak",
+  "tagline": "Classic 36-card Russian card game — Podkidnoy & Perevodnoy",
+  "modes": {
+    "podkidnoy": "Podkidnoy",
+    "perevodnoy": "Perevodnoy"
+  },
+  "setup": {
+    "botsLabel": "Opponents",
+    "botCount": "{{count}} bot(s)",
+    "newDeal": "New deal",
+    "rules": "Rules"
+  },
+  "table": {
+    "deck": "Deck",
+    "trump": "Trump",
+    "discard": "Bito",
+    "bout": "Bout #{{count}}",
+    "emptyTable": "Play any card to open the attack",
+    "waitingAttack": "Waiting for {{name}} to attack...",
+    "selectAttackTarget": "Tap an uncovered card to defend it",
+    "you": "You",
+    "botName": "Bot {{index}}",
+    "cardsCount": "{{count}} cards",
+    "outBadge": "Out #{{rank}}",
+    "attackerBadge": "Attack",
+    "defenderBadge": "Defend"
+  },
+  "actions": {
+    "take": "Take",
+    "bito": "Bito",
+    "transfer": "Transfer",
+    "startMatch": "Deal cards",
+    "rematch": "Play again"
+  },
+  "status": {
+    "yourAttack": "Your attack — play a card",
+    "yourThrowIn": "Throw in a matching rank or click Bito",
+    "yourDefense": "Defend against {{name}} or take the table",
+    "opponentTurn": "{{name}} is thinking...",
+    "youWon": "You won! {{loser}} is the Durak.",
+    "youLost": "You are the Durak!",
+    "matchFinished": "Match finished — {{loser}} is the Durak",
+    "draw": "Draw! Everyone ran out of cards.",
+    "waitingRoom": "Waiting for players ({{count}}/{{max}}). Host can choose rules and deal."
+  },
+  "rules": {
+    "title": "How to Play Durak",
+    "hierarchyTitle": "Card Hierarchy (low to high)",
+    "hierarchyList": "6 < 7 < 8 < 9 < 10 < J < Q < K < A",
+    "point1": "36-card deck. Each player is dealt 6 cards; the bottom card sets the trump suit.",
+    "point2": "Beat an attacking card with a higher card of the same suit, or any trump card.",
+    "point3": "In Podkidnoy, attackers may throw in extra cards matching any rank already on the table (up to 6 pairs).",
+    "point4": "In Perevodnoy, before defending any card, the defender may transfer the attack to the next player with a card of the same rank.",
+    "point5": "After the deck runs out, clear your hand first — the last player left with cards is the Durak!",
+    "close": "Got it"
+  }
+}

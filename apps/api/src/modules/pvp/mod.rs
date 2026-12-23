@@ -1,4 +1,5 @@
 pub mod engine;
+pub mod games;
 pub mod handlers;
 pub mod rating;
 pub mod ws;
