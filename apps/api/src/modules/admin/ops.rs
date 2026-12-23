@@ -12,6 +12,9 @@ use uuid::Uuid;
 use crate::core::auth::{AdminUser, ModeratorUser};
 use crate::core::error::AppError;
 use crate::core::state::AppState;
+use crate::modules::admin::settings::{
+    CACHE_KEY_LEVEL_STATS, CACHE_KEY_PLATFORM_CONFIG, valkey_cache_del,
+};
 use crate::modules::admin::write_audit_log;
 use crate::modules::daily::seed::derive_daily_seed;
 use crate::modules::leaderboards::warmup_leaderboards;
@@ -336,6 +339,9 @@ pub async fn update_level_progression(
         }),
     )
     .await?;
+
+    valkey_cache_del(&state, CACHE_KEY_PLATFORM_CONFIG).await;
+    valkey_cache_del(&state, CACHE_KEY_LEVEL_STATS).await;
 
     Ok(Json(validated))
 }

@@ -129,6 +129,153 @@ function lerpColor(
   return `rgb(${r}, ${g}, ${b})`;
 }
 
+interface CachedSnakeBg {
+  readonly key: string;
+  readonly canvas: HTMLCanvasElement;
+}
+
+let cachedSnakeBg: CachedSnakeBg | null = null;
+
+function drawSnakeStaticLayer(
+  ctx: CanvasRenderingContext2D,
+  cssWidth: number,
+  cssHeight: number,
+  boardPx: number,
+  offsetX: number,
+  offsetY: number,
+  cellW: number,
+  cellH: number,
+  gridWidth: number,
+  gridHeight: number,
+  mode: string,
+  showGrid: boolean,
+  palette: BoardPalette,
+): void {
+  ctx.fillStyle = palette.background;
+  ctx.fillRect(0, 0, cssWidth, cssHeight);
+
+  if (showGrid) {
+    ctx.fillStyle = palette.cellAlt;
+    for (let y = 0; y < gridHeight; y += 1) {
+      for (let x = 0; x < gridWidth; x += 1) {
+        if ((x + y) % 2 === 1) {
+          ctx.fillRect(offsetX + x * cellW, offsetY + y * cellH, cellW, cellH);
+        }
+      }
+    }
+
+    ctx.strokeStyle = palette.grid;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 1; x < gridWidth; x += 1) {
+      const gx = offsetX + Math.round(x * cellW) + 0.5;
+      ctx.moveTo(gx, offsetY);
+      ctx.lineTo(gx, offsetY + boardPx);
+    }
+    for (let y = 1; y < gridHeight; y += 1) {
+      const gy = offsetY + Math.round(y * cellH) + 0.5;
+      ctx.moveTo(offsetX, gy);
+      ctx.lineTo(offsetX + boardPx, gy);
+    }
+    ctx.stroke();
+  }
+
+  ctx.save();
+  if (mode === 'wrap') {
+    ctx.strokeStyle = palette.wrapBorder;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 5]);
+    ctx.strokeRect(offsetX + 0.75, offsetY + 0.75, boardPx - 1.5, boardPx - 1.5);
+  } else {
+    ctx.strokeStyle = palette.border;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(offsetX + 0.5, offsetY + 0.5, boardPx - 1, boardPx - 1);
+  }
+  ctx.restore();
+
+  const tickLen = Math.max(8, Math.min(14, Math.round(cellW * 0.6)));
+  const tickInset = 1.5;
+  const x0 = offsetX + tickInset;
+  const y0 = offsetY + tickInset;
+  const x1 = offsetX + boardPx - tickInset;
+  const y1 = offsetY + boardPx - tickInset;
+  ctx.save();
+  ctx.strokeStyle = palette.cornerTick;
+  ctx.lineWidth = 1.5;
+  ctx.lineCap = 'square';
+  ctx.beginPath();
+  ctx.moveTo(x0, y0 + tickLen);
+  ctx.lineTo(x0, y0);
+  ctx.lineTo(x0 + tickLen, y0);
+  ctx.moveTo(x1 - tickLen, y0);
+  ctx.lineTo(x1, y0);
+  ctx.lineTo(x1, y0 + tickLen);
+  ctx.moveTo(x0, y1 - tickLen);
+  ctx.lineTo(x0, y1);
+  ctx.lineTo(x0 + tickLen, y1);
+  ctx.moveTo(x1 - tickLen, y1);
+  ctx.lineTo(x1, y1);
+  ctx.lineTo(x1, y1 - tickLen);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function getOrCreateSnakeBg(
+  key: string,
+  pixelW: number,
+  pixelH: number,
+  scaleX: number,
+  scaleY: number,
+  cssWidth: number,
+  cssHeight: number,
+  boardPx: number,
+  offsetX: number,
+  offsetY: number,
+  cellW: number,
+  cellH: number,
+  gridWidth: number,
+  gridHeight: number,
+  mode: string,
+  showGrid: boolean,
+  palette: BoardPalette,
+): HTMLCanvasElement | null {
+  if (typeof document === 'undefined' || pixelW <= 0 || pixelH <= 0) {
+    return null;
+  }
+  if (cachedSnakeBg && cachedSnakeBg.key === key) {
+    return cachedSnakeBg.canvas;
+  }
+  try {
+    const offscreen = document.createElement('canvas');
+    offscreen.width = pixelW;
+    offscreen.height = pixelH;
+    const offCtx = offscreen.getContext('2d');
+    if (!offCtx) {
+      return null;
+    }
+    offCtx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+    drawSnakeStaticLayer(
+      offCtx,
+      cssWidth,
+      cssHeight,
+      boardPx,
+      offsetX,
+      offsetY,
+      cellW,
+      cellH,
+      gridWidth,
+      gridHeight,
+      mode,
+      showGrid,
+      palette,
+    );
+    cachedSnakeBg = { key, canvas: offscreen };
+    return offscreen;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Renders the current Snake arena snapshot onto a HiDPI 2D canvas context.
  */
@@ -165,80 +312,48 @@ export function renderSnakeBoard(
   const scaleX = cssWidth > 0 && canvas.width > 0 ? canvas.width / cssWidth : 1;
   const scaleY = cssHeight > 0 && canvas.height > 0 ? canvas.height / cssHeight : 1;
   ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
-  ctx.fillStyle = palette.background;
-  ctx.fillRect(0, 0, cssWidth, cssHeight);
 
-  // Subtle low-contrast grid cells + hairline grid lines
-  if (showGrid) {
-    ctx.fillStyle = palette.cellAlt;
-    for (let y = 0; y < snapshot.height; y += 1) {
-      for (let x = 0; x < snapshot.width; x += 1) {
-        if ((x + y) % 2 === 1) {
-          ctx.fillRect(offsetX + x * cellW, offsetY + y * cellH, cellW, cellH);
-        }
-      }
-    }
-
-    ctx.strokeStyle = palette.grid;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = 1; x < snapshot.width; x += 1) {
-      const gx = offsetX + Math.round(x * cellW) + 0.5;
-      ctx.moveTo(gx, offsetY);
-      ctx.lineTo(gx, offsetY + boardPx);
-    }
-    for (let y = 1; y < snapshot.height; y += 1) {
-      const gy = offsetY + Math.round(y * cellH) + 0.5;
-      ctx.moveTo(offsetX, gy);
-      ctx.lineTo(offsetX + boardPx, gy);
-    }
-    ctx.stroke();
-  }
-
-  // Crisp 1px hairline arena frame (dashed portal accent for wrap mode, zero bloom)
-  ctx.save();
-  if (snapshot.mode === 'wrap') {
-    ctx.strokeStyle = palette.wrapBorder;
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([6, 5]);
-    ctx.strokeRect(offsetX + 0.75, offsetY + 0.75, boardPx - 1.5, boardPx - 1.5);
+  const pixelW = canvas.width > 0 ? canvas.width : Math.round(cssWidth * scaleX);
+  const pixelH = canvas.height > 0 ? canvas.height : Math.round(cssHeight * scaleY);
+  const bgKey = `${pixelW}x${pixelH}:${cssWidth}x${cssHeight}:${snapshot.width}x${snapshot.height}:${snapshot.mode}:${options.theme}:${options.colorblindPalette}:${showGrid ? 1 : 0}`;
+  const bgCanvas = getOrCreateSnakeBg(
+    bgKey,
+    pixelW,
+    pixelH,
+    scaleX,
+    scaleY,
+    cssWidth,
+    cssHeight,
+    boardPx,
+    offsetX,
+    offsetY,
+    cellW,
+    cellH,
+    snapshot.width,
+    snapshot.height,
+    snapshot.mode,
+    showGrid,
+    palette,
+  );
+  if (bgCanvas) {
+    ctx.drawImage(bgCanvas, 0, 0, cssWidth, cssHeight);
   } else {
-    ctx.strokeStyle = palette.border;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(offsetX + 0.5, offsetY + 0.5, boardPx - 1, boardPx - 1);
+    drawSnakeStaticLayer(
+      ctx,
+      cssWidth,
+      cssHeight,
+      boardPx,
+      offsetX,
+      offsetY,
+      cellW,
+      cellH,
+      snapshot.width,
+      snapshot.height,
+      snapshot.mode,
+      showGrid,
+      palette,
+    );
   }
-  ctx.restore();
-
-  // Subtle emerald corner ticks
-  const tickLen = Math.max(8, Math.min(14, Math.round(cellW * 0.6)));
-  const tickInset = 1.5;
-  const x0 = offsetX + tickInset;
-  const y0 = offsetY + tickInset;
-  const x1 = offsetX + boardPx - tickInset;
-  const y1 = offsetY + boardPx - tickInset;
-  ctx.save();
-  ctx.strokeStyle = palette.cornerTick;
-  ctx.lineWidth = 1.5;
-  ctx.lineCap = 'square';
-  ctx.beginPath();
-  // Top-left
-  ctx.moveTo(x0, y0 + tickLen);
-  ctx.lineTo(x0, y0);
-  ctx.lineTo(x0 + tickLen, y0);
-  // Top-right
-  ctx.moveTo(x1 - tickLen, y0);
-  ctx.lineTo(x1, y0);
-  ctx.lineTo(x1, y0 + tickLen);
-  // Bottom-left
-  ctx.moveTo(x0, y1 - tickLen);
-  ctx.lineTo(x0, y1);
-  ctx.lineTo(x0 + tickLen, y1);
-  // Bottom-right
-  ctx.moveTo(x1 - tickLen, y1);
-  ctx.lineTo(x1, y1);
-  ctx.lineTo(x1, y1 - tickLen);
-  ctx.stroke();
-  ctx.restore();
 
   // Crisp ruby-red apple with specular highlight, tiny leaf, and stem (no neon bloom)
   if (snapshot.food) {

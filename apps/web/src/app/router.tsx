@@ -5,19 +5,146 @@ import {
   Link,
   type RouterHistory,
 } from '@tanstack/react-router';
+import { lazy, Suspense } from 'react';
 import { AppShell } from '@/components/app-shell';
-import { AdminPage } from '@/features/admin/admin-page';
-import { AuthCallbackPage } from '@/features/auth/auth-callback-page';
-import { DailyPage } from '@/features/daily/daily-page';
-import { FriendsPage } from '@/features/friends/friends-page';
 import { HomePage } from '@/features/home/home-page';
-import { LeaderboardsRoutePage } from '@/features/leaderboards/leaderboards-page';
-import { LobbyPage } from '@/features/lobby/lobby-page';
-import { RoomPage } from '@/features/lobby/room-page';
-import { GamePlayerRoutePage } from '@/features/player/game-player-page';
-import { ProfilePage, PublicProfileRoutePage } from '@/features/profile/profile-page';
-import { SettingsPage } from '@/features/settings/settings-page';
 import { useI18n } from '@/stores/locale-store';
+
+function RouteLoadingFallback() {
+  return (
+    <div
+      className="flex min-h-[240px] w-full items-center justify-center py-12"
+      aria-busy="true"
+      aria-live="polite"
+    >
+      <div className="size-7 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+    </div>
+  );
+}
+
+const LazyAdminPage = lazy(() =>
+  import('@/features/admin/admin-page').then((m) => ({ default: m.AdminPage })),
+);
+const LazyAuthCallbackPage = lazy(() =>
+  import('@/features/auth/auth-callback-page').then((m) => ({ default: m.AuthCallbackPage })),
+);
+const LazyDailyPage = lazy(() =>
+  import('@/features/daily/daily-page').then((m) => ({ default: m.DailyPage })),
+);
+const LazyFriendsPage = lazy(() =>
+  import('@/features/friends/friends-page').then((m) => ({ default: m.FriendsPage })),
+);
+const LazyLeaderboardsRoutePage = lazy(() =>
+  import('@/features/leaderboards/leaderboards-page').then((m) => ({
+    default: m.LeaderboardsRoutePage,
+  })),
+);
+const LazyLobbyPage = lazy(() =>
+  import('@/features/lobby/lobby-page').then((m) => ({ default: m.LobbyPage })),
+);
+const LazyRoomPage = lazy(() =>
+  import('@/features/lobby/room-page').then((m) => ({ default: m.RoomPage })),
+);
+const LazyGamePlayerRoutePage = lazy(() =>
+  import('@/features/player/game-player-page').then((m) => ({ default: m.GamePlayerRoutePage })),
+);
+const LazyProfilePage = lazy(() =>
+  import('@/features/profile/profile-page').then((m) => ({ default: m.ProfilePage })),
+);
+const LazyPublicProfileRoutePage = lazy(() =>
+  import('@/features/profile/profile-page').then((m) => ({ default: m.PublicProfileRoutePage })),
+);
+const LazySettingsPage = lazy(() =>
+  import('@/features/settings/settings-page').then((m) => ({ default: m.SettingsPage })),
+);
+
+function AdminPage() {
+  return (
+    <Suspense fallback={<RouteLoadingFallback />}>
+      <LazyAdminPage />
+    </Suspense>
+  );
+}
+
+function AuthCallbackPage() {
+  return (
+    <Suspense fallback={<RouteLoadingFallback />}>
+      <LazyAuthCallbackPage />
+    </Suspense>
+  );
+}
+
+function DailyPage() {
+  return (
+    <Suspense fallback={<RouteLoadingFallback />}>
+      <LazyDailyPage />
+    </Suspense>
+  );
+}
+
+function FriendsPage() {
+  return (
+    <Suspense fallback={<RouteLoadingFallback />}>
+      <LazyFriendsPage />
+    </Suspense>
+  );
+}
+
+function LeaderboardsRoutePage() {
+  return (
+    <Suspense fallback={<RouteLoadingFallback />}>
+      <LazyLeaderboardsRoutePage />
+    </Suspense>
+  );
+}
+
+function LobbyPage() {
+  return (
+    <Suspense fallback={<RouteLoadingFallback />}>
+      <LazyLobbyPage />
+    </Suspense>
+  );
+}
+
+function RoomPage() {
+  return (
+    <Suspense fallback={<RouteLoadingFallback />}>
+      <LazyRoomPage />
+    </Suspense>
+  );
+}
+
+function GamePlayerRoutePage() {
+  return (
+    <Suspense fallback={<RouteLoadingFallback />}>
+      <LazyGamePlayerRoutePage />
+    </Suspense>
+  );
+}
+
+function ProfilePage() {
+  return (
+    <Suspense fallback={<RouteLoadingFallback />}>
+      <LazyProfilePage />
+    </Suspense>
+  );
+}
+
+function PublicProfileRoutePage() {
+  return (
+    <Suspense fallback={<RouteLoadingFallback />}>
+      <LazyPublicProfileRoutePage />
+    </Suspense>
+  );
+}
+
+function SettingsPage() {
+  return (
+    <Suspense fallback={<RouteLoadingFallback />}>
+      <LazySettingsPage />
+    </Suspense>
+  );
+}
 
 export interface GamePlayerSearchParams {
   readonly mode?: string;

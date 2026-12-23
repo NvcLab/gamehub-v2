@@ -1244,3 +1244,80 @@ export function simulateTetrisReplay(
 
   return engine.snapshot();
 }
+
+/**
+ * Incremental Tetris replay player that advances in O(1) per forward tick instead of
+ * re-simulating from tick 0 on every playback frame. Resets only on backward seek.
+ */
+export class TetrisReplayStepper {
+  private readonly mode: TetrisMode;
+  private readonly seed: string;
+  private readonly events: readonly Pick<RecordedReplayEvent, 'tick' | 'action'>[];
+  private engine: FallbackTetrisEngine;
+  private eventIdx = 0;
+  private hasFinishMarker = false;
+  private finishTick: number = MAX_REPLAY_TICKS;
+  private cachedTick = -1;
+  private cachedSnapshot: TetrisSnapshot;
+
+  constructor(
+    mode: TetrisMode,
+    seed: string,
+    events: readonly Pick<RecordedReplayEvent, 'tick' | 'action'>[],
+  ) {
+    this.mode = mode;
+    this.seed = seed;
+    this.events = events;
+    this.engine = new FallbackTetrisEngine(mode, seed);
+    this.cachedSnapshot = this.engine.snapshot();
+  }
+
+  private reset(): void {
+    this.engine = new FallbackTetrisEngine(this.mode, this.seed);
+    this.eventIdx = 0;
+    this.hasFinishMarker = false;
+    this.finishTick = MAX_REPLAY_TICKS;
+    this.cachedTick = -1;
+    this.cachedSnapshot = this.engine.snapshot();
+  }
+
+  snapshotAt(targetTick: number): TetrisSnapshot {
+    const safeTick = Math.max(0, Math.min(targetTick, MAX_REPLAY_TICKS));
+    if (safeTick === this.cachedTick) {
+      return this.cachedSnapshot;
+    }
+    if (safeTick < this.cachedTick) {
+      this.reset();
+    }
+
+    while (this.eventIdx < this.events.length) {
+      const event = this.events[this.eventIdx];
+      if (!event) break;
+      const boundedEventTick = Math.min(event.tick, MAX_REPLAY_TICKS);
+      if (boundedEventTick > safeTick) {
+        break;
+      }
+      while (this.engine.tick() < boundedEventTick && !this.engine.isGameOver()) {
+        this.engine.stepTick();
+      }
+      this.eventIdx += 1;
+      if (event.action === ACTION_FINISH) {
+        this.hasFinishMarker = true;
+        this.finishTick = boundedEventTick;
+        break;
+      }
+      if (!this.engine.isGameOver()) {
+        this.engine.applyAction(event.action);
+      }
+    }
+
+    const cap = this.hasFinishMarker ? Math.min(safeTick, this.finishTick) : safeTick;
+    while (this.engine.tick() < cap && !this.engine.isGameOver()) {
+      this.engine.stepTick();
+    }
+
+    this.cachedTick = safeTick;
+    this.cachedSnapshot = this.engine.snapshot();
+    return this.cachedSnapshot;
+  }
+}
