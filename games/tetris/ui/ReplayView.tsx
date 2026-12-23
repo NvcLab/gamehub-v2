@@ -175,7 +175,7 @@ export function ReplayView({ sdk, blob, seed, modeId }: ReplayViewProps) {
         </div>
       </div>
 
-      <div className="relative aspect-[1/2] w-full max-w-[260px] overflow-hidden rounded-xl border border-violet-500/30 bg-surface shadow-lg">
+      <div className="relative aspect-[1/2] h-[min(50dvh,440px)] w-auto max-w-[260px] shrink-0 overflow-hidden rounded-xl border border-violet-500/30 bg-surface shadow-lg">
         <HiDpiCanvas
           canvasRef={canvasRef}
           onResize={handleResize}
