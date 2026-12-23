@@ -476,6 +476,26 @@ async fn handle_client_message(
                 send_error(socket, "Not inside a room").await?;
                 return Ok(());
             };
+            if let Some(user_id) = identity.user_id {
+                let muted_until: Option<chrono::DateTime<Utc>> =
+                    sqlx::query_scalar("SELECT chat_muted_until FROM users WHERE id = $1")
+                        .bind(user_id)
+                        .fetch_optional(&state.pg)
+                        .await
+                        .ok()
+                        .flatten();
+                if let Some(until) = muted_until
+                    && until > Utc::now()
+                {
+                    send_error(socket, "You are muted in chat").await?;
+                    return Ok(());
+                }
+            }
+            let banned_words = crate::modules::admin::settings::load_chat_banned_words(state).await;
+            if crate::modules::admin::settings::contains_banned_word(&text, &banned_words) {
+                send_error(socket, "Message contains restricted words").await?;
+                return Ok(());
+            }
             let err_msg = {
                 let mut guard = room_arc.lock().await;
                 match validate_chat_message(&mut guard, identity.session_id, &text) {

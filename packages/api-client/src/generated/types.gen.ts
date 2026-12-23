@@ -431,7 +431,7 @@ export type NotificationItemDto = {
 /**
  * Notification category stored as the `PostgreSQL` `notification_kind` enum.
  */
-export type NotificationKind = 'invite' | 'friend_request' | 'achievement' | 'challenge' | 'announcement';
+export type NotificationKind = 'invite' | 'friend_request' | 'achievement' | 'challenge' | 'announcement' | 'system';
 
 /**
  * Response payload for `GET /api/v1/notifications`.

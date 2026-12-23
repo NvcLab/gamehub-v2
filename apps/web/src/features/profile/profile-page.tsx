@@ -10,6 +10,7 @@ import {
   Copy,
   ExternalLink,
   Flame,
+  Gift,
   KeyRound,
   LogIn,
   LogOut,
@@ -28,8 +29,10 @@ import { useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
+import { redeemPromoCode } from '@/features/admin/admin-api';
 import { AchievementsBrowser } from '@/features/profile/achievements-browser';
 import {
   type AchievementItemDto,
@@ -255,6 +258,11 @@ export function ProfilePage() {
   const getAccountManagementUrl = useAuthStore((state) => state.getAccountManagementUrl);
 
   const [copiedId, setCopiedId] = useState(false);
+  const [promoCodeInput, setPromoCodeInput] = useState('');
+  const [promoFeedback, setPromoFeedback] = useState<{
+    readonly kind: 'success' | 'error';
+    readonly message: string;
+  } | null>(null);
 
   const isAuthenticated = (mode === 'oidc' || mode === 'telegram_miniapp') && user !== null;
   const inMiniApp = isTelegramMiniApp() || mode === 'telegram_miniapp';
@@ -292,6 +300,32 @@ export function ProfilePage() {
     mutationFn: (patch: Record<string, unknown>) => patchMeProfilePreferences(patch),
     onSuccess: (updatedProfile) => {
       useAuthStore.setState({ serverProfile: updatedProfile });
+    },
+  });
+
+  const redeemPromoMutation = useMutation({
+    mutationFn: (code: string) => redeemPromoCode(code),
+    onSuccess: async (res) => {
+      setPromoCodeInput('');
+      let message: string;
+      if (res.reward_kind === 'xp') {
+        message = t('profile.promo.successXp', { code: res.code, value: res.reward_value });
+      } else if (res.reward_kind === 'streak_freeze') {
+        message = t('profile.promo.successFreeze', { code: res.code, value: res.reward_value });
+      } else {
+        message = t('profile.promo.successUnlock', {
+          code: res.code,
+          value: formatUnlockLabel(res.reward_value),
+        });
+      }
+      setPromoFeedback({ kind: 'success', message });
+      await useAuthStore.getState().syncServerProfile();
+    },
+    onError: (err) => {
+      setPromoFeedback({
+        kind: 'error',
+        message: err instanceof Error ? err.message : 'Failed to redeem promo code',
+      });
     },
   });
 
@@ -877,6 +911,56 @@ export function ProfilePage() {
               </div>
             </div>
           )}
+        </CardContent>
+      </Card>
+
+      <Card data-testid="profile-promo-card">
+        <CardHeader className="space-y-1">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Gift className="size-4 text-primary" aria-hidden="true" />
+            <span>{t('profile.promo.title')}</span>
+          </CardTitle>
+          <CardDescription>{t('profile.promo.description')}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2.5">
+          <form
+            className="flex flex-wrap items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const trimmed = promoCodeInput.trim();
+              if (!trimmed || redeemPromoMutation.isPending) return;
+              setPromoFeedback(null);
+              redeemPromoMutation.mutate(trimmed);
+            }}
+          >
+            <Input
+              value={promoCodeInput}
+              onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())}
+              placeholder={t('profile.promo.placeholder')}
+              className="h-9 max-w-xs font-mono text-sm uppercase"
+              data-testid="profile-promo-input"
+            />
+            <Button
+              type="submit"
+              size="sm"
+              disabled={redeemPromoMutation.isPending || !promoCodeInput.trim()}
+              data-testid="profile-promo-submit"
+            >
+              {t('profile.promo.redeem')}
+            </Button>
+          </form>
+          {promoFeedback ? (
+            <p
+              data-testid="profile-promo-feedback"
+              className={
+                promoFeedback.kind === 'success'
+                  ? 'text-xs font-medium text-emerald-500'
+                  : 'text-xs font-medium text-destructive'
+              }
+            >
+              {promoFeedback.message}
+            </p>
+          ) : null}
         </CardContent>
       </Card>
 

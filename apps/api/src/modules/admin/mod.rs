@@ -1,3 +1,4 @@
+pub mod promos;
 pub mod settings;
 
 use axum::extract::{Path, Query, State};
@@ -53,6 +54,7 @@ pub struct AdminUserRow {
     pub role: UserRole,
     pub is_banned: bool,
     pub banned_until: Option<DateTime<Utc>>,
+    pub chat_muted_until: Option<DateTime<Utc>>,
     pub leaderboard_banned: bool,
     pub xp: i64,
     pub level: i32,
@@ -71,6 +73,7 @@ pub struct UpdateUserSanctionsRequest {
     pub is_banned: Option<bool>,
     pub leaderboard_banned: Option<bool>,
     pub banned_until: Option<Option<DateTime<Utc>>>,
+    pub chat_muted_until: Option<Option<DateTime<Utc>>>,
     pub reason: Option<String>,
 }
 
@@ -206,6 +209,18 @@ pub fn router() -> Router<AppState> {
         )
         .route("/api/v1/admin/users", get(list_users))
         .route(
+            "/api/v1/admin/users/{id}/details",
+            get(promos::get_user_details),
+        )
+        .route(
+            "/api/v1/admin/users/{id}/unlocks",
+            post(promos::grant_user_unlock),
+        )
+        .route(
+            "/api/v1/admin/users/{id}/unlocks/{item_id}",
+            delete(promos::revoke_user_unlock),
+        )
+        .route(
             "/api/v1/admin/users/{id}/sanctions",
             patch(update_user_sanctions),
         )
@@ -213,6 +228,28 @@ pub fn router() -> Router<AppState> {
         .route(
             "/api/v1/admin/users/{id}/progression",
             patch(update_user_progression),
+        )
+        .route(
+            "/api/v1/admin/promo-codes",
+            get(promos::list_promo_codes).post(promos::create_promo_code),
+        )
+        .route(
+            "/api/v1/admin/promo-codes/{id}",
+            patch(promos::update_promo_code).delete(promos::delete_promo_code),
+        )
+        .route(
+            "/api/v1/promo-codes/redeem",
+            post(promos::redeem_promo_code),
+        )
+        .route("/api/v1/reports", post(promos::create_user_report))
+        .route("/api/v1/admin/reports", get(promos::list_admin_reports))
+        .route(
+            "/api/v1/admin/reports/{id}",
+            patch(promos::review_admin_report),
+        )
+        .route(
+            "/api/v1/admin/notifications/send",
+            post(promos::send_admin_notification),
         )
         .route("/api/v1/admin/runs/flagged", get(list_flagged_runs))
         .route("/api/v1/admin/runs/{id}/review", post(review_flagged_run))
@@ -234,7 +271,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/v1/admin/audit-logs", get(list_audit_logs))
 }
 
-fn clamp_limit(limit: Option<i64>) -> i64 {
+pub(crate) fn clamp_limit(limit: Option<i64>) -> i64 {
     limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT)
 }
 
@@ -342,7 +379,7 @@ async fn list_users(
 
     let users = if let Some(search) = pattern {
         sqlx::query_as::<_, AdminUserRow>(
-            "SELECT id, username, display_name, role, is_banned, banned_until,
+            "SELECT id, username, display_name, role, is_banned, banned_until, chat_muted_until,
                     leaderboard_banned, xp, level, streak_freezes_left, created_at, last_seen_at
              FROM users
              WHERE username ILIKE $1 OR display_name ILIKE $1
@@ -355,7 +392,7 @@ async fn list_users(
         .await
     } else {
         sqlx::query_as::<_, AdminUserRow>(
-            "SELECT id, username, display_name, role, is_banned, banned_until,
+            "SELECT id, username, display_name, role, is_banned, banned_until, chat_muted_until,
                     leaderboard_banned, xp, level, streak_freezes_left, created_at, last_seen_at
              FROM users
              ORDER BY last_seen_at DESC
@@ -386,7 +423,7 @@ async fn update_user_sanctions(
     }
 
     let current = sqlx::query_as::<_, AdminUserRow>(
-        "SELECT id, username, display_name, role, is_banned, banned_until,
+        "SELECT id, username, display_name, role, is_banned, banned_until, chat_muted_until,
                 leaderboard_banned, xp, level, streak_freezes_left, created_at, last_seen_at
          FROM users WHERE id = $1",
     )
@@ -405,18 +442,23 @@ async fn update_user_sanctions(
         Some(explicit) => explicit,
         None => current.banned_until,
     };
+    let next_chat_muted_until = match req.chat_muted_until {
+        Some(explicit) => explicit,
+        None => current.chat_muted_until,
+    };
 
     let updated = sqlx::query_as::<_, AdminUserRow>(
         "UPDATE users
-         SET is_banned = $2, leaderboard_banned = $3, banned_until = $4
+         SET is_banned = $2, leaderboard_banned = $3, banned_until = $4, chat_muted_until = $5
          WHERE id = $1
-         RETURNING id, username, display_name, role, is_banned, banned_until,
+         RETURNING id, username, display_name, role, is_banned, banned_until, chat_muted_until,
                    leaderboard_banned, xp, level, streak_freezes_left, created_at, last_seen_at",
     )
     .bind(target_id)
     .bind(next_is_banned)
     .bind(next_lb_banned)
     .bind(next_banned_until)
+    .bind(next_chat_muted_until)
     .fetch_one(&state.pg)
     .await
     .map_err(|err| {
@@ -434,6 +476,7 @@ async fn update_user_sanctions(
             "is_banned": next_is_banned,
             "leaderboard_banned": next_lb_banned,
             "banned_until": next_banned_until,
+            "chat_muted_until": next_chat_muted_until,
             "reason": req.reason,
         }),
     )
@@ -458,7 +501,7 @@ async fn update_user_role(
         "UPDATE users
          SET role = $2
          WHERE id = $1
-         RETURNING id, username, display_name, role, is_banned, banned_until,
+         RETURNING id, username, display_name, role, is_banned, banned_until, chat_muted_until,
                    leaderboard_banned, xp, level, streak_freezes_left, created_at, last_seen_at",
     )
     .bind(target_id)
@@ -509,7 +552,7 @@ async fn update_user_progression(
     }
 
     let current = sqlx::query_as::<_, AdminUserRow>(
-        "SELECT id, username, display_name, role, is_banned, banned_until,
+        "SELECT id, username, display_name, role, is_banned, banned_until, chat_muted_until,
                 leaderboard_banned, xp, level, streak_freezes_left, created_at, last_seen_at
          FROM users WHERE id = $1",
     )
@@ -532,7 +575,7 @@ async fn update_user_progression(
         "UPDATE users
          SET xp = $2, level = $3, streak_freezes_left = $4
          WHERE id = $1
-         RETURNING id, username, display_name, role, is_banned, banned_until,
+         RETURNING id, username, display_name, role, is_banned, banned_until, chat_muted_until,
                    leaderboard_banned, xp, level, streak_freezes_left, created_at, last_seen_at",
     )
     .bind(target_id)

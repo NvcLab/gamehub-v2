@@ -3,13 +3,20 @@ import {
   Activity,
   ArrowLeft,
   Ban,
+  Bell,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Film,
+  Flag,
   Gamepad2,
+  Gift,
   LogIn,
   Megaphone,
+  MessageSquareOff,
   ScrollText,
   Search,
+  Send,
   Server,
   Shield,
   ShieldAlert,
@@ -46,12 +53,25 @@ import {
   patchAdminUserRole,
   patchAdminUserSanctions,
   reviewFlaggedRun,
+  sendAdminNotification,
 } from './admin-api';
+import { AdminPromoTab } from './admin-promo-tab';
+import { AdminReportsTab } from './admin-reports-tab';
 import { AdminRoomsCard } from './admin-rooms-card';
 import { AdminSettingsTab } from './admin-settings-tab';
+import { AdminUserDetailsPanel } from './admin-user-details-panel';
 
 type AdminTab =
-  'overview' | 'settings' | 'users' | 'anticheat' | 'games' | 'announcements' | 'audit' | 'system';
+  | 'overview'
+  | 'settings'
+  | 'users'
+  | 'promos'
+  | 'reports'
+  | 'anticheat'
+  | 'games'
+  | 'announcements'
+  | 'audit'
+  | 'system';
 
 type BanDurationOption = '24h' | '7d' | '30d' | 'permanent';
 
@@ -87,12 +107,16 @@ export function AdminPage() {
   const [banDurationByUser, setBanDurationByUser] = useState<Record<string, BanDurationOption>>({});
   const [banReasonByUser, setBanReasonByUser] = useState<Record<string, string>>({});
   const [editingProgressionUserId, setEditingProgressionUserId] = useState<string | null>(null);
+  const [expandedDetailsUserId, setExpandedDetailsUserId] = useState<string | null>(null);
   const [progDraft, setProgDraft] = useState({ xp: '0', level: '1', freezes: '0' });
   const [replayTarget, setReplayTarget] = useState<ReplayTarget | null>(null);
   const [sortOrderDraft, setSortOrderDraft] = useState<Record<string, string>>({});
   const [annTitle, setAnnTitle] = useState('');
   const [annBody, setAnnBody] = useState('');
   const [annKind, setAnnKind] = useState<'info' | 'warning' | 'event' | 'maintenance'>('info');
+  const [broadcastTitle, setBroadcastTitle] = useState('');
+  const [broadcastBody, setBroadcastBody] = useState('');
+  const [broadcastSentCount, setBroadcastSentCount] = useState<number | null>(null);
 
   const overviewQuery = useQuery({
     queryKey: ['admin', 'overview'],
@@ -142,12 +166,14 @@ export function AdminPage() {
       readonly is_banned?: boolean;
       readonly leaderboard_banned?: boolean;
       readonly banned_until?: string | null;
+      readonly chat_muted_until?: string | null;
       readonly reason?: string;
     }) =>
       patchAdminUserSanctions(vars.userId, {
         is_banned: vars.is_banned,
         leaderboard_banned: vars.leaderboard_banned,
         banned_until: vars.banned_until,
+        chat_muted_until: vars.chat_muted_until,
         reason: vars.reason,
       }),
     onSuccess: () => {
@@ -255,6 +281,22 @@ export function AdminPage() {
     },
   });
 
+  const broadcastNotificationMutation = useMutation({
+    mutationFn: () =>
+      sendAdminNotification({
+        target_user_id: null,
+        title: broadcastTitle.trim(),
+        body: broadcastBody.trim(),
+      }),
+    onSuccess: (res) => {
+      setBroadcastTitle('');
+      setBroadcastBody('');
+      setBroadcastSentCount(res.sent_count);
+      setTimeout(() => setBroadcastSentCount(null), 4000);
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
+    },
+  });
+
   const openProgressionEditor = (u: AdminUserRow) => {
     if (editingProgressionUserId === u.id) {
       setEditingProgressionUserId(null);
@@ -304,6 +346,8 @@ export function AdminPage() {
     { id: 'overview', label: t('admin.tabs.overview'), icon: Activity },
     { id: 'settings', label: t('admin.tabs.settings'), icon: SlidersHorizontal },
     { id: 'users', label: t('admin.tabs.users'), icon: Users },
+    { id: 'promos', label: t('admin.tabs.promos'), icon: Gift },
+    { id: 'reports', label: t('admin.tabs.reports'), icon: Flag },
     { id: 'anticheat', label: t('admin.tabs.anticheat'), icon: ShieldAlert },
     { id: 'games', label: t('admin.tabs.games'), icon: Gamepad2 },
     { id: 'announcements', label: t('admin.tabs.announcements'), icon: Megaphone },
@@ -390,6 +434,10 @@ export function AdminPage() {
 
       {tab === 'settings' ? <AdminSettingsTab isAdmin={isAdmin} /> : null}
 
+      {tab === 'promos' ? <AdminPromoTab isAdmin={isAdmin} /> : null}
+
+      {tab === 'reports' ? <AdminReportsTab /> : null}
+
       {tab === 'users' ? (
         <Card className="border-border bg-surface">
           <CardHeader className="space-y-3">
@@ -414,6 +462,10 @@ export function AdminPage() {
               const banDuration = banDurationByUser[u.id] ?? '24h';
               const banReason = banReasonByUser[u.id] ?? '';
               const isEditingProg = editingProgressionUserId === u.id;
+              const isExpandedDetails = expandedDetailsUserId === u.id;
+              const isChatMuted = Boolean(
+                u.chat_muted_until && Date.parse(u.chat_muted_until) > Date.now(),
+              );
               return (
                 <div
                   key={u.id}
@@ -439,6 +491,11 @@ export function AdminPage() {
                             {t('admin.users.lbBanned')}
                           </Badge>
                         ) : null}
+                        {isChatMuted ? (
+                          <Badge variant="secondary" className="text-[10px]">
+                            {t('admin.users.chatMuted')}
+                          </Badge>
+                        ) : null}
                       </div>
                       <p className="font-mono text-xs text-muted-foreground">
                         Lv. {u.level} · {u.xp.toLocaleString()} XP
@@ -448,55 +505,72 @@ export function AdminPage() {
                       </p>
                     </div>
 
-                    {isAdmin ? (
-                      <div className="flex flex-wrap items-center gap-2">
-                        {!isSelf ? (
-                          <select
-                            aria-label={`${t('admin.users.roleLabel')} ${u.username}`}
-                            value={u.role}
-                            disabled={roleMutation.isPending}
-                            onChange={(e) =>
-                              roleMutation.mutate({
-                                userId: u.id,
-                                role: e.target.value as 'user' | 'moderator' | 'admin',
-                              })
-                            }
-                            className="h-8 rounded-md border border-border bg-surface px-2 font-mono text-xs text-foreground"
-                          >
-                            <option value="user">user</option>
-                            <option value="moderator">moderator</option>
-                            <option value="admin">admin</option>
-                          </select>
-                        ) : null}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          setExpandedDetailsUserId((prev) => (prev === u.id ? null : u.id))
+                        }
+                      >
+                        {isExpandedDetails ? (
+                          <ChevronUp className="size-3.5" aria-hidden="true" />
+                        ) : (
+                          <ChevronDown className="size-3.5" aria-hidden="true" />
+                        )}
+                        <span>{t('admin.users.details')}</span>
+                      </Button>
 
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => openProgressionEditor(u)}
-                        >
-                          <Sparkles className="size-3.5" aria-hidden="true" />
-                          <span>{t('admin.users.editProgression')}</span>
-                        </Button>
+                      {isAdmin ? (
+                        <>
+                          {!isSelf ? (
+                            <select
+                              aria-label={`${t('admin.users.roleLabel')} ${u.username}`}
+                              value={u.role}
+                              disabled={roleMutation.isPending}
+                              onChange={(e) =>
+                                roleMutation.mutate({
+                                  userId: u.id,
+                                  role: e.target.value as 'user' | 'moderator' | 'admin',
+                                })
+                              }
+                              className="h-8 rounded-md border border-border bg-surface px-2 font-mono text-xs text-foreground"
+                            >
+                              <option value="user">user</option>
+                              <option value="moderator">moderator</option>
+                              <option value="admin">admin</option>
+                            </select>
+                          ) : null}
 
-                        {!isSelf ? (
                           <Button
                             variant="outline"
                             size="sm"
-                            disabled={sanctionMutation.isPending}
-                            onClick={() =>
-                              sanctionMutation.mutate({
-                                userId: u.id,
-                                leaderboard_banned: !u.leaderboard_banned,
-                              })
-                            }
+                            onClick={() => openProgressionEditor(u)}
                           >
-                            {u.leaderboard_banned
-                              ? t('admin.users.unbanLeaderboard')
-                              : t('admin.users.banLeaderboard')}
+                            <Sparkles className="size-3.5" aria-hidden="true" />
+                            <span>{t('admin.users.editProgression')}</span>
                           </Button>
-                        ) : null}
-                      </div>
-                    ) : null}
+
+                          {!isSelf ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={sanctionMutation.isPending}
+                              onClick={() =>
+                                sanctionMutation.mutate({
+                                  userId: u.id,
+                                  leaderboard_banned: !u.leaderboard_banned,
+                                })
+                              }
+                            >
+                              {u.leaderboard_banned
+                                ? t('admin.users.unbanLeaderboard')
+                                : t('admin.users.banLeaderboard')}
+                            </Button>
+                          ) : null}
+                        </>
+                      ) : null}
+                    </div>
                   </div>
 
                   {isAdmin && !isSelf ? (
@@ -546,7 +620,57 @@ export function AdminPage() {
                         <Ban className="size-3.5" aria-hidden="true" />
                         <span>{u.is_banned ? t('admin.users.unban') : t('admin.users.ban')}</span>
                       </Button>
+
+                      <div className="ml-auto flex flex-wrap items-center gap-1">
+                        <MessageSquareOff
+                          className="size-3.5 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                        {isChatMuted ? (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={sanctionMutation.isPending}
+                            onClick={() =>
+                              sanctionMutation.mutate({
+                                userId: u.id,
+                                chat_muted_until: null,
+                              })
+                            }
+                          >
+                            {t('admin.users.unmuteChat')}
+                          </Button>
+                        ) : (
+                          (
+                            [
+                              ['1h', 1 * 60 * 60 * 1000],
+                              ['24h', 24 * 60 * 60 * 1000],
+                              ['7d', 7 * 24 * 60 * 60 * 1000],
+                            ] as const
+                          ).map(([label, ms]) => (
+                            <Button
+                              key={label}
+                              variant="outline"
+                              size="sm"
+                              className="h-7 px-2 font-mono text-[11px]"
+                              disabled={sanctionMutation.isPending}
+                              onClick={() =>
+                                sanctionMutation.mutate({
+                                  userId: u.id,
+                                  chat_muted_until: new Date(Date.now() + ms).toISOString(),
+                                })
+                              }
+                            >
+                              {t('admin.users.muteChatPrefix')} {label}
+                            </Button>
+                          ))
+                        )}
+                      </div>
                     </div>
+                  ) : null}
+
+                  {isExpandedDetails ? (
+                    <AdminUserDetailsPanel userId={u.id} isAdmin={isAdmin} />
                   ) : null}
 
                   {isAdmin && isEditingProg ? (
@@ -835,6 +959,51 @@ export function AdminPage() {
                 >
                   {t('admin.announcements.publish')}
                 </Button>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {isAdmin ? (
+            <Card className="border-border bg-surface">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Bell className="size-4 text-primary" aria-hidden="true" />
+                  <span>{t('admin.notifications.broadcastTitle')}</span>
+                </CardTitle>
+                <CardDescription>{t('admin.notifications.broadcastDescription')}</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2.5">
+                <Input
+                  value={broadcastTitle}
+                  onChange={(e) => setBroadcastTitle(e.target.value)}
+                  placeholder={t('admin.notifications.titlePlaceholder')}
+                  className="h-9 text-sm"
+                />
+                <Input
+                  value={broadcastBody}
+                  onChange={(e) => setBroadcastBody(e.target.value)}
+                  placeholder={t('admin.notifications.bodyPlaceholder')}
+                  className="h-9 text-sm"
+                />
+                <div className="flex items-center gap-3">
+                  <Button
+                    size="sm"
+                    disabled={
+                      broadcastNotificationMutation.isPending ||
+                      !broadcastTitle.trim() ||
+                      !broadcastBody.trim()
+                    }
+                    onClick={() => broadcastNotificationMutation.mutate()}
+                  >
+                    <Send className="size-3.5" aria-hidden="true" />
+                    <span>{t('admin.notifications.sendBroadcast')}</span>
+                  </Button>
+                  {broadcastSentCount !== null ? (
+                    <span className="text-xs text-emerald-500">
+                      {t('admin.notifications.broadcastSent', { count: broadcastSentCount })}
+                    </span>
+                  ) : null}
+                </div>
               </CardContent>
             </Card>
           ) : null}

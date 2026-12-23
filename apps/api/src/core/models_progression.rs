@@ -77,6 +77,7 @@ pub enum NotificationKind {
     Achievement,
     Challenge,
     Announcement,
+    System,
 }
 
 impl NotificationKind {
@@ -88,6 +89,7 @@ impl NotificationKind {
             Self::Achievement => "achievement",
             Self::Challenge => "challenge",
             Self::Announcement => "announcement",
+            Self::System => "system",
         }
     }
 }
@@ -220,6 +222,7 @@ mod tests {
             (NotificationKind::Achievement, "achievement"),
             (NotificationKind::Challenge, "challenge"),
             (NotificationKind::Announcement, "announcement"),
+            (NotificationKind::System, "system"),
         ] {
             assert_eq!(kind.as_str(), expected);
             assert_eq!(kind.to_string(), expected);
