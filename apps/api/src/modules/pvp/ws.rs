@@ -469,6 +469,11 @@ async fn handle_client_message(
                     let names: Vec<String> =
                         guard.seats.iter().map(|s| s.display_name.clone()).collect();
                     let count = names.len();
+                    let starter = u8::try_from(
+                        usize::try_from(guard.match_index).unwrap_or(0) % count.max(1),
+                    )
+                    .unwrap_or(0);
+                    guard.handler.set_starting_seat(starter);
                     guard.handler.on_match_start(count, &names);
                     guard.phase = RoomPhase::Playing;
                     guard.started_at = Some(Utc::now());
@@ -632,7 +637,13 @@ async fn handle_client_message(
                     let player_count = guard.seats.len();
                     let names: Vec<String> =
                         guard.seats.iter().map(|s| s.display_name.clone()).collect();
+                    guard.match_index = guard.match_index.saturating_add(1);
+                    let starter = u8::try_from(
+                        usize::try_from(guard.match_index).unwrap_or(0) % player_count.max(1),
+                    )
+                    .unwrap_or(0);
                     guard.handler.reset_for_rematch();
+                    guard.handler.set_starting_seat(starter);
                     guard.handler.on_match_start(player_count, &names);
                     guard.winner_override = None;
                     guard.rematch_votes.clear();
@@ -664,7 +675,16 @@ async fn handle_client_message(
                                     new_handler.max_players()
                                 ))
                             } else {
+                                if guard.phase == RoomPhase::Finished {
+                                    guard.match_index = guard.match_index.saturating_add(1);
+                                }
+                                let starter = u8::try_from(
+                                    usize::try_from(guard.match_index).unwrap_or(0)
+                                        % guard.seats.len().max(1),
+                                )
+                                .unwrap_or(0);
                                 guard.handler = new_handler;
+                                guard.handler.set_starting_seat(starter);
                                 guard.winner_override = None;
                                 guard.rematch_votes.clear();
                                 guard.started_at = None;

@@ -111,6 +111,9 @@ pub trait RoomHandler: Send + Sync {
     /// Hook invoked when the room transitions from `Waiting` (or `Finished` rematch) to `Playing`.
     fn on_match_start(&mut self, _player_count: usize, _player_names: &[String]) {}
 
+    /// Sets which seat acts first (used to rotate first-player advantage across matches).
+    fn set_starting_seat(&mut self, _seat: u8) {}
+
     /// Hook invoked when a seated player sends a chat message during `Playing`.
     /// Returning `true` suppresses broadcasting the raw message (e.g. secret word guess in Crocodile).
     fn on_chat_message(&mut self, _seat: u8, _text: &str) -> bool {
@@ -135,12 +138,14 @@ pub trait RoomHandler: Send + Sync {
 /// Authoritative server-side room handler for `tic-tac-toe` (3×3 & 15×15 Gomoku).
 pub struct TicTacToeRoomHandler {
     state: TicTacToeState,
+    first_seat: u8,
 }
 
 impl TicTacToeRoomHandler {
     pub fn new(mode_id: &str) -> Self {
         Self {
             state: TicTacToeState::new(BoardMode::from_mode_id(mode_id)),
+            first_seat: 0,
         }
     }
 }
@@ -158,11 +163,17 @@ impl RoomHandler for TicTacToeRoomHandler {
         2
     }
 
+    fn set_starting_seat(&mut self, seat: u8) {
+        self.first_seat = seat % 2;
+    }
+
     fn apply_action(&mut self, seat: u8, action: &Value) -> Result<(), String> {
-        let expected_mark = match seat {
-            0 => Mark::X,
-            1 => Mark::O,
-            _ => return Err("Invalid seat".to_owned()),
+        let expected_mark = if seat == self.first_seat {
+            Mark::X
+        } else if seat == 1 - self.first_seat {
+            Mark::O
+        } else {
+            return Err("Invalid seat".to_owned());
         };
         if self.state.turn() != expected_mark {
             return Err("Not your turn".to_owned());
@@ -199,8 +210,8 @@ impl RoomHandler for TicTacToeRoomHandler {
     fn project_state(&self, viewer_seat: Option<u8>) -> Value {
         let snap = self.state.snapshot();
         let your_mark = match viewer_seat {
-            Some(0) => Some("X"),
-            Some(1) => Some("O"),
+            Some(s) if s == self.first_seat => Some("X"),
+            Some(s) if s == 1 - self.first_seat => Some("O"),
             _ => None,
         };
         json!({
@@ -213,6 +224,7 @@ impl RoomHandler for TicTacToeRoomHandler {
             "move_count": snap.move_count,
             "last_move": snap.last_move,
             "your_mark": your_mark,
+            "first_seat": self.first_seat,
         })
     }
 
@@ -224,15 +236,16 @@ impl RoomHandler for TicTacToeRoomHandler {
         match self.state.status() {
             GameStatus::Won {
                 winner: Mark::X, ..
-            } => Some(0),
+            } => Some(self.first_seat),
             GameStatus::Won {
                 winner: Mark::O, ..
-            } => Some(1),
+            } => Some(1 - self.first_seat),
             _ => None,
         }
     }
 
     fn reset_for_rematch(&mut self) {
+        self.first_seat = 1 - self.first_seat;
         self.state = TicTacToeState::new(self.state.mode());
     }
 }
@@ -264,6 +277,7 @@ pub struct RoomInstance {
     pub started_at: Option<DateTime<Utc>>,
     pub empty_since: Option<Instant>,
     pub winner_override: Option<u8>,
+    pub match_index: u32,
     pub handler: Box<dyn RoomHandler>,
     pub tx: broadcast::Sender<RoomBroadcast>,
 }
@@ -408,6 +422,7 @@ impl RoomManager {
             started_at: None,
             empty_since: Some(Instant::now()),
             winner_override: None,
+            match_index: 0,
             handler,
             tx,
         };
@@ -1014,6 +1029,34 @@ mod tests {
         }
 
         assert!(manager.get_room(&summary.code).await.is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn tic_tac_toe_rotates_first_player_on_rematch() -> Result<(), String> {
+        let mut handler = TicTacToeRoomHandler::new("classic_3x3");
+        // Match 1: seat 0 is X (goes first).
+        assert_eq!(handler.project_state(Some(0))["your_mark"], "X");
+        assert_eq!(handler.project_state(Some(1))["your_mark"], "O");
+        assert!(handler.apply_action(1, &json!({ "index": 0 })).is_err());
+        handler.apply_action(0, &json!({ "index": 0 }))?;
+
+        // Rematch: seat 1 becomes X (goes first).
+        handler.reset_for_rematch();
+        assert_eq!(handler.project_state(Some(0))["your_mark"], "O");
+        assert_eq!(handler.project_state(Some(1))["your_mark"], "X");
+        assert!(handler.apply_action(0, &json!({ "index": 0 })).is_err());
+        handler.apply_action(1, &json!({ "index": 0 }))?;
+        handler.apply_action(0, &json!({ "index": 3 }))?;
+        handler.apply_action(1, &json!({ "index": 1 }))?;
+        handler.apply_action(0, &json!({ "index": 4 }))?;
+        handler.apply_action(1, &json!({ "index": 2 }))?;
+        assert!(handler.is_finished());
+        assert_eq!(handler.winner_seat(), Some(1));
+
+        // Second rematch: rotates back to seat 0.
+        handler.reset_for_rematch();
+        assert_eq!(handler.project_state(Some(0))["your_mark"], "X");
         Ok(())
     }
 }
