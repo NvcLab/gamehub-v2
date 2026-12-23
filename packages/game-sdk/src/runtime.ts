@@ -127,12 +127,15 @@ function createLocalSeed(): string {
     .padStart(8, '0')}`;
 }
 
-function createGuestRunsAdapter(): GameRuns {
+function createGuestRunsAdapter(env?: {
+  readonly challenge?: { readonly seed: string } | null;
+  readonly daily?: { readonly seed: string } | null;
+}): GameRuns {
   return {
     async start() {
       return {
         runToken: null,
-        seed: createLocalSeed(),
+        seed: env?.challenge?.seed ?? env?.daily?.seed ?? createLocalSeed(),
       };
     },
     async finish() {
@@ -222,7 +225,7 @@ export function createGameSdkRuntime(options: CreateGameSdkRuntimeOptions): Game
         });
 
   const ads: GameAds = options.ads ?? createDisabledAdsAdapter();
-  const runs: GameRuns = options.runs ?? createGuestRunsAdapter();
+  const runs: GameRuns = options.runs ?? createGuestRunsAdapter(env);
   const noopRoom = options.room ? null : createNoopRoomAdapter();
   const room: GameRoom = options.room ?? (noopRoom as { room: GameRoom }).room;
 

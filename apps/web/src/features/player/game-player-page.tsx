@@ -212,20 +212,32 @@ export function GamePlayerPage({
     staleTime: 30_000,
   });
 
+  const hintConfig = platformConfig?.hints;
+  const perGameHints = hintConfig?.per_game?.[slug];
+  const hintLimitsEnabled = hintConfig
+    ? hintConfig.enabled
+      ? (perGameHints?.enabled ?? true)
+      : false
+    : undefined;
+  const hintLimitsFree = hintConfig ? (hintConfig.enabled ? perGameHints?.free : 0) : undefined;
+  const hintLimitsRewarded = hintConfig
+    ? hintConfig.enabled
+      ? perGameHints?.rewarded
+      : 0
+    : undefined;
+
   const resolvedHintLimits = useMemo(() => {
-    const hints = platformConfig?.hints;
-    if (!hints) return undefined;
-    if (!hints.enabled) {
+    if (hintLimitsEnabled === undefined) return undefined;
+    if (!hintLimitsEnabled) {
       return { enabled: false, free: 0, rewarded: 0 } as const;
     }
-    const perGame = hints.per_game?.[slug];
-    if (!perGame) return undefined;
+    if (hintLimitsFree === undefined || hintLimitsRewarded === undefined) return undefined;
     return {
-      enabled: perGame.enabled,
-      free: perGame.free,
-      rewarded: perGame.rewarded,
+      enabled: hintLimitsEnabled,
+      free: hintLimitsFree,
+      rewarded: hintLimitsRewarded,
     } as const;
-  }, [platformConfig?.hints, slug]);
+  }, [hintLimitsEnabled, hintLimitsFree, hintLimitsRewarded]);
 
   const catalog = useMemo(
     () => mergeCatalogWithRemote(getCatalogGames(), remoteCatalog?.games),
@@ -290,7 +302,7 @@ export function GamePlayerPage({
     };
   }, [accessToken, authMode, isPaused, moduleState, slug]);
 
-  const { data: challengeInfo } = useQuery({
+  const { data: challengeInfo, isLoading: challengeLoading } = useQuery({
     queryKey: ['challenge-run', challenge],
     queryFn: ({ signal }) => (challenge ? fetchChallengeRun(challenge, signal) : null),
     enabled: Boolean(challenge),
@@ -469,7 +481,16 @@ export function GamePlayerPage({
     level: serverProfile?.level ?? 1,
   };
 
+  const isAuthenticatedSession = Boolean(
+    (authMode === 'oidc' || authMode === 'telegram_miniapp') && accessToken,
+  );
+  const isTextInputGame = slug === 'wordle';
+
   useEffect(() => {
+    if (challenge && challengeLoading) {
+      return;
+    }
+
     setScoreDisplay('0');
     setHudMetrics([]);
     setSummary(null);
@@ -480,7 +501,16 @@ export function GamePlayerPage({
 
     const snap = runtimeSnapshotRef.current;
     const apiBase = `${(import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')}/api/v1`;
-    const isAuthenticated = (authMode === 'oidc' || authMode === 'telegram_miniapp') && accessToken;
+    const isAuthenticated = isAuthenticatedSession;
+    const utcDateKey = new Date().toISOString().slice(0, 10);
+    const dailyContext =
+      isDaily && !challenge && activeMode.dailyEligible
+        ? {
+            date: utcDateKey,
+            seed: `${utcDateKey}:${slug}:${activeMode.id}`,
+            isArchive: false,
+          }
+        : null;
 
     const savesConfig =
       savesOverride ??
@@ -537,6 +567,7 @@ export function GamePlayerPage({
         colorblindPalette: toSdkColorblindPalette(snap.colorblindPalette),
         mobileControlsLayout: snap.mobileControlsLayout,
         hintLimits: resolvedHintLimits,
+        daily: dailyContext,
         challenge: snap.challengeContext,
       },
       auth: {
@@ -564,9 +595,11 @@ export function GamePlayerPage({
       },
       input: {
         bindings: initialPrefs.keyBindings,
-        onFullscreenShortcut: () => {
-          toggleFullscreen();
-        },
+        onFullscreenShortcut: isTextInputGame
+          ? undefined
+          : () => {
+              toggleFullscreen();
+            },
       },
       saves: savesConfig,
       runs: runsConfig,
@@ -633,12 +666,14 @@ export function GamePlayerPage({
       void runtime.dispose();
     };
   }, [
-    accessToken,
+    activeMode.dailyEligible,
     activeMode.id,
     authMode,
     challenge,
+    challengeLoading,
+    isAuthenticatedSession,
     isDaily,
-    activeMode.dailyEligible,
+    isTextInputGame,
     login,
     queryClient,
     resolvedHintLimits,
@@ -735,6 +770,9 @@ export function GamePlayerPage({
       }
 
       if (event.code === RESERVED_FULLSCREEN_CODE) {
+        if (isTextInputGame) {
+          return;
+        }
         // InputManager handles KeyF when attached; guard fallback when no game runtime exists.
         if (!runtimeRef.current || overlayBlocksGameInput) {
           event.preventDefault();
@@ -752,7 +790,7 @@ export function GamePlayerPage({
         return;
       }
 
-      if (event.code === 'KeyP' && !drawerOpen) {
+      if (event.code === 'KeyP' && !drawerOpen && !isTextInputGame) {
         event.preventDefault();
         handleTogglePause();
       }
@@ -762,7 +800,7 @@ export function GamePlayerPage({
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [drawerOpen, handleTogglePause, overlayBlocksGameInput, toggleFullscreen]);
+  }, [drawerOpen, handleTogglePause, isTextInputGame, overlayBlocksGameInput, toggleFullscreen]);
 
   const handleSelectMode = useCallback(
     (nextModeId: string) => {

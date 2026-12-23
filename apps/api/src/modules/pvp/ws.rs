@@ -165,6 +165,7 @@ async fn resolve_ws_identity(
             .find_by_id(user_id)
             .await?
             .ok_or_else(|| AppError::unauthorized("User account not found"))?;
+        crate::core::auth::ensure_user_not_banned(&user, Utc::now())?;
         let display_name = if user.display_name.trim().is_empty() {
             user.username
         } else {
@@ -370,7 +371,10 @@ async fn handle_client_message(
                     existing.session_id = identity.session_id;
                     existing.connected = true;
                     existing.disconnected_at = None;
-                } else if !as_spectator && guard.seats.len() < guard.handler.max_players() {
+                } else if !as_spectator
+                    && guard.phase == RoomPhase::Waiting
+                    && guard.seats.len() < guard.handler.max_players()
+                {
                     let seat_num = u8::try_from(guard.seats.len()).unwrap_or(0);
                     guard.seats.push(RoomParticipant {
                         seat: seat_num,
@@ -647,6 +651,8 @@ async fn handle_client_message(
                 let mut guard = room_arc.lock().await;
                 if guard.phase != RoomPhase::Playing {
                     Some("Match is not currently in progress".to_owned())
+                } else if guard.seats.len() != 2 {
+                    Some("Forfeit is only supported in 2-player matches".to_owned())
                 } else if let Some(seat) =
                     guard.seat_for_session(identity.session_id, identity.user_id)
                 {

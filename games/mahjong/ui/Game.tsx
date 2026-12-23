@@ -43,14 +43,19 @@ export default function MahjongGame({ sdk }: GameComponentProps) {
   const [mismatchIds, setMismatchIds] = useState<readonly [string, string] | null>(null);
 
   const hintBudget = useHintBudget(sdk, { free: 2, rewarded: 3, placement: 'mahjong_hint' });
+  const [paused, setPaused] = useState(false);
   const runIdRef = useRef<string | null>(null);
+  const runGenRef = useRef<number>(0);
   const seedRef = useRef<string>(`${mode}-init-0`);
   const lastMatchAtRef = useRef<number>(0);
   const startTimeRef = useRef<number>(Date.now());
+  const pausedAtRef = useRef<number | null>(null);
   const submittedRef = useRef(false);
 
   const startFreshDeal = useCallback(
     (nextMode: MahjongModeId, nonce: number) => {
+      runGenRef.current += 1;
+      const gen = runGenRef.current;
       const localSeed = sdk.env.challenge?.seed ?? `${nextMode}-${Date.now()}-${nonce}`;
       seedRef.current = localSeed;
       setTiles(generateSolvableBoard(nextMode, localSeed));
@@ -65,12 +70,14 @@ export default function MahjongGame({ sdk }: GameComponentProps) {
       setMismatchIds(null);
       lastMatchAtRef.current = 0;
       startTimeRef.current = Date.now();
+      pausedAtRef.current = null;
       submittedRef.current = false;
       hintBudget.reset();
 
       void sdk.runs
         .start(nextMode)
         .then((res) => {
+          if (runGenRef.current !== gen) return;
           runIdRef.current = res.runToken;
           if (res.seed && res.seed !== localSeed) {
             seedRef.current = res.seed;
@@ -78,6 +85,7 @@ export default function MahjongGame({ sdk }: GameComponentProps) {
           }
         })
         .catch(() => {
+          if (runGenRef.current !== gen) return;
           runIdRef.current = null;
         });
     },
@@ -89,12 +97,31 @@ export default function MahjongGame({ sdk }: GameComponentProps) {
   }, [mode, seedNonce, startFreshDeal]);
 
   useEffect(() => {
-    if (phase !== 'playing') return;
+    const unsubPause = sdk.hud.onPauseChange((nextPaused) => {
+      setPaused(nextPaused);
+      if (nextPaused) {
+        pausedAtRef.current = Date.now();
+      } else if (pausedAtRef.current !== null) {
+        startTimeRef.current += Date.now() - pausedAtRef.current;
+        pausedAtRef.current = null;
+      }
+    });
+    const unsubRestart = sdk.hud.onRestart(() => {
+      setSeedNonce((n) => n + 1);
+    });
+    return () => {
+      unsubPause();
+      unsubRestart();
+    };
+  }, [sdk.hud]);
+
+  useEffect(() => {
+    if (phase !== 'playing' || paused) return;
     const id = window.setInterval(() => {
       setElapsedSec(Math.floor((Date.now() - startTimeRef.current) / 1000));
     }, 1000);
     return () => window.clearInterval(id);
-  }, [phase]);
+  }, [paused, phase]);
 
   const activeTiles = useMemo(() => tiles.filter((tile) => !tile.removed), [tiles]);
   const freeIds = useMemo(() => getFreeTileIds(tiles), [tiles]);
@@ -318,6 +345,17 @@ export default function MahjongGame({ sdk }: GameComponentProps) {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || paused) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
       if (e.code === 'Escape') {
         setSelectedId(null);
         setShowRules(false);
@@ -329,7 +367,7 @@ export default function MahjongGame({ sdk }: GameComponentProps) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleUndo]);
+  }, [handleUndo, paused]);
 
   const hintBannerText = useMemo(() => {
     if (!hintInfo) return null;
