@@ -90,7 +90,11 @@
       "rule": {
         "metric": "score",
         "op": ">=",
-        "target": 100
+        "target": 100,
+        "unlock": {
+          "kind": "badge",
+          "item_id": "badge:snake_charmer"
+        }
       },
       "locales": {
         "en": {
@@ -137,7 +141,11 @@
         "modeId": "classic",
         "metric": "score",
         "op": ">=",
-        "target": 500
+        "target": 500,
+        "unlock": {
+          "kind": "frame",
+          "item_id": "frame:crimson_pulse"
+        }
       },
       "locales": {
         "en": {

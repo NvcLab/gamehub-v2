@@ -91,7 +91,11 @@
       "rule": {
         "metric": "metadata.tetrises",
         "op": ">=",
-        "target": 1
+        "target": 1,
+        "unlock": {
+          "kind": "badge",
+          "item_id": "badge:tetris_architect"
+        }
       },
       "locales": {
         "en": {
@@ -138,7 +142,11 @@
         "modeId": "sprint",
         "metric": "score",
         "op": "<=",
-        "target": 60000
+        "target": 60000,
+        "unlock": {
+          "kind": "title",
+          "item_id": "title:speedrunner"
+        }
       },
       "locales": {
         "en": {
