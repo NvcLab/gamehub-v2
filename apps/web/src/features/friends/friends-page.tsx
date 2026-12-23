@@ -74,6 +74,7 @@ export function FriendsPage() {
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [invitingId, setInvitingId] = useState<string | null>(null);
+  const [inviteGame, setInviteGame] = useState('battleship');
 
   const friendsQuery = useQuery({
     queryKey: ['friends-list'],
@@ -174,22 +175,37 @@ export function FriendsPage() {
     }
   };
 
+  const INVITE_GAMES = [
+    { slug: 'battleship', mode: 'classic', ru: 'Морской бой', en: 'Battleship' },
+    { slug: 'durak', mode: 'podkidnoy', ru: 'Дурак', en: 'Durak' },
+    { slug: 'snake-duel', mode: 'classic', ru: 'Змейка Дуэль', en: 'Snake Duel' },
+    { slug: 'bunker', mode: 'classic', ru: 'Бункер', en: 'Bunker' },
+    { slug: 'mafia', mode: 'classic', ru: 'Мафия', en: 'Mafia' },
+    { slug: 'spy', mode: 'classic', ru: 'Шпион', en: 'Spy' },
+    { slug: 'crocodile', mode: 'classic', ru: 'Крокодил', en: 'Crocodile' },
+    { slug: 'tic-tac-toe', mode: 'classic_3x3', ru: 'Крестики-нолики', en: 'Tic-Tac-Toe' },
+  ] as const;
+
   const handleInviteToGame = async (entry: FriendEntry) => {
     setInvitingId(entry.user_id);
     setFeedback(null);
+    const chosen = INVITE_GAMES.find((g) => g.slug === inviteGame) ?? INVITE_GAMES[0];
     try {
       const created = await createPvpRoom({
-        game_slug: 'tic-tac-toe',
-        mode_id: 'classic_3x3',
+        game_slug: chosen.slug,
+        mode_id: chosen.mode,
         is_public: false,
-        is_ranked: true,
+        is_ranked:
+          chosen.slug === 'battleship' ||
+          chosen.slug === 'snake-duel' ||
+          chosen.slug === 'tic-tac-toe',
       });
       await fetch(`/api/v1/friends/${entry.user_id}/invite`, {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify({
           room_code: created.room.code,
-          game_slug: 'tic-tac-toe',
+          game_slug: chosen.slug,
         }),
       }).catch(() => {
         // Best-effort invite notification; room link is still valid.
@@ -209,7 +225,7 @@ export function FriendsPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 pb-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-gradient-to-br from-surface via-surface to-indigo-500/8 p-5 shadow-xs">
         <div>
           <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-foreground">
             <Users className="size-6 text-indigo-500" aria-hidden="true" />
@@ -217,18 +233,32 @@ export function FriendsPage() {
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {isRu
-              ? 'Добавляйте друзей по имени пользователя, открывайте профили и приглашайте в онлайн-партии.'
-              : 'Add friends by username, inspect profiles, and invite them to live matches.'}
+              ? 'Добавляйте друзей по имени пользователя, открывайте профили и приглашайте в любую онлайн-игру.'
+              : 'Add friends by username, inspect profiles, and invite them to any online game.'}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void friendsQuery.refetch()}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-border/70 bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          <RefreshCw className="size-3.5" aria-hidden="true" />
-          {isRu ? 'Обновить' : 'Refresh'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label={isRu ? 'Игра для приглашения' : 'Game for invites'}
+            value={inviteGame}
+            onChange={(e) => setInviteGame(e.target.value)}
+            className="h-8 rounded-xl border border-border/70 bg-card px-2.5 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+          >
+            {INVITE_GAMES.map((g) => (
+              <option key={g.slug} value={g.slug}>
+                {isRu ? `Приглашать в: ${g.ru}` : `Invite to: ${g.en}`}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => void friendsQuery.refetch()}
+            className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-border/70 bg-card px-3 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <RefreshCw className="size-3.5" aria-hidden="true" />
+            {isRu ? 'Обновить' : 'Refresh'}
+          </button>
+        </div>
       </div>
 
       {/* Add Friend Form */}

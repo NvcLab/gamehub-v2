@@ -14,6 +14,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { GameCoverArt } from '@/components/game-cover-art';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -227,16 +228,23 @@ export function LeaderboardsPage({ initialGameSlug, initialModeId }: Leaderboard
 
   return (
     <div className="space-y-6" data-testid="leaderboards-page">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            {t('leaderboards.title')}
-          </h1>
-          <p className="text-sm text-muted-foreground">{t('leaderboards.subtitle')}</p>
+      <div className="flex flex-col gap-4 rounded-2xl border border-border bg-gradient-to-br from-surface via-surface to-amber-500/8 p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3.5 min-w-0">
+          {activeGame ? (
+            <div className="hidden sm:block h-14 w-24 shrink-0 overflow-hidden rounded-xl border border-border/70 bg-elevated shadow-xs">
+              <GameCoverArt slug={activeGame.slug} className="h-full w-full object-cover" />
+            </div>
+          ) : null}
+          <div className="space-y-1 min-w-0">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              {t('leaderboards.title')}
+            </h1>
+            <p className="text-sm text-muted-foreground">{t('leaderboards.subtitle')}</p>
+          </div>
         </div>
 
         {activeGame && activeMode ? (
-          <Button variant="default" size="sm" asChild className="w-fit shrink-0">
+          <Button variant="default" size="sm" asChild className="w-fit shrink-0 shadow-xs">
             <Link
               to="/games/$slug"
               params={{ slug: activeGame.slug }}
