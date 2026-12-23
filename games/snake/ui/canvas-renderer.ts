@@ -412,7 +412,10 @@ export function renderSnakeBoard(
     ctx.restore();
   }
 
-  // Smooth 60 FPS sub-tick interpolated emerald snake body with gradient/depth and soft tail taper
+  // Smooth 60 FPS orthogonal sub-tick snake rendering:
+  // Interior body segments remain locked to exact grid cells (eliminating 90° corner-cutting
+  // diagonal artifacts), while the head smoothly extends from curr[1] -> curr[0] and the tail
+  // smoothly retracts from prevTail -> currTail (staying anchored when the snake grows).
   const total = snapshot.snake.length;
   const basePad = Math.max(1.5, Math.min(cellW, cellH) * 0.1);
   const alpha = options.reducedMotion ? 1 : Math.max(0, Math.min(1, options.interpAlpha ?? 1));
@@ -420,29 +423,51 @@ export function renderSnakeBoard(
     options.prevSnapshot && options.prevSnapshot.tick + 1 === snapshot.tick
       ? options.prevSnapshot.snake
       : undefined;
+  const grewThisTick = Boolean(prevSnake && total > prevSnake.length);
 
   const interpPos = (index: number): { readonly gx: number; readonly gy: number } => {
     const curr = snapshot.snake[index];
     if (!curr) {
       return { gx: 0, gy: 0 };
     }
-    if (alpha >= 1 || !prevSnake || index >= prevSnake.length) {
+    if (alpha >= 1 || !prevSnake) {
       return { gx: curr.x, gy: curr.y };
     }
-    const prev = prevSnake[index];
-    if (!prev) {
-      return { gx: curr.x, gy: curr.y };
+
+    // Only the head (index 0) and non-growing tail (index total - 1) interpolate along cardinal axes.
+    if (index === 0) {
+      const prevHead = prevSnake[0];
+      if (!prevHead) {
+        return { gx: curr.x, gy: curr.y };
+      }
+      const dx = curr.x - prevHead.x;
+      const dy = curr.y - prevHead.y;
+      if (Math.abs(dx) + Math.abs(dy) !== 1) {
+        return { gx: curr.x, gy: curr.y };
+      }
+      return {
+        gx: prevHead.x + dx * alpha,
+        gy: prevHead.y + dy * alpha,
+      };
     }
-    const dx = curr.x - prev.x;
-    const dy = curr.y - prev.y;
-    // Reject any non-cardinal jump (wrap-around portal transitions, stale snapshots)
-    if (Math.abs(dx) + Math.abs(dy) > 1) {
-      return { gx: curr.x, gy: curr.y };
+
+    if (index === total - 1 && !grewThisTick) {
+      const prevTail = prevSnake[index];
+      if (!prevTail) {
+        return { gx: curr.x, gy: curr.y };
+      }
+      const dx = curr.x - prevTail.x;
+      const dy = curr.y - prevTail.y;
+      if (Math.abs(dx) + Math.abs(dy) !== 1) {
+        return { gx: curr.x, gy: curr.y };
+      }
+      return {
+        gx: prevTail.x + dx * alpha,
+        gy: prevTail.y + dy * alpha,
+      };
     }
-    return {
-      gx: prev.x + dx * alpha,
-      gy: prev.y + dy * alpha,
-    };
+
+    return { gx: curr.x, gy: curr.y };
   };
 
   const segRect = (index: number) => {
@@ -459,7 +484,7 @@ export function renderSnakeBoard(
     return { x, y, w, h, cx: x + w / 2, cy: y + h / 2, gx, gy, progress };
   };
 
-  // Pass 1: Continuous smooth body connectors + rounded segments (tail -> head)
+  // Pass 1: Continuous orthogonal body connectors + rounded segments (tail -> head)
   for (let i = total - 1; i >= 0; i -= 1) {
     const seg = snapshot.snake[i];
     if (!seg) {
@@ -472,11 +497,14 @@ export function renderSnakeBoard(
       ? palette.snakeHead
       : lerpColor(palette.snakeBodyStart, palette.snakeBodyEnd, progress);
 
-    // Draw smooth rounded connector to the next segment (towards head) if adjacent (not across wrap portal)
+    // Draw smooth orthogonal connector to the next segment (towards head) if strictly cardinal & adjacent
     if (i > 0) {
       const nextBox = segRect(i - 1);
-      const distCells = Math.hypot(nextBox.gx - box.gx, nextBox.gy - box.gy);
-      if (distCells <= 1.5) {
+      const dxCells = Math.abs(nextBox.gx - box.gx);
+      const dyCells = Math.abs(nextBox.gy - box.gy);
+      const isOrthogonal = dxCells < 0.02 || dyCells < 0.02;
+      const distCells = dxCells + dyCells;
+      if (isOrthogonal && distCells > 0.01 && distCells <= 1.05) {
         const bridgeColor = lerpColor(
           palette.snakeBodyStart,
           palette.snakeBodyEnd,
