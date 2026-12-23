@@ -901,7 +901,23 @@ export default function NonogramGame({ sdk }: GameComponentProps) {
           </div>
 
           {/* Grid rows */}
-          <div className="flex flex-col">
+          <div
+            className="flex flex-col"
+            onPointerMove={(e) => {
+              if (!dragIntentRef.current || e.pointerType === 'mouse') return;
+              const target = document
+                .elementFromPoint(e.clientX, e.clientY)
+                ?.closest<HTMLElement>('[data-nonogram-cell]');
+              const coords = target?.dataset.nonogramCell;
+              if (!coords) return;
+              const [rs, cs] = coords.split(',');
+              const rr = Number(rs);
+              const cc = Number(cs);
+              if (Number.isInteger(rr) && Number.isInteger(cc)) {
+                handleCellPointerEnter(rr, cc);
+              }
+            }}
+          >
             {rowIds.map((rowId, r) => {
               const rowClues = clues.rows[r] ?? [];
               const done = Boolean(rowCompleted[r]);
@@ -964,6 +980,7 @@ export default function NonogramGame({ sdk }: GameComponentProps) {
                         <button
                           key={`${rowId}-${colId}`}
                           type="button"
+                          data-nonogram-cell={`${r},${c}`}
                           onPointerDown={(e) => handleCellPointerDown(r, c, e)}
                           onPointerEnter={() => handleCellPointerEnter(r, c)}
                           aria-label={`R${r + 1} C${c + 1} ${cell}`}

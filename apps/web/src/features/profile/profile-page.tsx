@@ -976,7 +976,7 @@ export function PublicProfileRoutePage() {
 
   const isOwnProfile = Boolean(user && user.username.toLowerCase() === username.toLowerCase());
 
-  const { data: publicProfile } = useQuery({
+  const { data: publicProfile, isLoading: publicProfileLoading } = useQuery({
     queryKey: ['users', 'public', username.toLowerCase()],
     queryFn: ({ signal }) => fetchPublicUserProfile(username, signal),
     enabled: !isOwnProfile,
@@ -1170,7 +1170,7 @@ export function PublicProfileRoutePage() {
         </div>
       ) : null}
 
-      {!isOwnProfile && !hasRemoteProfile ? (
+      {!isOwnProfile && !hasRemoteProfile && !publicProfileLoading ? (
         <Card className="rounded-2xl">
           <CardHeader>
             <CardTitle className="text-base">

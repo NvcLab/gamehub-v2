@@ -626,7 +626,7 @@ export function DailyPage() {
                 ) : null}
 
                 <div className="w-full overflow-x-auto rounded-xl border border-border bg-canvas/40">
-                  <table className="w-full table-fixed border-collapse text-left text-xs">
+                  <table className="w-full min-w-[340px] border-collapse text-left text-xs sm:table-fixed">
                     <thead>
                       <tr className="border-b border-border bg-surface/80 text-[11px] uppercase tracking-wider text-muted-foreground">
                         <th className="w-14 py-2.5 pl-3 pr-2 font-semibold">

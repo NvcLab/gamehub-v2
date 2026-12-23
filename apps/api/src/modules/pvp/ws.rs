@@ -78,6 +78,8 @@ enum ClientWsMessage {
     RoomEmoji { emoji: String },
     #[serde(rename = "room.rematch")]
     RoomRematch,
+    #[serde(rename = "room.change_game")]
+    RoomChangeGame { game_slug: String, mode_id: String },
     #[serde(rename = "room.forfeit")]
     RoomForfeit {
         #[serde(default)]
@@ -638,6 +640,59 @@ async fn handle_client_message(
                     guard.started_at = Some(Utc::now());
                 }
                 let _ = guard.tx.send(RoomBroadcast::StateChanged);
+            }
+        }
+        ClientWsMessage::RoomChangeGame { game_slug, mode_id } => {
+            let Some((_, ref room_arc)) = *active_room else {
+                send_error(socket, "Not inside a room").await?;
+                return Ok(());
+            };
+            let err_msg: Option<String> = {
+                let mut guard = room_arc.lock().await;
+                let seat = guard.seat_for_session(identity.session_id, identity.user_id);
+                if seat != Some(0) {
+                    Some("Only the room host can change the game".to_owned())
+                } else if guard.phase == RoomPhase::Playing {
+                    Some("Finish the current match before switching games".to_owned())
+                } else {
+                    match super::engine::build_room_handler(game_slug.trim(), mode_id.trim()) {
+                        Ok(new_handler) => {
+                            if guard.seats.len() > new_handler.max_players() {
+                                Some(format!(
+                                    "Too many seated players ({}) for this game (max {})",
+                                    guard.seats.len(),
+                                    new_handler.max_players()
+                                ))
+                            } else {
+                                guard.handler = new_handler;
+                                guard.winner_override = None;
+                                guard.rematch_votes.clear();
+                                guard.started_at = None;
+                                if guard.handler.auto_start_when_full()
+                                    && guard.seats.len() == guard.handler.max_players()
+                                {
+                                    let names: Vec<String> = guard
+                                        .seats
+                                        .iter()
+                                        .map(|s| s.display_name.clone())
+                                        .collect();
+                                    let count = names.len();
+                                    guard.handler.on_match_start(count, &names);
+                                    guard.phase = RoomPhase::Playing;
+                                    guard.started_at = Some(Utc::now());
+                                } else {
+                                    guard.phase = RoomPhase::Waiting;
+                                }
+                                let _ = guard.tx.send(RoomBroadcast::StateChanged);
+                                None
+                            }
+                        }
+                        Err(_) => Some("Unsupported game or mode".to_owned()),
+                    }
+                }
+            };
+            if let Some(reason) = err_msg {
+                send_error(socket, &reason).await?;
             }
         }
         ClientWsMessage::RoomForfeit { claim_win, reason } => {

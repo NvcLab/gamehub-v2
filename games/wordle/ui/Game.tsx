@@ -229,10 +229,17 @@ export default function WordleGame({ sdk }: GameComponentProps) {
     initRound(wordLang, isEndless, roundNonce, false);
   }, [initRound, isEndless, wordLang, roundNonce]);
 
+  const [paused, setPaused] = useState(false);
+
   useEffect(() => {
-    return sdk.hud.onRestart(() => {
+    const unsubPause = sdk.hud.onPauseChange(setPaused);
+    const unsubRestart = sdk.hud.onRestart(() => {
       setRoundNonce((n) => n + 1);
     });
+    return () => {
+      unsubPause();
+      unsubRestart();
+    };
   }, [sdk.hud]);
 
   useEffect(() => {
@@ -444,7 +451,7 @@ export default function WordleGame({ sdk }: GameComponentProps) {
         setShowRules(false);
         return;
       }
-      if (showRules || roundStatus !== 'playing') return;
+      if (showRules || paused || roundStatus !== 'playing') return;
       if (e.code === 'Enter' || e.code === 'NumpadEnter') {
         e.preventDefault();
         handleSubmitGuess();
@@ -463,7 +470,7 @@ export default function WordleGame({ sdk }: GameComponentProps) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleLetterInput, handleSubmitGuess, roundStatus, showRules, wordLang]);
+  }, [handleLetterInput, handleSubmitGuess, paused, roundStatus, showRules, wordLang]);
 
   const handleApplyHint = useCallback((): boolean => {
     if (roundStatus !== 'playing') return false;

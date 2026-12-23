@@ -388,7 +388,12 @@ export function LobbyPage() {
                 <button
                   key={mode.id}
                   type="button"
-                  onClick={() => setSelectedMode(mode.id)}
+                  onClick={() => {
+                    if (searching) {
+                      void handleQuickMatch();
+                    }
+                    setSelectedMode(mode.id);
+                  }}
                   className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                     selectedMode === mode.id
                       ? 'bg-indigo-600 text-white shadow-xs'
@@ -430,7 +435,7 @@ export function LobbyPage() {
 
           <div className="space-y-2.5 pt-2">
             <div
-              className={`grid gap-2 ${activeGame?.quickMatchSupported ? 'grid-cols-2' : 'grid-cols-1'}`}
+              className={`grid gap-2 ${activeGame?.quickMatchSupported ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}
             >
               <button
                 type="button"

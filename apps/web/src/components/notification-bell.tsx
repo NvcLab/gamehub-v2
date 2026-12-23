@@ -289,7 +289,7 @@ export function NotificationBell() {
           role="dialog"
           aria-label={t('notifications.title')}
           data-testid="notification-popover"
-          className="fixed inset-x-3 top-14 z-50 rounded-xl border border-border bg-surface shadow-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-96"
+          className="fixed inset-x-3 top-[calc(3.5rem+var(--tg-safe-top)+var(--tg-content-safe-top))] z-50 rounded-xl border border-border bg-surface shadow-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-96"
         >
           <div className="flex items-center justify-between gap-2 border-b border-border px-3.5 py-2.5">
             <div className="flex items-center gap-2 min-w-0">

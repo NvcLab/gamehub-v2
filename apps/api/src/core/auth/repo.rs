@@ -166,7 +166,7 @@ impl PgUserRepository {
              SET username = COALESCE($5, username),
                  display_name = COALESCE($2, display_name),
                  avatar_url = COALESCE($3, avatar_url),
-                 role = $4,
+                 role = CASE WHEN $4 = 'user'::user_role THEN users.role ELSE $4 END,
                  profile_json = CASE
                      WHEN $6::jsonb IS NOT NULL THEN
                          CASE

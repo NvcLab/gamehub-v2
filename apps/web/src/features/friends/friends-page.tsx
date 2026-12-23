@@ -65,7 +65,7 @@ export function FriendsPage() {
   const status = useAuthStore((s) => s.status);
   const login = useAuthStore((s) => s.login);
   const isAuthenticated = status === 'authenticated';
-  const isInitializing = status === 'initializing';
+  const isInitializing = status === 'initializing' || status === 'authenticating';
 
   const [usernameInput, setUsernameInput] = useState('');
   const [feedback, setFeedback] = useState<{
@@ -179,10 +179,10 @@ export function FriendsPage() {
     { slug: 'battleship', mode: 'classic', ru: 'Морской бой', en: 'Battleship' },
     { slug: 'durak', mode: 'podkidnoy', ru: 'Дурак', en: 'Durak' },
     { slug: 'snake-duel', mode: 'classic', ru: 'Змейка Дуэль', en: 'Snake Duel' },
-    { slug: 'bunker', mode: 'classic', ru: 'Бункер', en: 'Bunker' },
+    { slug: 'bunker', mode: 'random', ru: 'Бункер', en: 'Bunker' },
     { slug: 'mafia', mode: 'classic', ru: 'Мафия', en: 'Mafia' },
-    { slug: 'spy', mode: 'classic', ru: 'Шпион', en: 'Spy' },
-    { slug: 'crocodile', mode: 'classic', ru: 'Крокодил', en: 'Crocodile' },
+    { slug: 'spy', mode: 'mixed', ru: 'Шпион', en: 'Spy' },
+    { slug: 'crocodile', mode: 'mixed', ru: 'Крокодил', en: 'Crocodile' },
     { slug: 'tic-tac-toe', mode: 'classic_3x3', ru: 'Крестики-нолики', en: 'Tic-Tac-Toe' },
   ] as const;
 

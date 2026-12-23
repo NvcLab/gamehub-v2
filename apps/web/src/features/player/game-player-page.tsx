@@ -631,7 +631,7 @@ export function GamePlayerPage({
           setChallengeCopied(false);
           setChallengeShareUrl(null);
           void queryClient.invalidateQueries({ queryKey: ['leaderboard-preview'] });
-          void queryClient.invalidateQueries({ queryKey: ['leaderboard'] });
+          void queryClient.invalidateQueries({ queryKey: ['leaderboards'] });
           void queryClient.invalidateQueries({ queryKey: ['daily'] });
           if (isAuthenticated) {
             void useAuthStore.getState().syncServerProfile();
