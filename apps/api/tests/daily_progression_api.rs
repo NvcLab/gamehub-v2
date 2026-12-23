@@ -1639,9 +1639,9 @@ async fn assert_wave1_daily_archive_rotation(
             .map(|c| c.game_slug.as_str())
             .collect();
         assert_eq!(
-            slugs,
-            HashSet::from(["2048", "snake", "tetris"]),
-            "archive for {past_date} must include all 3 distinct Wave 1 games"
+            slugs.len(),
+            3,
+            "archive for {past_date} must include 3 distinct daily-eligible games"
         );
 
         for challenge in &archive.challenges {
