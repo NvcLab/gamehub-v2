@@ -1,6 +1,11 @@
 use axum::Json;
 use axum::extract::{Path, State};
+use axum::http::{HeaderValue, header};
+use axum::response::IntoResponse;
 use chrono::{DateTime, Utc};
+use fred::prelude::KeysInterface;
+use fred::types::Expiration;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -12,9 +17,54 @@ use crate::modules::admin::{AnnouncementRow, write_audit_log};
 use crate::modules::pvp::engine::RoomSummary;
 
 const GLOBAL_SETTINGS_KEY: &str = "global";
+pub(crate) const CACHE_KEY_PLATFORM_CONFIG: &str = "cache:platform:config";
+pub(crate) const CACHE_KEY_COSMETICS_PUBLIC: &str = "cache:cosmetics:public";
+pub(crate) const CACHE_KEY_LEVEL_STATS: &str = "cache:platform:level_stats";
+const PLATFORM_CONFIG_CACHE_TTL_SECS: i64 = 30;
+const PUBLIC_CACHE_CONTROL: &str = "public, max-age=15, stale-while-revalidate=45";
 const MAX_MAINTENANCE_MESSAGE_CHARS: usize = 500;
 const MAX_BANNED_WORDS: usize = 200;
 const MAX_BANNED_WORD_CHARS: usize = 64;
+
+/// Best-effort JSON read from Valkey cache (fails open on any error).
+pub(crate) async fn valkey_cache_get<T: DeserializeOwned>(
+    state: &AppState,
+    key: &str,
+) -> Option<T> {
+    let raw: Option<String> = state.valkey.get(key).await.ok()?;
+    raw.and_then(|s| serde_json::from_str::<T>(&s).ok())
+}
+
+/// Best-effort JSON write to Valkey cache with TTL in seconds (fails open on any error).
+pub(crate) async fn valkey_cache_set<T: Serialize>(
+    state: &AppState,
+    key: &str,
+    value: &T,
+    ttl_secs: i64,
+) {
+    if let Ok(encoded) = serde_json::to_string(value) {
+        let _: Result<(), _> = state
+            .valkey
+            .set(key, encoded, Some(Expiration::EX(ttl_secs)), None, false)
+            .await;
+    }
+}
+
+/// Best-effort Valkey cache invalidation (fails open on any error).
+pub(crate) async fn valkey_cache_del(state: &AppState, key: &str) {
+    let _: Result<i64, _> = state.valkey.del(key).await;
+}
+
+/// Attaches a public short-lived `Cache-Control` header to a JSON response.
+pub(crate) fn with_public_cache_control<T: Serialize>(payload: T) -> impl IntoResponse {
+    (
+        [(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static(PUBLIC_CACHE_CONTROL),
+        )],
+        Json(payload),
+    )
+}
 
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -213,7 +263,13 @@ fn merge_settings(
 /// `GET /api/v1/platform/config` — public platform maintenance state, feature flags, limits, and active announcements.
 pub async fn get_public_platform_config(
     State(state): State<AppState>,
-) -> Result<Json<PlatformPublicConfigResponse>, AppError> {
+) -> Result<impl IntoResponse, AppError> {
+    if let Some(cached) =
+        valkey_cache_get::<PlatformPublicConfigResponse>(&state, CACHE_KEY_PLATFORM_CONFIG).await
+    {
+        return Ok(with_public_cache_control(cached));
+    }
+
     let (settings, _) = load_global_settings(&state).await?;
 
     let announcements = sqlx::query_as::<_, AnnouncementRow>(
@@ -234,14 +290,24 @@ pub async fn get_public_platform_config(
 
     let level_progression = load_level_progression(&state).await?;
 
-    Ok(Json(PlatformPublicConfigResponse {
+    let response = PlatformPublicConfigResponse {
         maintenance_mode: settings.maintenance_mode,
         maintenance_message: settings.maintenance_message,
         feature_flags: settings.feature_flags,
         limits: settings.limits,
         announcements,
         level_progression,
-    }))
+    };
+
+    valkey_cache_set(
+        &state,
+        CACHE_KEY_PLATFORM_CONFIG,
+        &response,
+        PLATFORM_CONFIG_CACHE_TTL_SECS,
+    )
+    .await;
+
+    Ok(with_public_cache_control(response))
 }
 
 /// `GET /api/v1/admin/settings` — reads global platform settings for administrators.
@@ -250,6 +316,8 @@ pub async fn get_admin_settings(
     AdminUser(_actor): AdminUser,
 ) -> Result<Json<AdminSettingsResponse>, AppError> {
     let (settings, updated_at) = load_global_settings(&state).await?;
+
+    valkey_cache_del(&state, CACHE_KEY_PLATFORM_CONFIG).await;
 
     Ok(Json(AdminSettingsResponse {
         maintenance_mode: settings.maintenance_mode,
@@ -303,6 +371,8 @@ pub async fn update_admin_settings(
         value_json,
     )
     .await?;
+
+    valkey_cache_del(&state, CACHE_KEY_PLATFORM_CONFIG).await;
 
     Ok(Json(AdminSettingsResponse {
         maintenance_mode: next.maintenance_mode,

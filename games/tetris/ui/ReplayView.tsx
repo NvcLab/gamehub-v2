@@ -3,7 +3,12 @@ import { HiDpiCanvas, type HiDpiCanvasSize, useGameLoop } from '@gamehub/game-sd
 import { FastForward, Pause, Play, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { renderTetrisBoard } from './canvas-renderer.js';
-import { normalizeTetrisMode, simulateTetrisReplay, TICK_MS } from './engine-bridge.js';
+import {
+  normalizeTetrisMode,
+  simulateTetrisReplay,
+  TetrisReplayStepper,
+  TICK_MS,
+} from './engine-bridge.js';
 import { createTetrisTranslator } from './i18n.js';
 
 const PLAYBACK_SPEEDS = [1, 2, 4] as const;
@@ -60,12 +65,19 @@ export function ReplayView({ sdk, blob, seed, modeId }: ReplayViewProps) {
     }
   }, [blob, mode, effectiveSeed]);
 
-  const currentSnapshot = useMemo(() => {
+  const replayStepper = useMemo(() => {
     if (!decoded.ok) {
       return null;
     }
-    return simulateTetrisReplay(mode, effectiveSeed, decoded.parsed.events, currentTick);
-  }, [currentTick, decoded, effectiveSeed, mode]);
+    return new TetrisReplayStepper(mode, effectiveSeed, decoded.parsed.events);
+  }, [decoded, effectiveSeed, mode]);
+
+  const currentSnapshot = useMemo(() => {
+    if (!replayStepper) {
+      return null;
+    }
+    return replayStepper.snapshotAt(currentTick);
+  }, [currentTick, replayStepper]);
 
   const drawCurrentFrame = useCallback(() => {
     const canvas = canvasRef.current;

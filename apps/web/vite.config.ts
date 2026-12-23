@@ -63,6 +63,9 @@ export default defineConfig({
           ) {
             return 'ui-vendor';
           }
+          if (id.includes('/recharts/') || id.includes('/d3-') || id.includes('/victory-vendor/')) {
+            return 'charts-vendor';
+          }
           return undefined;
         },
       },

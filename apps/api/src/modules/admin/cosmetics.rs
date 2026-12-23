@@ -12,7 +12,12 @@ use crate::core::auth::{AdminUser, ModeratorUser};
 use crate::core::error::AppError;
 use crate::core::state::AppState;
 use crate::modules::admin::ops::load_level_progression;
+use crate::modules::admin::settings::{
+    CACHE_KEY_COSMETICS_PUBLIC, CACHE_KEY_LEVEL_STATS, valkey_cache_del, valkey_cache_get,
+    valkey_cache_set, with_public_cache_control,
+};
 use crate::modules::admin::write_audit_log;
+use axum::response::IntoResponse;
 
 const MAX_COSMETIC_ID_CHARS: usize = 64;
 const MAX_COSMETIC_NAME_CHARS: usize = 120;
@@ -236,14 +241,27 @@ async fn fetch_all_cosmetics(state: &AppState) -> Result<Vec<CosmeticItemDto>, A
 
 async fn list_public_cosmetics(
     State(state): State<AppState>,
-) -> Result<Json<CosmeticsCatalogResponse>, AppError> {
+) -> Result<impl IntoResponse, AppError> {
+    if let Some(cached) =
+        valkey_cache_get::<CosmeticsCatalogResponse>(&state, CACHE_KEY_COSMETICS_PUBLIC).await
+    {
+        return Ok(with_public_cache_control(cached));
+    }
     let items = fetch_all_cosmetics(&state).await?;
-    Ok(Json(CosmeticsCatalogResponse { items }))
+    let resp = CosmeticsCatalogResponse { items };
+    valkey_cache_set(&state, CACHE_KEY_COSMETICS_PUBLIC, &resp, 60).await;
+    Ok(with_public_cache_control(resp))
 }
 
 async fn get_public_level_stats(
     State(state): State<AppState>,
-) -> Result<Json<LevelStatsResponse>, AppError> {
+) -> Result<impl IntoResponse, AppError> {
+    if let Some(cached) =
+        valkey_cache_get::<LevelStatsResponse>(&state, CACHE_KEY_LEVEL_STATS).await
+    {
+        return Ok(with_public_cache_control(cached));
+    }
+
     let progression = load_level_progression(&state).await?;
     let target_levels: Vec<i32> = progression.levels.iter().map(|t| t.level).collect();
 
@@ -260,7 +278,9 @@ async fn get_public_level_stats(
         AppError::internal("Failed to load level stats")
     })?;
 
-    Ok(Json(compute_level_distribution(&target_levels, &rows)))
+    let resp = compute_level_distribution(&target_levels, &rows);
+    valkey_cache_set(&state, CACHE_KEY_LEVEL_STATS, &resp, 60).await;
+    Ok(with_public_cache_control(resp))
 }
 
 async fn list_admin_cosmetics(
@@ -333,6 +353,8 @@ async fn create_admin_cosmetic(
         }),
     )
     .await?;
+
+    valkey_cache_del(&state, CACHE_KEY_COSMETICS_PUBLIC).await;
 
     Ok(Json(row))
 }
@@ -437,6 +459,8 @@ async fn update_admin_cosmetic(
     )
     .await?;
 
+    valkey_cache_del(&state, CACHE_KEY_COSMETICS_PUBLIC).await;
+
     Ok(Json(updated))
 }
 
@@ -467,6 +491,8 @@ async fn delete_admin_cosmetic(
         json!({}),
     )
     .await?;
+
+    valkey_cache_del(&state, CACHE_KEY_COSMETICS_PUBLIC).await;
 
     Ok(Json(json!({ "deleted": true })))
 }
