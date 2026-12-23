@@ -259,7 +259,7 @@ export function ReplayViewerModal({
         onClick={onClose}
         className="fixed inset-0 cursor-default bg-canvas/85 backdrop-blur-md"
       />
-      <div className="relative z-10 flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl">
+      <div className="relative z-10 flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl">
         {/* Modal Header */}
         <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
           <div className="min-w-0 space-y-1">
