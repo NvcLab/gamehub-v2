@@ -377,8 +377,8 @@ function applyTransfer(state: SoloDurakState, seat: number, cardId: string): Sol
       defender: nextDef,
       passedAttackers: [],
       finishedOrder,
-      winner: finishedOrder[0] ?? null,
-      loser,
+      winnerSeat: finishedOrder[0] ?? null,
+      loserSeat: loser,
     };
   }
 
