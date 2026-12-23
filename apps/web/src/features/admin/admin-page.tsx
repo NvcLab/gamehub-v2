@@ -25,6 +25,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Trash2,
+  Trophy,
   Users,
   Wrench,
   XCircle,
@@ -40,6 +41,7 @@ import { type ReplayTarget, ReplayViewerModal } from '@/features/replays/replay-
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
 import { useI18n } from '@/stores/locale-store';
+import { AdminAchievementsTab } from './admin-achievements-tab';
 import { AdminAnalyticsTab } from './admin-analytics-tab';
 import {
   type AdminUserRow,
@@ -71,6 +73,7 @@ type AdminTab =
   | 'overview'
   | 'analytics'
   | 'levels'
+  | 'achievements'
   | 'ops'
   | 'settings'
   | 'users'
@@ -364,6 +367,7 @@ export function AdminPage() {
     { id: 'overview', label: t('admin.tabs.overview'), icon: Activity },
     { id: 'analytics', label: t('admin.tabs.analytics'), icon: BarChart3 },
     { id: 'levels', label: t('admin.tabs.levels'), icon: Award },
+    { id: 'achievements', label: t('admin.tabs.achievements'), icon: Trophy },
     { id: 'ops', label: t('admin.tabs.ops'), icon: Wrench },
     { id: 'settings', label: t('admin.tabs.settings'), icon: SlidersHorizontal },
     { id: 'users', label: t('admin.tabs.users'), icon: Users },
@@ -1092,6 +1096,8 @@ export function AdminPage() {
       {tab === 'analytics' ? <AdminAnalyticsTab /> : null}
 
       {tab === 'levels' ? <AdminLevelsTab isAdmin={isAdmin} /> : null}
+
+      {tab === 'achievements' ? <AdminAchievementsTab isAdmin={isAdmin} /> : null}
 
       {tab === 'ops' ? <AdminOpsTab isAdmin={isAdmin} /> : null}
 

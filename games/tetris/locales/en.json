@@ -43,7 +43,10 @@
     "rotateCw": "Rotate CW",
     "rotateCcw": "Rotate CCW",
     "hardDrop": "Hard drop",
-    "hold": "Hold piece"
+    "hold": "Hold piece",
+    "downShort": "Down",
+    "hardDropShort": "Drop",
+    "holdShort": "Hold"
   },
   "controls": {
     "hint": "Arrows or WASD to move, Up/E/Z to rotate, Space to hard drop, C/Shift to hold.",

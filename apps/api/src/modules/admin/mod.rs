@@ -1,3 +1,4 @@
+pub mod achievements;
 pub mod ops;
 pub mod promos;
 pub mod settings;
@@ -280,6 +281,7 @@ pub fn router() -> Router<AppState> {
             delete(settings::force_close_admin_room),
         )
         .merge(ops::router())
+        .merge(achievements::router())
         .route("/api/v1/admin/audit-logs", get(list_audit_logs))
 }
 

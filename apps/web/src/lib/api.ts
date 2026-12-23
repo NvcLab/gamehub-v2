@@ -33,6 +33,7 @@ import {
 } from '@gamehub/api-client';
 import type { GameRuns, RunFinishPayload, RunResult, RunStartResult } from '@gamehub/game-sdk';
 import { useAuthStore } from '@/stores/auth-store';
+import { useLocaleStore } from '@/stores/locale-store';
 
 export type {
   AchievementItemDto,
@@ -458,6 +459,10 @@ export function createAuthenticatedRunsAdapter(
         readonly xpReward?: number;
         readonly xp_reward?: number;
         readonly icon?: string;
+        readonly locales?: Record<
+          string,
+          { readonly title?: string; readonly description?: string }
+        >;
       }
 
       const body = (await response.json()) as {
@@ -471,11 +476,16 @@ export function createAuthenticatedRunsAdapter(
         readonly unlocked_achievements?: readonly RawUnlockedAchievement[];
       };
 
+      const locale = useLocaleStore.getState().locale;
       const unlockedAchievements = (body.unlocked_achievements ?? []).map((raw) => {
         const id = raw.id ?? raw.achievement_id ?? 'achievement';
         return {
           id,
-          title: raw.title ?? formatAchievementFallbackTitle(id),
+          title:
+            raw.locales?.[locale]?.title ??
+            raw.locales?.en?.title ??
+            raw.title ??
+            formatAchievementFallbackTitle(id),
           tier: typeof raw.tier === 'number' ? raw.tier : 1,
           xpReward: raw.xpReward ?? raw.xp_reward ?? 0,
           icon: raw.icon ?? 'trophy',

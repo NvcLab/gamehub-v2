@@ -268,6 +268,7 @@ async fn persist_and_reward_delta(
         xp_reward: delta.xp_reward,
         icon: def.icon.clone(),
         unlock_item_id: primary_unlock_id,
+        locales: def.locales_json.clone(),
     });
     Ok(())
 }
